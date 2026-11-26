@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-11-15-plan-5d-libraries-design.md` (read it with this plan; the goal numbers below are its goals).
 
+**Models:** implementation subagents run on Sonnet; each task review runs on Opus; the final whole-branch review runs on Opus.
+
 ## Global Constraints
 
 - CRLF line endings in every file (`.gitattributes`: `* text=auto eol=crlf`).

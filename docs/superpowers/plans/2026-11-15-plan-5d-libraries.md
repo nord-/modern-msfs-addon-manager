@@ -28,7 +28,7 @@
 1. **A double-clicked Remove** (two `RemoveLibraryAsync` calls for the same folder and section at once): the second one changes nothing, returns null, and no error is shown. Test in Task 3.
 2. **The same folder added with another case or a trailing backslash** (`C:\Lib\` after `c:\lib`) is the known folder: no second Library. Test in Task 3.
 3. **A sibling folder with the same prefix** (`Lib` and `Lib2`): removing `Lib` leaves `Lib2`'s Packages Managed. Test in Task 3.
-4. **The card dialog open across a Remove:** rename and the other edits return the gate text, the dialog stays open, the banner shows the text, and nothing throws. Tests in Task 4 (the session returns the text) and Task 6 (the dialog stays open and the banner shows it).
+4. **The card dialog open across a Remove:** rename and the other edits return the gate text, the dialog stays open and shows it as its `Message` (a name committed by moving to another card or by closing goes to the banner, as today in 5c), and nothing throws. Tests in Task 4 (the session returns the text) and Task 6 (the dialog stays open and shows it).
 5. **F5 pressed while the gate is closed:** the full run uses the saved list, and its discovery opens the gate. Test in Task 4.
 
 ---
@@ -174,7 +174,7 @@ Spec goals 2–5, 8–11.
     - `Task<string?> RemoveLibraryAsync(string path, Category section)`
   - `LibraryRoots.SameList(IReadOnlyList<LibraryRoot> a, IReadOnlyList<LibraryRoot> b)`: true when both have the same count and, at every position, `PathNormalizer.AreEqual` paths and equal `Sections` (`SequenceEqual`).
   - `AppServices.WrapCache`: `internal Func<IScanCache, IScanCache> WrapCache { get; set; } = c => c;`, applied to the `SqliteScanCache` in `UseSim`. This is a test seam for holding a run before its discovery.
-  - `GatedCache(IScanCache inner)` (test helper): `Close()`, `Open()`, `int Waiting`. Its `LoadAll` waits on the gate (30 s timeout, like `GatedReader`), and the other members delegate.
+  - `GatedCache(IScanCache inner)` (test helper): `Close()`, `Open()`, `int Waiting`, `FailNextLoad(Exception)`. Its `LoadAll` waits on the gate (30 s timeout, like `GatedReader`), then throws the armed exception once if one is set; the other members delegate.
 - Behaviour of Add and Remove:
   - They run off the UI thread.
   - When the session is disposed they return null and do nothing, as `CompleteFirstRunAsync` returns quietly.
@@ -182,11 +182,12 @@ Spec goals 2–5, 8–11.
   - Add calls `LibraryRefusal` first.
   - Under the lock each one copies the list, calls the coordinator, refreshes `librariesView` and publishes `view` (same Board).
   - On `UserDataException` they restore `State.Libraries` to the copy and return `e.Message`, and they start no run.
+  - The list changed when `!LibraryRoots.SameList(copy, State.Libraries)` after the coordinator call; the coordinator methods stay void.
   - When the list changed, they request `RunAsync(false)` after the lock (not awaited), and they return null. A call that changes nothing returns null and starts no run.
 
 - [ ] **Step 1: Write the failing tests.**
   - `LibraryRootTests`: `SameList_compares_paths_order_and_sections`. Cases: the same list is true; another order is false; the same path with other sections is false; another case or a trailing backslash is true.
-  - `AppSessionLibrariesTests`. Wait for a run with `Until(() => session.HandledOutcomes > before)`. A test that checks the saved file before the run must hold the run first: the run `AddLibraryAsync` requests is not awaited, and its `Start` can save the adoption within milliseconds. Close a `GatedCache` (through `WrapCache`) before the Add, check the file, then open the gate and wait.
+  - `AppSessionLibrariesTests`. Wait for a run with `Until(() => session.HandledOutcomes > before)`. A test that checks the saved file before the run, or arms something for the run the change requests (`FailBeginCall`, `FailNextLoad`), must hold the run first: the run `AddLibraryAsync` and `RemoveLibraryAsync` request is not awaited, and its `Start` can save the adoption within milliseconds. Close a `GatedCache` (through `WrapCache`) before the change, check the file or arm the failure, then open the gate and wait.
 
 ```csharp
 Add_saves_the_list_changes_nothing_else_and_its_run_adopts_the_new_folder
@@ -226,7 +227,9 @@ Remove_of_an_inner_folder_held_by_an_outer_library_changes_no_choice_no_active_c
 
 Add_of_an_inner_and_of_an_outer_folder_changes_no_stored_choice_or_default_active_copy   // a Duplicate copy case
 
-Removing_the_last_library_leaves_only_community_entries_and_gsx_profiles_on_the_wall
+Removing_the_last_library_leaves_no_managed_package
+// spec goal 8: no Package is Managed; the wall holds Community entries, GSX profiles and the locked cards of Packages that were on cards
+// (linked → External, unlinked → off, "not in a registered Library", as in goal 5); do not change the catalog to drop those cards
 
 A_double_remove_changes_nothing_the_second_time   // Review Focus 1: two concurrent calls; both null; one Library fewer
 
@@ -248,7 +251,7 @@ The_view_carries_the_libraries_after_every_change
 - [ ] **Step 3: Implement.**
   - `LibraryRoots.SameList`, the `SessionView` properties, the `IAppSession` members and `AppSession.Libraries.cs`.
   - Refresh `librariesView` in `StartCoreAsync` (after open) and in `CompleteFirstRunAsync` (after a successful save).
-  - Stub the new members in both fakes: `FakeSession` records the Add and Remove calls.
+  - Stub the new members in both fakes: `FakeSession` records the Add and Remove calls and returns settable `AddMessage` and `RemoveMessage` (null by default), so view-model tests can return a refusal or a failed save.
   - `LibraryRefusal` with `Paths` null returns null; callers only reach it after `Paths` is set (`FirstRunViewModel.Add` returns early when `Paths` is null, as today).
   - Give both fakes a settable `Func<string, string?> Refuse` behind `LibraryRefusal`, defaulting to `FirstRunLibraries.Refusal` against their `Paths`, so view-model tests can return the "can't be read" text.
 - [ ] **Step 4: Run the tests.** Run the Step 2 filter, then the whole suite. Expected: PASS. These tests start no overlapping runs (the watchers are fakes); runs that overlap are Task 4's.
@@ -300,9 +303,13 @@ A_discovery_from_an_outdated_list_is_discarded
 
 An_add_followed_at_once_by_a_remove_of_the_same_folder_adopts_and_repairs_nothing_in_it
 
-A_start_that_throws_leaves_the_gate_closed   // flakyStore fails the discovery's BeginChange; SwitchCardAsync still returns LibrariesUpdatingText
+A_start_that_throws_leaves_the_gate_closed
+// GatedCache closed before the Remove; after it returns, FailBeginCall = BeginCalls + 1; open the gate
+// SwitchCardAsync still returns LibrariesUpdatingText
 
-A_run_that_fails_before_its_discovery_leaves_the_gate_closed   // a GatedCache whose LoadAll throws once after the Remove; SwitchCardAsync still returns LibrariesUpdatingText
+A_run_that_fails_before_its_discovery_leaves_the_gate_closed
+// GatedCache closed before the Remove; after it returns, FailNextLoad(new IOException()); open the gate
+// SwitchCardAsync still returns LibrariesUpdatingText
 
 F5_during_the_gate_runs_with_the_saved_list_and_opens_it   // Review Focus 5: RescanAsync(true)
 
@@ -337,7 +344,7 @@ Spec goals 12 and 13.
 **Interfaces:**
 - Consumes: Task 3 (`SessionView.Coverage`, `AppSession.Libraries.cs`, `SessionHarness`) and Task 4 (the accepted-discovery path in `OnDiscovered`, the test file).
 - Produces: `SessionView.Coverage = LinkCoverage.Measure(lastCommunity, State.Libraries)`. It is recomputed whenever the session reads Community (an accepted discovery, every `WithCurrentCommunity` read) or the list changes, and the same instance is published otherwise. A new instance with the same content is harmless: Settings only rebuilds its lists.
-  - `lastCommunity` is the Community entries the session last read: `discovery.Community.Select(c => c.Entry)` at an accepted discovery, and the entries `WithCurrentCommunity` reads.
+  - `lastCommunity` is the Community entries the session last read: `discovery.Community.Select(c => c.Entry)` at an accepted discovery, and the entries `WithCurrentCommunity` reads. Take the discovery's entries before `Start` is called, so the read `BuildBoard` makes after `Start`'s repairs overwrites them (spec goal 13: the coverage reflects the repairs).
   - `ReadCommunity()` (the cached read) stays for the first-run screen only.
 
 - [ ] **Step 1: Write the failing tests.**
@@ -392,7 +399,8 @@ Spec goals 1, 11, 12, 14 and "Reuse".
     - `IReadOnlyList<string> Scenery`, `Aircraft` and `Other`;
     - commands `AddScenery`, `AddAircraft`, `AddOther`, `RemoveScenery(string)`, `RemoveAircraft(string)` and `RemoveOther(string)`;
     - `string? Message` (the refusal or failed save from the last command; cleared by the next command that succeeds);
-    - `string? PackagesRoot` and `string DatabaseFile`, plus the coverage members.
+    - `string? PackagesRoot` (`session.Paths?.PackagesPath`) and `string DatabaseFile` (`session.DatabaseFile`), read in the constructor and on every refresh, as `MainViewModel.RefreshSettings` does today; plus the coverage members.
+    - The constructor applies `session.Current`, as `FirstRunViewModel` does.
     - It refreshes on `session.Changed` (posted, reading `session.Current`, coalesced the way `FirstRunViewModel.OnSessionChanged` does). It refreshes only when `Libraries` or `Coverage` is a new reference.
     - It never reads `session.State`.
   - `FirstRunViewModel.Add` uses `session.LibraryRefusal(folder)` instead of calling `FirstRunLibraries.Refusal`, off the UI thread (`await Task.Run(() => session.LibraryRefusal(folder))`, so the Add commands become async). The readability check exists for a share that is down, and enumerating one can block for tens of seconds; the first-run window must not freeze meanwhile. It still returns early when `Paths` is null, as today.
@@ -418,7 +426,8 @@ Add_shows_the_sessions_refusal_for_an_unreadable_folder
 
 MainViewModelTests (Review Focus 4):
 The_card_dialog_stays_open_and_shows_the_gate_text
-// FakeSession returns LibrariesUpdatingText with an unchanged board for a rename: CardDialog is still set and the banner shows the text as its last line (MainViewModel.ShowNotice, as for any refused change)
+// FakeSession returns LibrariesUpdatingText with an unchanged board for a rename committed by NameLostFocusAsync: CardDialog is still set and its Message == LibrariesUpdatingText
+// keep 5c's routing: do not send dialog refusals to the banner (only a name committed by moving to another card or by closing goes there)
 ```
 
 - [ ] **Step 2: Run the tests.** Run: `dotnet test ModernMsfsAddonManager.slnx --filter "FullyQualifiedName~SettingsViewModelTests|FullyQualifiedName~FirstRunViewModelTests|FullyQualifiedName~MainViewModelTests"`. Expected: compile errors, then FAILs.
@@ -456,5 +465,5 @@ The_card_dialog_stays_open_and_shows_the_gate_text
   3. Remove it from one section, then from all, and see the cards stay, locked.
   4. Add a nested folder and remove it again.
   5. Try a card switch right after a Remove: it gives the gate text.
-  6. Pick a folder on a drive that is then unplugged, or on a share that is down (or pick a folder, cancel, delete it, and pick the stale path again by typing it in the picker): "The folder can't be read: <path>" is shown, in Settings and on the first-run screen of a fresh `--data-dir`.
+  6. Pick a folder whose read permission was removed (Properties → Security → Deny "List folder contents" for your user), or one on a share that is down: "The folder can't be read: <path>" is shown, in Settings and on the first-run screen of a fresh `--data-dir`.
 - [ ] **Step 3: Commit** `docs: record plan 5d in CLAUDE.md, README and the analysis`

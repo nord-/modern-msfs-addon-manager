@@ -185,7 +185,8 @@ Spec goals 2–5, 8–11.
   - They run off the UI thread.
   - When the session is disposed they return null and do nothing, as `CompleteFirstRunAsync` returns quietly.
   - Outside the Ready phase they throw `InvalidOperationException`, as `CompleteFirstRunAsync` does for a wrong phase: Settings is only reachable in Ready, so this is a programming error, not a message for the user.
-  - Add calls `LibraryRefusal` first, before the lock is taken: its readability check can block for tens of seconds on a share that is down. Only the list edit, the save and the publish run under the lock.
+  - Add returns null at once, without calling `LibraryRefusal`, when `Current.Libraries` already registers that path (`PathNormalizer.AreEqual`) for that section: such a folder is ignored (spec goal 4), even when its drive or share is down.
+  - Otherwise Add calls `LibraryRefusal` first, before the lock is taken: its readability check can block for tens of seconds on a share that is down. Only the list edit, the save and the publish run under the lock.
   - Under the lock each one copies the list, calls the coordinator, refreshes `librariesView` and publishes `view` (same Board).
   - On `UserDataException` they restore `State.Libraries` to the copy and return `e.Message`, and they start no run.
   - The list changed when `!LibraryRoots.SameList(copy, State.Libraries)` after the coordinator call; the coordinator methods stay void.
@@ -230,6 +231,7 @@ Remove_of_the_folder_holding_the_active_copy_of_a_duplicate_copy_gives_way_to_th
 // linked to Lib2's copy: the link is now an External entry, and "d" is held by it
 
 Remove_of_an_inner_folder_held_by_an_outer_library_changes_no_choice_no_active_copy_and_no_lock
+// Inner is Scenery, Outer is Other; an uncarded Scenery Package under Inner ends in Board.NotShown after the run (spec goal 6: sections shrink to the outer Library's)
 
 Add_of_an_inner_and_of_an_outer_folder_changes_no_stored_choice_or_default_active_copy   // a Duplicate copy case
 
@@ -244,7 +246,7 @@ Add_and_remove_work_while_the_sim_runs_and_the_stale_entry_waits_with_the_banner
 A_locked_database_leaves_the_list_as_it_was_and_starts_no_run
 // flakyStore with FailBeginCall; RequestedRuns is unchanged
 
-A_failing_save_restores_the_list_in_memory   // ArmSaveFailure
+A_failing_save_restores_the_list_in_memory   // ArmSaveFailure; RequestedRuns is unchanged
 
 The_watcher_is_rebuilt_with_the_new_folders_after_the_run   // FakeWatchers: the latest watcher's paths include Lib2
 
@@ -306,8 +308,12 @@ A_run_held_open_across_a_remove_completes_without_settling_or_publishing_and_the
 A_discovery_from_an_outdated_list_is_discarded
 // GatedCache: hold a watcher-started run before its discovery; Remove Lib2, whose "b" has a Stale entry with a copy only in Lib2
 // open: the Stale link is not re-pointed into Lib2 (machine.ListCommunity unchanged by the old run)
+// and the old run runs no Start and publishes nothing: no view with a new Board reference is raised before the queued run's discovery,
+// and flakyStore.BeginCalls grows only by the queued run's steps
 
 An_add_followed_at_once_by_a_remove_of_the_same_folder_adopts_and_repairs_nothing_in_it
+// GatedCache closed before the Add; Add Lib2 (a Stale link whose copy is only in Lib2, and a linked Package); Remove Lib2; open; wait for HandledOutcomes
+// the link is not re-pointed and the linked Package is not adopted
 
 A_start_that_throws_leaves_the_gate_closed
 // GatedCache closed before the Remove; after it returns, FailBeginCall = BeginCalls + 1; open the gate
@@ -396,7 +402,7 @@ Spec goals 1, 11, 12, 14 and "Reuse".
   - `MainViewModelTests.cs` (move any Settings tests to the new file)
 
 **Interfaces:**
-- Consumes: `IAppSession.LibraryRefusal`, `AddLibraryAsync`, `RemoveLibraryAsync`, `SessionView.Libraries` and `SessionView.Coverage`.
+- Consumes: `IAppSession.LibraryRefusal`, `AddLibraryAsync`, `RemoveLibraryAsync`, `SessionView.Libraries` (Task 3), `AppSession.LibrariesUpdatingText` (Task 4) and `SessionView.Coverage` (filled in Task 5). Task 6 starts after Task 5.
 - Produces:
   - `CoverageText`, a static class:
     - `NotCoveredTitle` and `NotCountedTitle` (moved from `FirstRunViewModel`, same text);
@@ -410,7 +416,7 @@ Spec goals 1, 11, 12, 14 and "Reuse".
     - The constructor applies `session.Current`, as `FirstRunViewModel` does.
     - It refreshes on `session.Changed` (posted, reading `session.Current`, coalesced the way `FirstRunViewModel.OnSessionChanged` does). It refreshes only when `Libraries` or `Coverage` is a new reference.
     - It never reads `session.State`.
-  - `FirstRunViewModel.Add` uses `session.LibraryRefusal(folder)` instead of calling `FirstRunLibraries.Refusal`, off the UI thread (`await Task.Run(() => session.LibraryRefusal(folder))`, so the Add commands become async). The readability check exists for a share that is down, and enumerating one can block for tens of seconds; the first-run window must not freeze meanwhile. It still returns early when `Paths` is null, as today.
+  - `FirstRunViewModel.Add` uses `session.LibraryRefusal(folder)` instead of calling `FirstRunLibraries.Refusal`, off the UI thread (`await Task.Run(() => session.LibraryRefusal(folder))`, so the Add commands become async). The readability check exists for a share that is down, and enumerating one can block for tens of seconds; the first-run window must not freeze meanwhile. It still returns early when `Paths` is null, as today, and it checks `section.Any(f => PathNormalizer.AreEqual(f, folder))` before calling `LibraryRefusal`, so a folder already in the section is ignored without a readability check.
   - The `Note` property and its `TextBlock` are deleted (goal 14).
 
 - [ ] **Step 1: Write the failing tests** (FakeSession).
@@ -435,6 +441,7 @@ MainViewModelTests (Review Focus 4):
 The_card_dialog_stays_open_and_shows_the_gate_text
 // FakeSession returns LibrariesUpdatingText with an unchanged board for a rename committed by NameLostFocusAsync: CardDialog is still set and its Message == LibrariesUpdatingText
 // keep 5c's routing: do not send dialog refusals to the banner (only a name committed by moving to another card or by closing goes there)
+// a guard: it may pass before the change (NameLostFocusAsync already sets Message); do not change working code to make it red
 ```
 
 - [ ] **Step 2: Run the tests.** Run: `dotnet test ModernMsfsAddonManager.slnx --filter "FullyQualifiedName~SettingsViewModelTests|FullyQualifiedName~FirstRunViewModelTests|FullyQualifiedName~MainViewModelTests"`. Expected: compile errors, then FAILs.
@@ -460,17 +467,17 @@ The_card_dialog_stays_open_and_shows_the_gate_text
 
 **Files:**
 - Modify:
-  - `CLAUDE.md` (project status: 5d is done; 5e (#29) is next)
+  - `CLAUDE.md` (project status: 5d is implemented, manual check pending; 5e (#29) is next)
   - `README.md` (Settings changes the Libraries)
-  - `ANALYS.md` (the 5d section: implemented, with the date)
+  - `ANALYS.md` (the 5d section: implemented, with the date; manual check pending)
   - `GLOSSARY.md` (only if a term changed)
 
 - [ ] **Step 1: Update the docs.** CRLF.
-- [ ] **Step 2: Manual check (Rickard).** Do this on the development machine with `dotnet run --project src/AddonManager.App -- --data-dir <folder>` and the folders from `tools/dev-check/New-TestPackages.ps1`. Steps from the spec's Testing section:
+- [ ] **Step 2: Commit** `docs: record plan 5d in CLAUDE.md, README and the analysis`
+- [ ] **Step 3: Hand-off to Rickard (not a subagent step).** The controller asks Rickard for the manual check below after the commit, and changes "manual check pending" to done in `CLAUDE.md` and `ANALYS.md` only when he confirms it. Do this on the development machine with `dotnet run --project src/AddonManager.App -- --data-dir <folder>` and the folders from `tools/dev-check/New-TestPackages.ps1`. Steps from the spec's Testing section:
   1. Add a folder and see its cards appear.
   2. Add it to a second section.
   3. Remove it from one section, then from all, and see the cards stay, locked.
   4. Add a nested folder and remove it again.
   5. Try a card switch right after a Remove: it gives the gate text.
   6. Pick a folder whose read permission was removed (Properties → Security → Deny "List folder contents" for your user), or one on a share that is down: "The folder can't be read: <path>" is shown, in Settings and on the first-run screen of a fresh `--data-dir`.
-- [ ] **Step 3: Commit** `docs: record plan 5d in CLAUDE.md, README and the analysis`

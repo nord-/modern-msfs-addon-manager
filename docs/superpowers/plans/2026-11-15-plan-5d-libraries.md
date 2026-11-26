@@ -47,7 +47,7 @@ Spec goal 6, rule change in Core.
 
 - [ ] **Step 1: Write the failing tests** in `PackageIndexTests`.
   - Libraries: Outer `C:\Sim` (0), Lib `C:\Lib` (1), Inner `C:\Sim\Inner` (2); copies `x` at `C:\Sim\Inner\x` and `C:\Lib\x`.
-  - The test changes each case's Library list and checks the order of `CopiesOf(x)`.
+  - The test changes each case's Library list and checks the order of `CopiesOf(x)`. Each case builds its copies with the innermost registered Library that holds them, as discovery does (`C:\Sim\Inner\x` carries Inner when Inner is registered, Outer otherwise).
 
 ```csharp
 [Fact]
@@ -69,7 +69,7 @@ public void Removing_an_inner_library_with_a_third_ranked_between_moves_the_copy
   - The Library the catalog gives for the Package is Inner. The innermost-tags case is already covered by `TagsTests.Tags_are_taken_below_the_innermost_library`. If the catalog test already passes, keep it as a guard.
 - [ ] **Step 3: Run the tests.**
   - Run: `dotnet test ModernMsfsAddonManager.slnx --filter "FullyQualifiedName~PackageIndexTests|FullyQualifiedName~PackageCatalogTests"`
-  - Expected: the first and third index tests FAIL (the innermost rank puts `Lib\x` first).
+  - Expected: the first index test FAILs, and the second FAILs in its `[Outer, Lib, Inner]` case (the innermost rank puts `Lib\x` first once Inner is registered). The third passes under both rules; keep it as the guard for the goal 6 exception.
 - [ ] **Step 4: Implement.**
   - Replace `LibraryRank(LibraryRoot)` with `LibraryRank(PackageCopy copy)`. It returns the lowest `i` where `PathNormalizer.IsUnder(copy.Path, Libraries[i].Path)`, or `int.MaxValue` when no Library holds the copy.
   - Use it in `byName` and in `AllCopies`.
@@ -91,12 +91,18 @@ Spec goal 4 and "The approach".
 
 **Interfaces:**
 - Produces:
-  - `public void RegisterLibrary(UserState state, string path, Category section)`: a new path is added last with that section; a known path (`PathNormalizer.AreEqual`) gains the section in place; a section already registered changes nothing and saves nothing. It runs inside `store.BeginChange()` and calls `store.Save(state)` only when something changed. It uses no `PackageIndex` and no `community`.
+  - `public void RegisterLibrary(UserState state, string path, Category section)`: a new path is added last with that section, stored normalised (`PathNormalizer.Normalize`) as `FirstRunLibraries.Combine` does; a known path (`PathNormalizer.AreEqual`) gains the section in place; a section already registered changes nothing and saves nothing. It runs inside `store.BeginChange()` and calls `store.Save(state)` only when something changed. It uses no `PackageIndex` and no `community`.
   - `public void UnregisterLibrary(UserState state, string path, Category section)`: unchanged behaviour.
   - `RegisterOutcome` is deleted.
   - The test extension becomes `RegisterLibrary(this SyncCoordinator, UserState, LibraryRoot)` (no index), and it returns void.
 
-- [ ] **Step 1: Rewrite the register tests** so adoption runs through `Start` with an index walked from the new list. Delete `RegisterLibrary_repairs_the_stale_links_it_adopts` and `..._while_the_sim_runs`; their cases move to the `Start` tests below. Keep the assertions of `Registering_a_library_keeps_other_user_data_of_known_packages`, with a `Start` after the register.
+- [ ] **Step 1: Rewrite the register tests** so adoption runs through `Start` with an index walked from the new list. Every existing test that calls `RegisterLibrary` gets one of these dispositions:
+  - Delete `RegisterLibrary_repairs_the_stale_links_it_adopts` and `RegisterLibrary_leaves_the_stale_links_it_adopts_while_the_sim_runs`; their cases move to the `Start` tests below.
+  - Delete `Registering_a_library_does_not_repair_a_pending_package` and `Registering_a_library_leaves_pending_packages_alone`. Pending only comes from older data, and `Start` flushes it by design (`Pending_from_a_previous_session_is_applied_once_at_start` covers that). Do not change `Start` to make a pending test pass.
+  - `Registering_a_library_adopts_its_packages`, `A_link_to_another_copy_than_the_stored_active_copy_makes_the_linked_copy_active`, `A_stored_copy_that_vanished_gives_way_to_the_linked_copy` and `A_stored_copy_on_an_unreachable_library_gives_way_to_the_linked_copy`: register, then `Start` with the index walked from the new list; the same assertions.
+  - `Registering_a_library_keeps_other_user_data_of_known_packages`: the same assertions, with a `Start` after the register.
+  - `Registering_a_folder_for_another_section_keeps_its_position`: merge it into the new `Registering_a_known_folder_for_another_section_keeps_its_position` below and drop the `r.Repaired` assertion.
+  - `Unregistering_a_library_keeps_user_data` and `Unregistering_a_library_keeps_a_package_with_a_copy_elsewhere_on`: register, `Start`, then unregister; the same assertions.
 
 ```csharp
 [Fact]
@@ -146,8 +152,10 @@ Spec goals 2–5, 8–11.
 - Modify:
   - `src/AddonManager.App/Session/IAppSession.cs`
   - `src/AddonManager.App/Session/SessionView.cs`
-  - `src/AddonManager.App/Session/AppSession.cs` (`Publish`, `CompleteFirstRunAsync` unchanged)
+  - `src/AddonManager.App/Session/AppSession.cs` (`Publish`; `StartCoreAsync` and `CompleteFirstRunAsync` refresh `librariesView`)
+  - `src/AddonManager.App/AppServices.cs` (`WrapCache`)
   - `src/AddonManager.Core/Packages/LibraryRoots.cs`
+- Create: `tests/AddonManager.App.Tests/Session/GatedCache.cs`
 - Test:
   - `tests/AddonManager.App.Tests/Session/AppSessionLibrariesTests.cs` (new; copy the setup helpers it needs from `AppSessionTests`, or move them to a shared `SessionHarness` class when two copies would be needed)
   - `tests/AddonManager.Core.Tests/Packages/LibraryRootTests.cs`
@@ -162,9 +170,11 @@ Spec goals 2–5, 8–11.
     - `Task<string?> AddLibraryAsync(string path, Category section)`
     - `Task<string?> RemoveLibraryAsync(string path, Category section)`
   - `LibraryRoots.SameList(IReadOnlyList<LibraryRoot> a, IReadOnlyList<LibraryRoot> b)`: true when both have the same count and, at every position, `PathNormalizer.AreEqual` paths and equal `Sections` (`SequenceEqual`).
+  - `AppServices.WrapCache`: `internal Func<IScanCache, IScanCache> WrapCache { get; set; } = c => c;`, applied to the `SqliteScanCache` in `UseSim`. This is a test seam for holding a run before its discovery.
+  - `GatedCache(IScanCache inner)` (test helper): `Close()`, `Open()`, `int Waiting`. Its `LoadAll` waits on the gate (30 s timeout, like `GatedReader`), and the other members delegate.
 - Behaviour of Add and Remove:
   - They run off the UI thread.
-  - Outside the Ready phase they return `"Libraries can be changed when the wall is shown."`. This is Kjell's call: Settings is only reachable in Ready.
+  - Outside the Ready phase they throw `InvalidOperationException`, as `CompleteFirstRunAsync` does for a wrong phase: Settings is only reachable in Ready, so this is a programming error, not a message for the user.
   - Add calls `LibraryRefusal` first.
   - Under the lock each one copies the list, calls the coordinator, refreshes `librariesView` and publishes `view` (same Board).
   - On `UserDataException` they restore `State.Libraries` to the copy and return `e.Message`, and they start no run.
@@ -172,12 +182,13 @@ Spec goals 2–5, 8–11.
 
 - [ ] **Step 1: Write the failing tests.**
   - `LibraryRootTests`: `SameList_compares_paths_order_and_sections`. Cases: the same list is true; another order is false; the same path with other sections is false; another case or a trailing backslash is true.
-  - `AppSessionLibrariesTests`. Wait for a run with `Until(() => session.HandledOutcomes > before)`.
+  - `AppSessionLibrariesTests`. Wait for a run with `Until(() => session.HandledOutcomes > before)`. A test that checks the saved file before the run must hold the run first: the run `AddLibraryAsync` requests is not awaited, and its `Start` can save the adoption within milliseconds. Close a `GatedCache` (through `WrapCache`) before the Add, check the file, then open the gate and wait.
 
 ```csharp
 Add_saves_the_list_changes_nothing_else_and_its_run_adopts_the_new_folder
 // first run with Lib; Lib2 holds a linked "b" and an unlinked "c"
-// after Add, Reload() shows Lib2 last and otherwise equals the state from before the Add
+// GatedCache closed before the Add; after Add, Reload() shows Lib2 last and otherwise equals the state from before the Add
+// open the gate and wait for the run
 // after the run: "b" is on and on a card, "c" is off and on a card (spec 6.5)
 
 Add_of_a_known_folder_to_a_second_section_keeps_its_position_and_gives_the_newly_eligible_packages_cards
@@ -228,7 +239,9 @@ The_view_carries_the_libraries_after_every_change
 - [ ] **Step 3: Implement.**
   - `LibraryRoots.SameList`, the `SessionView` properties, the `IAppSession` members and `AppSession.Libraries.cs`.
   - Refresh `librariesView` in `StartCoreAsync` (after open) and in `CompleteFirstRunAsync` (after a successful save).
-  - Stub the new members in both fakes: `FakeSession` records the calls, and `FirstRunFakeSession.LibraryRefusal` returns `FirstRunLibraries.Refusal` against its `Paths`.
+  - Stub the new members in both fakes: `FakeSession` records the Add and Remove calls.
+  - `LibraryRefusal` with `Paths` null returns null; callers only reach it after `Paths` is set (`FirstRunViewModel.Add` returns early when `Paths` is null, as today).
+  - Give both fakes a settable `Func<string, string?> Refuse` behind `LibraryRefusal`, defaulting to `FirstRunLibraries.Refusal` against their `Paths`, so view-model tests can return the "can't be read" text.
 - [ ] **Step 4: Run the tests.** Run the Step 2 filter, then the whole suite. Expected: PASS. These tests start no overlapping runs (the watchers are fakes); runs that overlap are Task 4's.
 - [ ] **Step 5: Commit** `feat: add and remove Libraries in the session, saved at once and followed by a run (plan 5d)`
 
@@ -243,12 +256,10 @@ Spec "The approach" (outdated list) and goal 7.
   - `src/AddonManager.App/Session/AppSession.cs` (`OnDiscovered`, `Complete`)
   - `src/AddonManager.App/Session/AppSession.Changes.cs` (`Change<T>`)
   - `src/AddonManager.App/Session/AppSession.Libraries.cs`
-  - `src/AddonManager.App/AppServices.cs`
-- Create: `tests/AddonManager.App.Tests/Session/GatedCache.cs`
 - Test: `tests/AddonManager.App.Tests/Session/AppSessionLibrariesTests.cs`
 
 **Interfaces:**
-- Consumes: `LibraryRoots.SameList` and the Add and Remove of Task 3.
+- Consumes: `LibraryRoots.SameList`, `AppServices.WrapCache`, `GatedCache` and the Add and Remove of Task 3.
 - Produces:
   - `public const string LibrariesUpdatingText = "Libraries are being updated. Wait for the scan to finish, or press F5.";` on `AppSession`.
   - A private `bool librariesChanging`. Add and Remove set it when the list changed. It is cleared only where a board is published from a discovery whose list is `SameList` with `State.Libraries`:
@@ -257,8 +268,6 @@ Spec "The approach" (outdated list) and goal 7.
   - `OnDiscovered` returns right after the `disposed` check when `!SameList(discovery.Index.Libraries, State.Libraries)`. It sets no `latestDiscovery`, no watcher, no `Start` and no publish, so the old run's `Complete` is ignored by the existing `latestDiscovery` check.
   - `Complete` adds the same check for a run whose discovery matched but whose list changed before it completed. It does not count the outcome as handled, settles nothing and publishes nothing.
   - `Change<T>` returns `(default, LibrariesUpdatingText)` while `librariesChanging`, before it calls the change. This covers every card change, `Edit` included.
-  - `AppServices.WrapCache`: `internal Func<IScanCache, IScanCache> WrapCache { get; set; } = c => c;`, applied to the `SqliteScanCache` in `UseSim`. This is a test seam for holding a run before its discovery.
-  - `GatedCache(IScanCache inner)`: `Close()`, `Open()`, `int Waiting`. Its `LoadAll` waits on the gate (30 s timeout, like `GatedReader`), and the other members delegate.
 
 - [ ] **Step 1: Write the failing tests.**
 
@@ -274,7 +283,7 @@ The_card_dialogs_edits_get_the_gate_text_and_nothing_throws   // Review Focus 4:
 
 A_run_held_open_across_a_remove_completes_without_settling_or_publishing_and_the_queued_run_does_the_work
 // GatedReader: hold the run after its discovery; Remove Lib2, which holds linked "b"
-// open: no repair into Lib2; the next board shows "b" locked External; HandledOutcomes grew by one, not two
+// open: the held run's completion settles and publishes nothing; the queued run's board shows "b" locked External; HandledOutcomes grew by one, not two
 
 A_discovery_from_an_outdated_list_is_discarded
 // GatedCache: hold a watcher-started run before its discovery; Remove Lib2, whose "b" has a Stale entry with a copy only in Lib2
@@ -314,7 +323,7 @@ Spec goals 12 and 13.
 - Test: `tests/AddonManager.App.Tests/Session/AppSessionLibrariesTests.cs`
 
 **Interfaces:**
-- Produces: `SessionView.Coverage = LinkCoverage.Measure(lastCommunity, State.Libraries)`. It is recomputed only when `lastCommunity` or the list changes, and the same instance is published otherwise.
+- Produces: `SessionView.Coverage = LinkCoverage.Measure(lastCommunity, State.Libraries)`. It is recomputed whenever the session reads Community (an accepted discovery, every `WithCurrentCommunity` read) or the list changes, and the same instance is published otherwise. A new instance with the same content is harmless: Settings only rebuilds its lists.
   - `lastCommunity` is the Community entries the session last read: `discovery.Community.Select(c => c.Entry)` at an accepted discovery, and the entries `WithCurrentCommunity` reads.
   - `ReadCommunity()` (the cached read) stays for the first-run screen only.
 
@@ -373,7 +382,7 @@ Spec goals 1, 11, 12, 14 and "Reuse".
     - `string? PackagesRoot` and `string DatabaseFile`, plus the coverage members.
     - It refreshes on `session.Changed` (posted, reading `session.Current`, coalesced the way `FirstRunViewModel.OnSessionChanged` does). It refreshes only when `Libraries` or `Coverage` is a new reference.
     - It never reads `session.State`.
-  - `FirstRunViewModel.Add` uses `session.LibraryRefusal(folder)` instead of calling `FirstRunLibraries.Refusal`.
+  - `FirstRunViewModel.Add` uses `session.LibraryRefusal(folder)` instead of calling `FirstRunLibraries.Refusal`, off the UI thread (`await Task.Run(() => session.LibraryRefusal(folder))`, so the Add commands become async). The readability check exists for a share that is down, and enumerating one can block for tens of seconds; the first-run window must not freeze meanwhile. It still returns early when `Paths` is null, as today.
   - The `Note` property and its `TextBlock` are deleted (goal 14).
 
 - [ ] **Step 1: Write the failing tests** (FakeSession).
@@ -384,6 +393,7 @@ Sections_list_the_folders_registered_for_each_section_from_the_view
 Add_passes_the_picked_folder_and_section_to_the_session
 A_refusal_or_failed_save_is_shown_as_the_message_and_the_next_success_clears_it
 A_cancelled_pick_calls_nothing
+Adding_a_folder_already_in_the_section_shows_no_message   // the session returns null; Message is null
 Remove_passes_the_folder_and_section
 The_coverage_text_follows_the_view   // "1 of 2 links covered", NotCovered and NotCounted lines
 Refreshes_when_only_the_libraries_changed   // same Board reference, new Libraries
@@ -403,8 +413,10 @@ Add_shows_the_sessions_refusal_for_an_unreadable_folder
     - `CoverageView`;
     - then the read-only Packages folder and Database lines;
     - and "More settings come in a later version."
-  - `SettingsView` gets its own DataContext in code-behind, the way `FirstRunView` does in `MainWindow`.
-  - `App.xaml.cs` creates the `SettingsViewModel` with `PickFolder`.
+  - `SettingsView` gets its own DataContext in code-behind, the way `FirstRunView` does in `MainWindow`:
+    - in `MainWindow.xaml`, move the `ShowSettings` visibility binding off the `SettingsView` element onto a wrapping `Grid`, as for `FirstRunView` (the comment above it explains why: the container binds to `MainViewModel`, the view inside to its own view model). Left on the element, the binding would resolve against `SettingsViewModel`, fail silently and leave Settings visible over the wall;
+    - name the inner view `x:Name="Settings"` and set its DataContext in the `MainWindow` constructor, which gains a `SettingsViewModel` parameter.
+  - `App.xaml.cs` creates the `SettingsViewModel` with `PickFolder` and passes it to `MainWindow`.
 - [ ] **Step 5: Run the tests.** Run the Step 2 filter, then the whole suite and `dotnet build ModernMsfsAddonManager.slnx`. Expected: PASS, with no new warnings.
 - [ ] **Step 6: Commit** `feat: edit Libraries and see the link coverage in Settings (plan 5d)`
 
@@ -426,5 +438,5 @@ Add_shows_the_sessions_refusal_for_an_unreadable_folder
   3. Remove it from one section, then from all, and see the cards stay, locked.
   4. Add a nested folder and remove it again.
   5. Try a card switch right after a Remove: it gives the gate text.
-  6. Delete a folder after picking it: the refusal is shown.
+  6. Pick a folder on a drive that is then unplugged, or on a share that is down (or pick a folder, cancel, delete it, and pick the stale path again by typing it in the picker): "The folder can't be read: <path>" is shown, in Settings and on the first-run screen of a fresh `--data-dir`.
 - [ ] **Step 3: Commit** `docs: record plan 5d in CLAUDE.md, README and the analysis`

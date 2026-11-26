@@ -28,7 +28,7 @@
 1. **A double-clicked Remove** (two `RemoveLibraryAsync` calls for the same folder and section at once): the second one changes nothing, returns null, and no error is shown. Test in Task 3.
 2. **The same folder added with another case or a trailing backslash** (`C:\Lib\` after `c:\lib`) is the known folder: no second Library. Test in Task 3.
 3. **A sibling folder with the same prefix** (`Lib` and `Lib2`): removing `Lib` leaves `Lib2`'s Packages Managed. Test in Task 3.
-4. **The card dialog open across a Remove:** rename and the other edits return the gate text, the dialog stays open, and nothing throws. Test in Task 4.
+4. **The card dialog open across a Remove:** rename and the other edits return the gate text, the dialog stays open, the banner shows the text, and nothing throws. Tests in Task 4 (the session returns the text) and Task 6 (the dialog stays open and the banner shows it).
 5. **F5 pressed while the gate is closed:** the full run uses the saved list, and its discovery opens the gate. Test in Task 4.
 
 ---
@@ -137,6 +137,7 @@ public void Start_after_registering_leaves_the_stale_entry_of_a_not_shown_off_pa
   - Run: `dotnet test ModernMsfsAddonManager.slnx --filter FullyQualifiedName~SyncCoordinatorTests`
   - Expected: compile error (the old signature), then FAIL on `Registering_a_library_only_edits_the_list`.
 - [ ] **Step 3: Implement** the new `RegisterLibrary` and delete `RegisterOutcome`.
+  - Remove what only the old `RegisterLibrary` used: the `only` parameters of `Reconciler.Adopt` and `Reconciler.StaleRepairs`, the `ChangeApplier.AcceptSnapshot(state, packages)` overload, and the Reconciler test of the `only` filter (`ReconcilerTests`). Correct `Reconciler.Adopt`'s summary, which mentions "a Library registered later".
   - Rewrite the XML docs of `RegisterLibrary` and `UnregisterLibrary`. Drop every remark that promises adoption or `Settlement.Apply` on the last completed input. State that adoption, settling and repairs belong to the next run's discovery (`Start`) and completion.
 - [ ] **Step 4: Run the tests.** Run the Step 2 filter, then the whole suite. Expected: PASS.
 - [ ] **Step 5: Commit** `refactor: make RegisterLibrary a list edit; adoption runs through Start (plan 5d)`
@@ -157,12 +158,14 @@ Spec goals 2–5, 8–11.
   - `src/AddonManager.Core/Packages/LibraryRoots.cs`
 - Create: `tests/AddonManager.App.Tests/Session/GatedCache.cs`
 - Test:
-  - `tests/AddonManager.App.Tests/Session/AppSessionLibrariesTests.cs` (new; copy the setup helpers it needs from `AppSessionTests`, or move them to a shared `SessionHarness` class when two copies would be needed)
+  - `tests/AddonManager.App.Tests/Session/AppSessionLibrariesTests.cs` (new). Move the setup helpers both files use (`FlakyStore`, `ToggleSim`, `NewSession`, `Until`, `Reload` and the like) from `AppSessionTests` into a shared `SessionHarness` class; do not duplicate them.
   - `tests/AddonManager.Core.Tests/Packages/LibraryRootTests.cs`
   - `tests/AddonManager.App.Tests/ViewModels/FakeSession.cs` and `FirstRunFakeSession.cs` (stub the new members)
 
 **Interfaces:**
-- Consumes: `SyncCoordinator.RegisterLibrary(UserState, string, Category)` and `UnregisterLibrary(...)` (Task 2).
+- Consumes:
+  - `SyncCoordinator.RegisterLibrary(UserState, string, Category)` and `UnregisterLibrary(...)` (Task 2).
+  - Task 1: `PackageIndex` ranks a copy by the earliest registered Library that holds it. The nested Add and Remove tests below only pass under that rule; if one fails, check that Task 1 is in the branch before changing session code or the test.
 - Produces:
   - `SessionView`: `public IReadOnlyList<LibraryRoot> Libraries { get; init; } = [];` and `public CoverageReport? Coverage { get; init; }` (Coverage is filled in Task 5). `Publish` copies the session's current `librariesView` into every view it publishes. `librariesView` is a fresh list, refreshed only when the list changes (startup, first run, Add, Remove), so its reference changes exactly then.
   - `IAppSession`:
@@ -174,6 +177,7 @@ Spec goals 2–5, 8–11.
   - `GatedCache(IScanCache inner)` (test helper): `Close()`, `Open()`, `int Waiting`. Its `LoadAll` waits on the gate (30 s timeout, like `GatedReader`), and the other members delegate.
 - Behaviour of Add and Remove:
   - They run off the UI thread.
+  - When the session is disposed they return null and do nothing, as `CompleteFirstRunAsync` returns quietly.
   - Outside the Ready phase they throw `InvalidOperationException`, as `CompleteFirstRunAsync` does for a wrong phase: Settings is only reachable in Ready, so this is a programming error, not a message for the user.
   - Add calls `LibraryRefusal` first.
   - Under the lock each one copies the list, calls the coordinator, refreshes `librariesView` and publishes `view` (same Board).
@@ -212,6 +216,11 @@ Remove_of_a_library_that_is_not_found_marks_carded_packages_not_found_and_its_li
 Remove_of_a_not_found_library_repoints_a_link_to_a_copy_in_another_registered_library   // 5b D10
 
 Remove_of_lib_leaves_the_packages_of_lib2_managed   // Review Focus 3
+
+Remove_of_the_folder_holding_the_active_copy_of_a_duplicate_copy_gives_way_to_the_other_copy_or_the_external_entry
+// spec goal 5: Package "d" in Lib and Lib2, active copy in Lib2
+// unlinked: after removing Lib2 the default rule picks Lib's copy
+// linked to Lib2's copy: the link is now an External entry, and "d" is held by it
 
 Remove_of_an_inner_folder_held_by_an_outer_library_changes_no_choice_no_active_copy_and_no_lock
 
@@ -293,11 +302,14 @@ An_add_followed_at_once_by_a_remove_of_the_same_folder_adopts_and_repairs_nothin
 
 A_start_that_throws_leaves_the_gate_closed   // flakyStore fails the discovery's BeginChange; SwitchCardAsync still returns LibrariesUpdatingText
 
+A_run_that_fails_before_its_discovery_leaves_the_gate_closed   // a GatedCache whose LoadAll throws once after the Remove; SwitchCardAsync still returns LibrariesUpdatingText
+
 F5_during_the_gate_runs_with_the_saved_list_and_opens_it   // Review Focus 5: RescanAsync(true)
 
 A_crash_between_save_and_run_is_adopted_at_the_next_start
 // GatedCache closed; Add Lib2 (linked "b"); Dispose before discovery
-// new session StartAsync: "b" is on and on a card
+// open the gate after Dispose (the old run then fails quietly against the disposed database)
+// a new session without a gated cache, StartAsync: "b" is on and on a card
 
 Add_and_remove_during_a_run_request_one_more_run_with_the_newest_list
 ```
@@ -323,6 +335,7 @@ Spec goals 12 and 13.
 - Test: `tests/AddonManager.App.Tests/Session/AppSessionLibrariesTests.cs`
 
 **Interfaces:**
+- Consumes: Task 3 (`SessionView.Coverage`, `AppSession.Libraries.cs`, `SessionHarness`) and Task 4 (the accepted-discovery path in `OnDiscovered`, the test file).
 - Produces: `SessionView.Coverage = LinkCoverage.Measure(lastCommunity, State.Libraries)`. It is recomputed whenever the session reads Community (an accepted discovery, every `WithCurrentCommunity` read) or the list changes, and the same instance is published otherwise. A new instance with the same content is harmless: Settings only rebuilds its lists.
   - `lastCommunity` is the Community entries the session last read: `discovery.Community.Select(c => c.Entry)` at an accepted discovery, and the entries `WithCurrentCommunity` reads.
   - `ReadCommunity()` (the cached read) stays for the first-run screen only.
@@ -401,6 +414,11 @@ Refreshes_when_only_the_libraries_changed   // same Board reference, new Librari
 FirstRunViewModelTests:
 Add_shows_the_sessions_refusal_for_an_unreadable_folder
 // update the title assertion to CoverageText.NotCoveredTitle
+// convert every Add…Command.Execute(null) in this file to await …ExecuteAsync(null): the Add commands become async
+
+MainViewModelTests (Review Focus 4):
+The_card_dialog_stays_open_and_shows_the_gate_text
+// FakeSession returns LibrariesUpdatingText with an unchanged board for a rename: CardDialog is still set and the banner shows the text as its last line (MainViewModel.ShowNotice, as for any refused change)
 ```
 
 - [ ] **Step 2: Run the tests.** Run: `dotnet test ModernMsfsAddonManager.slnx --filter "FullyQualifiedName~SettingsViewModelTests|FullyQualifiedName~FirstRunViewModelTests|FullyQualifiedName~MainViewModelTests"`. Expected: compile errors, then FAILs.

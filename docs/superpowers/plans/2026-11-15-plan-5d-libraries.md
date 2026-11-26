@@ -99,10 +99,12 @@ Spec goal 4 and "The approach".
 - [ ] **Step 1: Rewrite the register tests** so adoption runs through `Start` with an index walked from the new list. Every existing test that calls `RegisterLibrary` gets one of these dispositions:
   - Delete `RegisterLibrary_repairs_the_stale_links_it_adopts` and `RegisterLibrary_leaves_the_stale_links_it_adopts_while_the_sim_runs`; their cases move to the `Start` tests below.
   - Delete `Registering_a_library_does_not_repair_a_pending_package` and `Registering_a_library_leaves_pending_packages_alone`. Pending only comes from older data, and `Start` flushes it by design (`Pending_from_a_previous_session_is_applied_once_at_start` covers that). Do not change `Start` to make a pending test pass.
-  - `Registering_a_library_adopts_its_packages`, `A_link_to_another_copy_than_the_stored_active_copy_makes_the_linked_copy_active`, `A_stored_copy_that_vanished_gives_way_to_the_linked_copy` and `A_stored_copy_on_an_unreachable_library_gives_way_to_the_linked_copy`: register, then `Start` with the index walked from the new list; the same assertions.
+  - `Registering_a_library_adopts_its_packages`, `A_link_to_another_copy_than_the_stored_active_copy_makes_the_linked_copy_active` and `A_stored_copy_that_vanished_gives_way_to_the_linked_copy`: register, then `Start` with the index walked from the new list; the same assertions.
+  - `A_stored_copy_on_an_unreachable_library_gives_way_to_the_linked_copy` becomes `Start_after_registering_keeps_the_stored_choice_of_a_package_whose_stored_copy_is_on_an_unreachable_library`. `Reconciler.Diff` skips a Package for which `PackageFacts.IsLibraryNotFound` holds (5b: a Library that doesn't answer changes nothing; spec goal 4's deviation bullet). Assert `PackageState(false, onDrive.Path)` and no fs calls; then a second `Start` with an index where the drive is reachable turns "b" on with `bB.Path`. Do not weaken `IsLibraryNotFound` in `Start`.
   - `Registering_a_library_keeps_other_user_data_of_known_packages`: the same assertions, with a `Start` after the register.
   - `Registering_a_folder_for_another_section_keeps_its_position`: merge it into the new `Registering_a_known_folder_for_another_section_keeps_its_position` below and drop the `r.Repaired` assertion.
-  - `Unregistering_a_library_keeps_user_data` and `Unregistering_a_library_keeps_a_package_with_a_copy_elsewhere_on`: register, `Start`, then unregister; the same assertions.
+  - `Unregistering_a_library_keeps_user_data`: register, `Start`, then unregister; the same assertions. (`Unregistering_a_library_keeps_a_package_with_a_copy_elsewhere_on` doesn't call `RegisterLibrary` and stays as it is.)
+  - The sim-running case of the deleted `RegisterLibrary_leaves_the_stale_links_it_adopts_while_the_sim_runs` behaves differently under `Start`: an off Package of the new folder stays off while the sim runs (`KeepCommunity` relinks a Moved row without storing it). It becomes `Start_after_registering_leaves_a_stale_entry_while_the_sim_runs` below.
 
 ```csharp
 [Fact]
@@ -130,6 +132,10 @@ public void Start_after_registering_repoints_the_stale_entry_of_an_eligible_off_
 [Fact]
 public void Start_after_registering_leaves_the_stale_entry_of_a_not_shown_off_package()
 // The pair is the spec 6.1 deviation. The Not shown set comes from a board in which the Package is in Board.NotShown.
+
+[Fact]
+public void Start_after_registering_leaves_a_stale_entry_while_the_sim_runs()
+// the sim runs: the Package stays off, its Stale entry stays, RepairsWaiting is true
 ```
 
   `Registering_scenery_for_a_known_folder_then_settling_gives_one_eham_card` keeps its assertions, with the new signature.
@@ -137,7 +143,7 @@ public void Start_after_registering_leaves_the_stale_entry_of_a_not_shown_off_pa
   - Run: `dotnet test ModernMsfsAddonManager.slnx --filter FullyQualifiedName~SyncCoordinatorTests`
   - Expected: compile error (the old signature), then FAIL on `Registering_a_library_only_edits_the_list`.
 - [ ] **Step 3: Implement** the new `RegisterLibrary` and delete `RegisterOutcome`.
-  - Remove what only the old `RegisterLibrary` used: the `only` parameters of `Reconciler.Adopt` and `Reconciler.StaleRepairs`, the `ChangeApplier.AcceptSnapshot(state, packages)` overload, and the Reconciler test of the `only` filter (`ReconcilerTests`). Correct `Reconciler.Adopt`'s summary, which mentions "a Library registered later".
+  - Remove what only the old `RegisterLibrary` used: the `only` parameters of `Reconciler.Adopt` and `Reconciler.StaleRepairs`, the `ChangeApplier.AcceptSnapshot(state, packages)` overload, and the Reconciler test of the `only` filter (`ReconcilerTests`). Correct `Reconciler.Adopt`'s summary, which mentions "a Library registered later", and the comment on its `EntryClass.Offline` branch ("a later registration keeps the stored choice").
   - Rewrite the XML docs of `RegisterLibrary` and `UnregisterLibrary`. Drop every remark that promises adoption or `Settlement.Apply` on the last completed input. State that adoption, settling and repairs belong to the next run's discovery (`Start`) and completion.
 - [ ] **Step 4: Run the tests.** Run the Step 2 filter, then the whole suite. Expected: PASS.
 - [ ] **Step 5: Commit** `refactor: make RegisterLibrary a list edit; adoption runs through Start (plan 5d)`
@@ -179,7 +185,7 @@ Spec goals 2–5, 8–11.
   - They run off the UI thread.
   - When the session is disposed they return null and do nothing, as `CompleteFirstRunAsync` returns quietly.
   - Outside the Ready phase they throw `InvalidOperationException`, as `CompleteFirstRunAsync` does for a wrong phase: Settings is only reachable in Ready, so this is a programming error, not a message for the user.
-  - Add calls `LibraryRefusal` first.
+  - Add calls `LibraryRefusal` first, before the lock is taken: its readability check can block for tens of seconds on a share that is down. Only the list edit, the save and the publish run under the lock.
   - Under the lock each one copies the list, calls the coordinator, refreshes `librariesView` and publishes `view` (same Board).
   - On `UserDataException` they restore `State.Libraries` to the copy and return `e.Message`, and they start no run.
   - The list changed when `!LibraryRoots.SameList(copy, State.Libraries)` after the coordinator call; the coordinator methods stay void.
@@ -211,8 +217,8 @@ Remove_of_the_last_section_locks_carded_packages_forgets_uncarded_ones_and_gives
 // linked carded → External, unlinked carded → off; both locked "not in a registered Library"
 // a carded Package whose folder is deleted → Not found
 
-Remove_of_a_library_that_is_not_found_marks_carded_packages_not_found_and_its_links_broken
-// rename the Library folder away before the Remove
+Remove_of_a_library_that_is_not_found_marks_carded_packages_not_found_forgets_the_rest_and_its_links_broken
+// rename the Library folder away before the Remove; it also holds an uncarded Package, which is gone from Reload().Packages after the run
 
 Remove_of_a_not_found_library_repoints_a_link_to_a_copy_in_another_registered_library   // 5b D10
 
@@ -345,6 +351,7 @@ Spec goals 12 and 13.
 - Consumes: Task 3 (`SessionView.Coverage`, `AppSession.Libraries.cs`, `SessionHarness`) and Task 4 (the accepted-discovery path in `OnDiscovered`, the test file).
 - Produces: `SessionView.Coverage = LinkCoverage.Measure(lastCommunity, State.Libraries)`. It is recomputed whenever the session reads Community (an accepted discovery, every `WithCurrentCommunity` read) or the list changes, and the same instance is published otherwise. A new instance with the same content is harmless: Settings only rebuilds its lists.
   - `lastCommunity` is the Community entries the session last read: `discovery.Community.Select(c => c.Entry)` at an accepted discovery, and the entries `WithCurrentCommunity` reads. Take the discovery's entries before `Start` is called, so the read `BuildBoard` makes after `Start`'s repairs overwrites them (spec goal 13: the coverage reflects the repairs).
+  - `OnDiscovered` builds `next = view with {...}` and publishes only when `next` differs from `view`. Put the current `Coverage` and `Libraries` into `next` before that comparison (one helper used both there and in `Publish`), so a discovery that changes only the coverage is still published.
   - `ReadCommunity()` (the cached read) stays for the first-run screen only.
 
 - [ ] **Step 1: Write the failing tests.**

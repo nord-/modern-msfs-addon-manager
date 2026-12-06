@@ -47,6 +47,17 @@ public sealed class PackageCatalogTests
     }
 
     [Fact]
+    public void The_shown_library_of_a_nested_package_is_the_innermost()
+    {
+        var w = new World();
+        w.Library(SimAddons);
+        var inner = w.Library(Path.Combine(SimAddons, "Scenery"), Category.Scenery);
+        w.Add(Scenery("eham-x", ["EHAM"]), library: inner);
+
+        Assert.Equal(inner, Of(Packages(w), "eham-x").Library);
+    }
+
+    [Fact]
     public void A_package_without_content_is_found_with_its_provisional_category()
     {
         var w = WorldWithLibrary();

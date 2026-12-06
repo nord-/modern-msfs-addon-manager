@@ -38,4 +38,16 @@ public class LibraryRootTests
         Assert.True(library.IsRegisteredFor(Category.Aircraft));
         Assert.False(library.IsRegisteredFor(Category.Scenery));
     }
+
+    [Fact]
+    public void SameList_compares_paths_order_and_sections()
+    {
+        LibraryRoot[] list = [new(@"C:\A", LibraryRoot.AllSections), new(@"C:\B", [Category.Scenery])];
+
+        Assert.True(LibraryRoots.SameList(list, [list[0], list[1]]));
+        Assert.False(LibraryRoots.SameList(list, [list[1], list[0]]));
+        Assert.False(LibraryRoots.SameList(list, [list[0], new(@"C:\B", [Category.Scenery, Category.Other])]));
+        Assert.False(LibraryRoots.SameList(list, [list[0]]));
+        Assert.True(LibraryRoots.SameList(list, [new(@"c:\a\", LibraryRoot.AllSections), new(@"C:\b", [Category.Scenery])]));
+    }
 }

@@ -402,11 +402,8 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
-    public void Settings_lists_the_libraries_per_section_and_the_paths()
+    public void Settings_replaces_the_wall()
     {
-        session.State.Libraries.Add(new LibraryRoot(@"D:\Both", [Category.Scenery, Category.Aircraft]));
-        session.State.Libraries.Add(new LibraryRoot(@"D:\Scenery", [Category.Scenery]));
-        session.Paths = new SimPaths(null, @"D:\Packages", @"D:\Packages\Community", null);
         var vm = Create();
         Show(Ready(Board()));
 
@@ -415,13 +412,23 @@ public sealed class MainViewModelTests
         Assert.True(vm.ShowSettings);
         Assert.False(vm.ShowWall);
         Assert.Empty(vm.Tabs);
-        Assert.Equal(["Scenery", "Aircraft", "Other"], vm.SettingsLibraries.Select(s => s.Title));
-        Assert.Equal(["Scenery", "Aircraft", "Other"], vm.SettingsLibraries.Select(s => s.ToString()));
-        Assert.Equal([@"D:\Both", @"D:\Scenery"], vm.SettingsLibraries[0].Folders);
-        Assert.Equal([@"D:\Both"], vm.SettingsLibraries[1].Folders);
-        Assert.Empty(vm.SettingsLibraries[2].Folders);
-        Assert.Equal(@"D:\Packages", vm.PackagesRoot);
-        Assert.Equal(@"C:\Data\userdata.db", vm.DatabaseFile);
+    }
+
+    [Fact]
+    public async Task The_card_dialog_stays_open_and_shows_the_gate_text()
+    {
+        session.RenameMessage = AppSession.LibrariesUpdatingText;
+        var vm = Create();
+        Show(Ready(Board(Card(1, "A", codes: ["ESSA"]))));
+        var dialog = Open(vm);
+        dialog.NameFocused = true;
+        dialog.NameText = "Home";
+
+        await dialog.NameLostFocusAsync();
+
+        Assert.Same(dialog, vm.CardDialog);
+        Assert.Equal(AppSession.LibrariesUpdatingText, dialog.Message);
+        Assert.Empty(vm.BannerLines);
     }
 
     [Fact]

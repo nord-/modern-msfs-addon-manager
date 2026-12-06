@@ -59,6 +59,36 @@ internal sealed class FakeSession : IAppSession
 
     public bool IsSimRunning { get; set; }
 
+    /// <summary>What <c>LibraryRefusal</c> returns; defaults to the first-run rule against <c>Paths</c>, so a test can return the "can't be read" text.</summary>
+    public Func<string, string?> Refuse { get; set; } = null!;
+
+    public string? LibraryRefusal(string folder)
+        => (Refuse ??= f => Paths is { } p ? AddonManager.Core.FirstRun.FirstRunLibraries.Refusal(f, p.CommunityPath, p.PackagesPath) : null)(folder);
+
+    /// <summary>The path and section of each <c>AddLibraryAsync</c> call.</summary>
+    public List<(string Path, Category Section)> LibrariesAdded { get; } = [];
+
+    /// <summary>What <c>AddLibraryAsync</c> returns.</summary>
+    public string? AddMessage { get; set; }
+
+    public Task<string?> AddLibraryAsync(string path, Category section)
+    {
+        LibrariesAdded.Add((path, section));
+        return Task.FromResult(AddMessage);
+    }
+
+    /// <summary>The path and section of each <c>RemoveLibraryAsync</c> call.</summary>
+    public List<(string Path, Category Section)> LibrariesRemoved { get; } = [];
+
+    /// <summary>What <c>RemoveLibraryAsync</c> returns.</summary>
+    public string? RemoveLibraryMessage { get; set; }
+
+    public Task<string?> RemoveLibraryAsync(string path, Category section)
+    {
+        LibrariesRemoved.Add((path, section));
+        return Task.FromResult(RemoveLibraryMessage);
+    }
+
     /// <summary>The card of each <c>SwitchCardAsync</c> call.</summary>
     public List<CardRef> Switched { get; } = [];
 

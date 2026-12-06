@@ -55,6 +55,9 @@ public sealed class AppServices : IDisposable
     /// <summary>Creates the content watcher for the given Library paths; tests replace it.</summary>
     internal Func<IReadOnlyList<string>, IContentWatcher> CreateWatcher { get; set; }
 
+    /// <summary>Wraps the scan cache in <c>UseSim</c>; tests set it to hold a run before its discovery.</summary>
+    internal Func<IScanCache, IScanCache> WrapCache { get; set; } = c => c;
+
     /// <summary>Opens the database and loads the user state. Call off the UI thread; throws <see cref="UserDataException"/> unchanged.</summary>
     public static AppServices Open(string databaseFile)
     {
@@ -76,7 +79,7 @@ public sealed class AppServices : IDisposable
 
     internal void UseSim(SimPaths paths, string gsxFolder, IPackageContentReader reader)
     {
-        var scans = new ScanService(reader, new SqliteScanCache(Database), paths.CommunityPath, new OfficialPackages(paths.OfficialPath), gsxFolder);
+        var scans = new ScanService(reader, WrapCache(new SqliteScanCache(Database)), paths.CommunityPath, new OfficialPackages(paths.OfficialPath), gsxFolder);
         Scans?.Dispose();
         Paths = paths;
         GsxFolder = gsxFolder;

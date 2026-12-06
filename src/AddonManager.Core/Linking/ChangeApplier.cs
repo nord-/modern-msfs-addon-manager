@@ -79,14 +79,6 @@ public sealed class ChangeApplier(ILinkFileSystem fs, ICommunitySource community
         store.Save(state);
     }
 
-    /// <summary>Accepts the current Community only for the named Packages and saves; every other entry keeps its accepted state.</summary>
-    public void AcceptSnapshot(UserState state, IReadOnlyCollection<PackageName> packages)
-    {
-        using var change = store.BeginChange();
-        UpdateSnapshot(state, packages);
-        store.Save(state);
-    }
-
     private enum Mode { Choices, Relink, Flush }
 
     private ApplyResult Apply(UserState state, PackageIndex index, Dictionary<PackageName, DesiredLink> desired, Mode mode)

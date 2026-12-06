@@ -12,9 +12,6 @@ namespace AddonManager.Core.Sync;
 /// <param name="RepairsWaiting">Links to moved add-ons were left alone because the sim runs; the next discovery re-points them.</param>
 public sealed record StartupOutcome(bool FirstRun, ApplyResult? Flushed, ApplyResult? Repaired = null, bool RepairsWaiting = false);
 
-/// <summary>The outcome of <see cref="SyncCoordinator.RegisterLibrary"/>: the repair of the stale links it adopted.</summary>
-public sealed record RegisterOutcome(ApplyResult? Repaired, bool RepairsWaiting);
-
 /// <summary>
 /// The sync check at every discovery (spec 7.2 and 12): Community always wins, so every change made outside the app is adopted without
 /// asking. It does not watch the sim any more, so <see cref="OnSimExited"/> is only kept for flushing a pending set stored by older versions.
@@ -73,43 +70,27 @@ public sealed class SyncCoordinator(ChangeApplier applier, ICommunitySource comm
     }
 
     /// <summary>
-    /// Registers a Library folder for one menu section after first run (spec 6.1 "Registering a Library later"). On a new path the folder
-    /// is added last and its Packages are adopted from the current Community (a linked copy becomes the stored active copy); the Stale
-    /// links it adopts are repaired (decision D10, or left for the next start while the sim runs). On a known path only the section is
-    /// added: the folder keeps its position (the order decides which Duplicate copy is active), nothing is adopted and no stored choice
-    /// changes. Cards are never touched.
+    /// Registers a Library folder for one menu section after first run (spec 6.1 "Registering a Library later") as a list edit only. A new
+    /// path is added last, stored normalised; a known path keeps its position (the order decides which Duplicate copy is active) and gains
+    /// the section; a section that is already registered changes nothing and saves nothing. Nothing is adopted, no snapshot entry is
+    /// accepted and no link is touched.
     /// </summary>
     /// <remarks>
-    /// Plan 5 follows a known folder gaining a section by running <c>Settlement.Apply</c> on the last completed input (re-analysed) inside one
-    /// <c>BeginChange</c>, so Packages that became eligible get cards without waiting for a scan. A new folder's Packages are placed by the
-    /// next scan, which the registration starts (spec 6.1, "like first run").
+    /// Adoption, placing Packages on cards and the repair of Stale links belong to the next run: its discovery walks the new list and
+    /// <see cref="Start"/> adopts Community from it, and its completion settles the cards.
     /// </remarks>
-    public RegisterOutcome RegisterLibrary(UserState state, string path, Category section, PackageIndex index)
+    public void RegisterLibrary(UserState state, string path, Category section)
     {
         using var change = store.BeginChange();
         var known = state.Libraries.FindIndex(l => PathNormalizer.AreEqual(l.Path, path));
-        if (known >= 0)
-        {
-            if (!state.Libraries[known].IsRegisteredFor(section))
-            {
-                state.Libraries[known] = state.Libraries[known] with { Sections = [.. state.Libraries[known].Sections, section] };
-                store.Save(state);
-            }
+        if (known < 0)
+            state.Libraries.Add(new LibraryRoot(PathNormalizer.Normalize(path), [section]));
+        else if (!state.Libraries[known].IsRegisteredFor(section))
+            state.Libraries[known] = state.Libraries[known] with { Sections = [.. state.Libraries[known].Sections, section] };
+        else
+            return;
 
-            return new RegisterOutcome(null, false);
-        }
-
-        var library = new LibraryRoot(path, [section]);
-        state.Libraries.Add(library);
-
-        var names = index.AllCopies.Where(c => PathNormalizer.IsUnder(c.Path, library.Path)).Select(c => c.Name).ToHashSet();
-        var current = CommunityClassifier.Classify(community.Read(), index);
-        Reconciler.Adopt(state, current, index, names);
-        applier.AcceptSnapshot(state, names);
-
-        // A pending Package gets no repair, as in Start: its change waits for the sim to exit.
-        var (repaired, waiting) = Repair(state, index, Reconciler.StaleRepairs(state, current, index, names));
-        return new RegisterOutcome(repaired, waiting);
+        store.Save(state);
     }
 
     /// <summary>
@@ -117,7 +98,7 @@ public sealed class SyncCoordinator(ChangeApplier applier, ICommunitySource comm
     /// no section is left, and its Managed entries classify as External from then on. Cards and the user data of its Packages stay, and
     /// nothing in Community changes. A path or section that isn't registered changes nothing.
     /// </summary>
-    /// <remarks>Plan 5 runs <c>Settlement.Apply</c> on the last completed input (re-analysed) inside one <c>BeginChange</c> after a folder loses a section but stays registered.</remarks>
+    /// <remarks>Only the list changes: what the removal means for the Packages (External entries, locks, Not shown) is worked out by the next run's discovery and completion.</remarks>
     public void UnregisterLibrary(UserState state, string path, Category section)
     {
         using var change = store.BeginChange();

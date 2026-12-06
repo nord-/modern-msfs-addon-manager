@@ -414,11 +414,42 @@ public class SyncCoordinatorTests
     }
 
     [Fact]
+    public void Registering_a_library_only_edits_the_list()
+    {
+        StartedWithForeignLink();
+        var packages = new Dictionary<PackageName, PackageState>(state.Packages);
+        var snapshot = state.Snapshot!.ToList();
+
+        coordinator.RegisterLibrary(state, LibB);
+
+        Assert.Equal(LibB, state.Libraries.Last());
+        Assert.Equal(LibB.Sections, state.Libraries.Last().Sections);
+        Assert.Equal(LibB.Sections, store.Load().Libraries.Last().Sections);
+        Assert.Equal(LibB, store.Load().Libraries.Last());
+        Assert.Equal(packages, state.Packages);
+        Assert.Equal(snapshot, state.Snapshot);
+        Assert.Empty(fs.Calls);
+    }
+
+    [Fact]
+    public void Registering_a_registered_section_saves_nothing()
+    {
+        state.Libraries.Add(new LibraryRoot(LibB.Path, [Category.Scenery]));
+        var saves = store.SaveCount;
+
+        coordinator.RegisterLibrary(state, @"c:\b\", Category.Scenery);
+
+        Assert.Equal(saves, store.SaveCount);
+        Assert.Equal([Category.Scenery], state.Libraries.Single().Sections);
+    }
+
+    [Fact]
     public void Registering_a_library_adopts_its_packages()
     {
         var (_, _, indexB) = StartedWithForeignLink();
 
-        coordinator.RegisterLibrary(state, LibB, indexB);
+        coordinator.RegisterLibrary(state, LibB);
+        coordinator.Start(state, indexB);
 
         Assert.True(state.IsOn(PB));
         Assert.False(state.IsOn(PC));
@@ -435,7 +466,8 @@ public class SyncCoordinatorTests
         state.Packages[PB] = new PackageState(false, bB.Path);
         state.Content.OptedIn.Add(PB);
 
-        coordinator.RegisterLibrary(state, LibB, indexB);
+        coordinator.RegisterLibrary(state, LibB);
+        coordinator.Start(state, indexB);
 
         Assert.Equal(new PackageState(true, bB.Path), state.Packages[PB]);
         Assert.Contains(PB, state.Content.OptedIn);
@@ -449,7 +481,8 @@ public class SyncCoordinatorTests
         var indexAB = IndexOf([pkg, other, mNew, bA, bB], SimAddons, LibB);
         state.Packages[PB] = new PackageState(false, bA.Path);
 
-        coordinator.RegisterLibrary(state, LibB, indexAB);
+        coordinator.RegisterLibrary(state, LibB);
+        coordinator.Start(state, indexAB);
 
         Assert.Equal(new PackageState(true, bB.Path), state.Packages[PB]);
         Assert.Equal(bB.Path, store.Load().Packages[PB].ActiveCopyPath);
@@ -463,93 +496,137 @@ public class SyncCoordinatorTests
         var (bB, _, indexB) = StartedWithForeignLink();
         state.Packages[PB] = new PackageState(false, Copy("b").Path);
 
-        coordinator.RegisterLibrary(state, LibB, indexB);
+        coordinator.RegisterLibrary(state, LibB);
+        coordinator.Start(state, indexB);
 
         Assert.Equal(new PackageState(true, bB.Path), state.Packages[PB]);
     }
 
     [Fact]
-    public void A_stored_copy_on_an_unreachable_library_gives_way_to_the_linked_copy()
+    public void Start_after_registering_keeps_the_stored_choice_of_a_package_whose_stored_copy_is_on_an_unreachable_library()
     {
         var (bB, _, _) = StartedWithForeignLink();
         var drive = new LibraryRoot(@"E:\Addons", LibraryRoot.AllSections);
         var onDrive = Copy("b", lib: drive);
-        var indexB = new PackageIndex([pkg, other, mNew, bB], [SimAddons, LibB, drive], [drive]);
+        var unreachable = new PackageIndex([pkg, other, mNew, bB], [SimAddons, LibB, drive], [drive]);
         state.Packages[PB] = new PackageState(false, onDrive.Path);
 
-        coordinator.RegisterLibrary(state, LibB, indexB);
+        coordinator.RegisterLibrary(state, LibB);
+        coordinator.Start(state, unreachable);
+
+        Assert.Equal(new PackageState(false, onDrive.Path), state.Packages[PB]);
+        Assert.Empty(fs.Calls);
+
+        var reachable = new PackageIndex([pkg, other, mNew, bB, onDrive], [SimAddons, LibB, drive]);
+        coordinator.Start(state, reachable);
 
         Assert.Equal(new PackageState(true, bB.Path), state.Packages[PB]);
-        Assert.Empty(fs.Calls);
     }
 
     [Fact]
-    public void Registering_a_library_does_not_repair_a_pending_package()
+    public void Start_after_registering_turns_on_a_linked_package_of_the_new_folder_with_the_linked_copy_active()
     {
-        coordinator.Start(state, index);
-        var esgg = Copy("esgg", @"C:\B\Scenery\esgg", LibB);
-        community.AddJunction("esgg", @"C:\B\esgg", targetExists: false);
-        state.SetOn(Esgg, true);
-        state.Pending.Add(Esgg);
+        var (bB, _, indexB) = StartedWithForeignLink();
 
-        var r = coordinator.RegisterLibrary(state, LibB.Path, Category.Scenery, IndexOf([pkg, other, mNew, esgg], SimAddons, LibB));
+        coordinator.RegisterLibrary(state, LibB);
+        coordinator.Start(state, indexB);
 
-        Assert.Null(r.Repaired);
-        Assert.False(r.RepairsWaiting);
-        Assert.Contains(Esgg, state.Pending);
+        Assert.Equal(new PackageState(true, bB.Path), state.Packages[PB]);
+        Assert.Equal(new PackageState(true, bB.Path), store.Load().Packages[PB]);
         Assert.Empty(fs.Calls);
     }
 
     [Fact]
-    public void Registering_a_library_leaves_pending_packages_alone()
+    public void Start_after_registering_leaves_an_unlinked_package_of_the_new_folder_off()
     {
         var (_, _, indexB) = StartedWithForeignLink();
-        community.Remove("b");
-        state.SetOn(PB, true);
-        state.Pending.Add(PB);
 
-        coordinator.RegisterLibrary(state, LibB, indexB);
+        coordinator.RegisterLibrary(state, LibB);
+        coordinator.Start(state, indexB);
 
-        Assert.True(state.IsOn(PB));
-        Assert.Contains(PB, state.Pending);
+        Assert.False(state.IsOn(PC));
+        Assert.False(StoredOn(PC));
+        Assert.Empty(fs.Calls);
     }
 
     [Fact]
-    public void RegisterLibrary_repairs_the_stale_links_it_adopts()
+    public void Start_after_registering_keeps_the_stored_active_copy_of_a_package_linked_to_a_duplicate_copy_in_an_older_library()
     {
-        coordinator.Start(state, index);
+        var bA = Copy("b");
+        var bB = Copy("b", lib: LibB);
+        community.AddJunction("b", bA.Path);
+        coordinator.Start(state, IndexOf([pkg, other, mNew, bA], SimAddons));
+        Assert.Equal(new PackageState(true, bA.Path), state.Packages[PB]);
+
+        coordinator.RegisterLibrary(state, LibB);
+        coordinator.Start(state, IndexOf([pkg, other, mNew, bA, bB], SimAddons, LibB));
+
+        Assert.Equal(new PackageState(true, bA.Path), state.Packages[PB]);
+        Assert.Equal(bA.Path, community.TargetOf("b"));
+        Assert.Empty(fs.Calls);
+    }
+
+    /// <summary>A started session whose Community holds a stale link of esgg, a Package of the not yet registered Library B.</summary>
+    private (PackageCopy esgg, PackageIndex indexB) StartedWithStaleLinkIntoNewFolder()
+    {
         var esgg = Copy("esgg", @"C:\B\Scenery\esgg", LibB);
         community.AddJunction("esgg", @"C:\B\esgg", targetExists: false);
+        coordinator.Start(state, index);
+        return (esgg, IndexOf([pkg, other, mNew, esgg], SimAddons, LibB));
+    }
 
-        var r = coordinator.RegisterLibrary(state, LibB.Path, Category.Scenery, IndexOf([pkg, other, mNew, esgg], SimAddons, LibB));
+    [Fact]
+    public void Start_after_registering_repoints_the_stale_entry_of_an_eligible_off_package_and_turns_it_on()
+    {
+        var (esgg, indexB) = StartedWithStaleLinkIntoNewFolder();
 
-        Assert.False(r.RepairsWaiting);
-        Assert.Equal([Esgg], r.Repaired!.Applied);
+        coordinator.RegisterLibrary(state, LibB);
+        var o = coordinator.Start(state, indexB);
+
+        Assert.Equal([Esgg], o.Repaired!.Applied);
+        Assert.False(o.RepairsWaiting);
         Assert.True(state.IsOn(Esgg));
         Assert.Equal(esgg.Path, community.TargetOf("esgg"));
     }
 
     [Fact]
-    public void RegisterLibrary_leaves_the_stale_links_it_adopts_while_the_sim_runs()
+    public void Start_after_registering_leaves_the_stale_entry_of_a_not_shown_off_package()
     {
-        coordinator.Start(state, index);
-        var esgg = Copy("esgg", @"C:\B\Scenery\esgg", LibB);
-        community.AddJunction("esgg", @"C:\B\esgg", targetExists: false);
+        var (_, indexB) = StartedWithStaleLinkIntoNewFolder();
+        var board = new Board([], [new NotShownPackage(Esgg, "esgg", null, Category.Scenery, false)], NoBoard.Banner);
+
+        coordinator.RegisterLibrary(state, LibB);
+        var o = coordinator.Start(state, indexB, board);
+
+        Assert.Null(o.Repaired);
+        Assert.False(o.RepairsWaiting);
+        Assert.False(state.IsOn(Esgg));
+        Assert.Equal(@"C:\B\esgg", community.TargetOf("esgg"));
+        Assert.Empty(fs.Calls);
+    }
+
+    [Fact]
+    public void Start_after_registering_leaves_a_stale_entry_while_the_sim_runs()
+    {
+        var (_, indexB) = StartedWithStaleLinkIntoNewFolder();
         sim.IsRunning = true;
 
-        var r = coordinator.RegisterLibrary(state, LibB.Path, Category.Scenery, IndexOf([pkg, other, mNew, esgg], SimAddons, LibB));
+        coordinator.RegisterLibrary(state, LibB);
+        var o = coordinator.Start(state, indexB);
 
-        Assert.True(r.RepairsWaiting);
-        Assert.Null(r.Repaired);
+        Assert.True(o.RepairsWaiting);
+        Assert.Null(o.Repaired);
+        Assert.False(state.IsOn(Esgg));
+        Assert.Equal(@"C:\B\esgg", community.TargetOf("esgg"));
         Assert.Empty(fs.Calls);
-        Assert.True(state.IsOn(Esgg));
     }
 
     [Fact]
     public void Unregistering_a_library_keeps_user_data()
     {
         var (_, _, indexB) = StartedWithForeignLink();
-        coordinator.RegisterLibrary(state, LibB, indexB);
+        coordinator.RegisterLibrary(state, LibB);
+        coordinator.Start(state, indexB);
         var before = state.Packages[PB];
 
         coordinator.UnregisterLibrary(state, LibB);
@@ -577,7 +654,7 @@ public class SyncCoordinatorTests
     }
 
     [Fact]
-    public void Registering_a_folder_for_another_section_keeps_its_position()
+    public void Registering_a_known_folder_for_another_section_keeps_its_position()
     {
         var bA = Copy("b");
         var bB = Copy("b", lib: LibB);
@@ -586,9 +663,8 @@ public class SyncCoordinatorTests
         coordinator.Start(state, both);
         state.SetOn(PB, true, bB.Path);
 
-        var r = coordinator.RegisterLibrary(state, LibB.Path, Category.Other, both);
+        coordinator.RegisterLibrary(state, LibB.Path, Category.Other);
 
-        Assert.Null(r.Repaired);
         Assert.Equal([LibB.Path, SimAddons.Path], state.Libraries.Select(l => l.Path));
         Assert.Equal([Category.Scenery, Category.Other], state.Libraries[0].Sections);
         Assert.Equal(new PackageState(true, bB.Path), state.Packages[PB]);
@@ -605,7 +681,7 @@ public class SyncCoordinatorTests
         w.Place();
         Assert.Empty(w.State.Cards);
 
-        coordinator.RegisterLibrary(w.State, @"C:\Sim\Addons", Category.Scenery, w.Input().Index);
+        coordinator.RegisterLibrary(w.State, @"C:\Sim\Addons", Category.Scenery);
         w.Place();
 
         var card = Assert.Single(w.State.Cards);
@@ -702,13 +778,11 @@ internal static class SyncCoordinatorTestExtensions
     public static StartupOutcome Start(this SyncCoordinator coordinator, UserState state, PackageIndex index)
         => coordinator.Start(state, index, NoBoard);
 
-    /// <summary>Registers a Library for each of its sections; a new folder is adopted by the first, the rest only add their section.</summary>
-    public static RegisterOutcome RegisterLibrary(this SyncCoordinator coordinator, UserState state, LibraryRoot library, PackageIndex index)
+    /// <summary>Registers a Library for each of its sections: a new folder is added with the first, the rest add their section.</summary>
+    public static void RegisterLibrary(this SyncCoordinator coordinator, UserState state, LibraryRoot library)
     {
-        var outcome = coordinator.RegisterLibrary(state, library.Path, library.Sections[0], index);
-        foreach (var section in library.Sections.Skip(1))
-            coordinator.RegisterLibrary(state, library.Path, section, index);
-        return outcome;
+        foreach (var section in library.Sections)
+            coordinator.RegisterLibrary(state, library.Path, section);
     }
 
     public static void UnregisterLibrary(this SyncCoordinator coordinator, UserState state, LibraryRoot library)

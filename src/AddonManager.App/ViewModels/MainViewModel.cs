@@ -11,13 +11,6 @@ namespace AddonManager.App.ViewModels;
 /// <summary>The left menu. Not called <c>MenuItem</c>, which clashes with the WPF and WPF-UI control of that name.</summary>
 public enum MenuSection { Scenery, Aircraft, Other, Settings }
 
-/// <summary>The Libraries registered for one section, as Settings lists them.</summary>
-public sealed record SettingsSection(string Title, IReadOnlyList<string> Folders)
-{
-    /// <summary>UI Automation falls back to this for the entry's name, instead of the record's member dump.</summary>
-    public override string ToString() => Title;
-}
-
 /// <summary>
 /// The window: which screen shows, the menu, the tabs, the wall and the banner. It only shows what the session publishes; every
 /// update reads <c>session.Current</c> on the UI thread, so views raised out of order still end on the newest.
@@ -59,15 +52,6 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private string? errorText;
-
-    [ObservableProperty]
-    private IReadOnlyList<SettingsSection> settingsLibraries = [];
-
-    [ObservableProperty]
-    private string? packagesRoot;
-
-    [ObservableProperty]
-    private string databaseFile = "";
 
     /// <summary>The open card dialog, or <c>null</c>.</summary>
     [ObservableProperty]
@@ -228,7 +212,6 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void Apply(SessionView view)
     {
-        var wasReady = Phase == SessionPhase.Ready;
         var board = view.Board;
         var boardChanged = board is not null && !ReferenceEquals(board, lastBoard);
         if (boardChanged)
@@ -249,23 +232,8 @@ public sealed partial class MainViewModel : ObservableObject
             CardDialog = null;
         }
 
-        if (view.Phase == SessionPhase.Ready && (boardChanged || !wasReady))
-            RefreshSettings();
         if (boardChanged)
             ApplySelection();
-    }
-
-    private void RefreshSettings()
-    {
-        // Libraries never change after first run in 5a, and the phase is Ready, so reading them without the session lock is safe.
-        var libraries = session.State.Libraries;
-        SettingsLibraries =
-        [
-            .. new[] { (Category.Scenery, "Scenery"), (Category.Aircraft, "Aircraft"), (Category.Other, "Other") }
-                .Select(s => new SettingsSection(s.Item2, [.. libraries.Where(l => l.IsRegisteredFor(s.Item1)).Select(l => l.Path)])),
-        ];
-        PackagesRoot = session.Paths?.PackagesPath;
-        DatabaseFile = session.DatabaseFile;
     }
 
     private static Category? CategoryOf(MenuSection menu) => menu switch

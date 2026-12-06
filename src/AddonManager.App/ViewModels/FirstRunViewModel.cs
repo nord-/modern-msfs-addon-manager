@@ -11,14 +11,12 @@ namespace AddonManager.App.ViewModels;
 /// <summary>The first-run screen: pick the Packages root when it is unknown, add Library folders per section, see the link coverage, press Start.</summary>
 public sealed partial class FirstRunViewModel : ObservableObject
 {
-    public const string NotCoveredTitle = "Not covered (no Library holds them)";
-    public const string NotCountedTitle = "Not counted (made by other tools)";
-
     private readonly IAppSession session;
     private readonly Action<Action> post;
     private readonly Func<string?> pickFolder;
     private readonly List<(string Path, Category Section)> additions = [];
     private int queued;
+    private int pendingAdds;
 
     [ObservableProperty]
     private bool needsPackagesRoot;
@@ -71,8 +69,6 @@ public sealed partial class FirstRunViewModel : ObservableObject
 
     public string Explanation => "Packages in folders you don't add stay External and are shown locked. A folder another tool also links from, such as Orbx Central's download folder, can be added and switched from both.";
 
-    public string Note => "In this version Libraries can't be changed after you press Start.";
-
     [RelayCommand]
     private void PickPackagesRoot()
     {
@@ -83,14 +79,14 @@ public sealed partial class FirstRunViewModel : ObservableObject
         RootRefusal = session.TryUsePackagesRoot(folder, out var refusal) ? null : refusal;
     }
 
-    [RelayCommand]
-    private void AddScenery() => Add(Scenery);
+    [RelayCommand(CanExecute = nameof(CanAdd))]
+    private Task AddScenery() => Add(Scenery);
 
-    [RelayCommand]
-    private void AddAircraft() => Add(Aircraft);
+    [RelayCommand(CanExecute = nameof(CanAdd))]
+    private Task AddAircraft() => Add(Aircraft);
 
-    [RelayCommand]
-    private void AddOther() => Add(Other);
+    [RelayCommand(CanExecute = nameof(CanAdd))]
+    private Task AddOther() => Add(Other);
 
     [RelayCommand]
     private void RemoveScenery(string folder) => Remove(Scenery, folder);
@@ -104,16 +100,45 @@ public sealed partial class FirstRunViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanStart))]
     private Task StartAsync() => session.CompleteFirstRunAsync(Combined());
 
-    private bool CanStart() => Scenery.Count + Aircraft.Count + Other.Count > 0;
+    // Not while a readability check runs: a folder whose check is still pending would be missing from the list Start takes.
+    private bool CanStart() => pendingAdds == 0 && Scenery.Count + Aircraft.Count + Other.Count > 0;
 
-    private void Add(ObservableCollection<string> section)
+    // One readability check at a time: the checks finish in any order, and the order of additions is the Library priority.
+    private bool CanAdd() => pendingAdds == 0;
+
+    private void PendingChanged()
+    {
+        StartCommand.NotifyCanExecuteChanged();
+        AddSceneryCommand.NotifyCanExecuteChanged();
+        AddAircraftCommand.NotifyCanExecuteChanged();
+        AddOtherCommand.NotifyCanExecuteChanged();
+    }
+
+    private async Task Add(ObservableCollection<string> section)
     {
         var category = SectionOf(section);
         var folder = pickFolder();
-        if (folder is null || session.Paths is not { } paths)
+        if (folder is null || session.Paths is null)
             return;
 
-        var refusal = FirstRunLibraries.Refusal(folder, paths.CommunityPath, paths.PackagesPath);
+        // A folder already in the section is ignored without a readability check.
+        if (section.Any(f => PathNormalizer.AreEqual(f, folder)))
+            return;
+
+        // The readability check can block for tens of seconds on a share that is down: never on the UI thread.
+        pendingAdds++;
+        PendingChanged();
+        string? refusal;
+        try
+        {
+            refusal = await Task.Run(() => session.LibraryRefusal(folder));
+        }
+        finally
+        {
+            pendingAdds--;
+            PendingChanged();
+        }
+
         LibraryRefusal = refusal;
         if (refusal is not null || section.Any(f => PathNormalizer.AreEqual(f, folder)))
             return;
@@ -155,10 +180,10 @@ public sealed partial class FirstRunViewModel : ObservableObject
             return;
         }
 
-        var report = LinkCoverage.Measure(session.ReadCommunity(), Combined());
-        Coverage = $"{report.Covered} of {report.Counted} links covered";
-        NotCovered = [.. report.NotCovered.Select(e => $"{e.Name} ({e.Target})")];
-        NotCounted = [.. report.NotCounted.Select(e => e.Name)];
+        var text = CoverageText.From(LinkCoverage.Measure(session.ReadCommunity(), Combined()));
+        Coverage = text.Summary;
+        NotCovered = text.NotCovered;
+        NotCounted = text.NotCounted;
     }
 
     private void OnSessionChanged(SessionView _)

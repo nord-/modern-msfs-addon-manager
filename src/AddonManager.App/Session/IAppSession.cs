@@ -29,6 +29,21 @@ public interface IAppSession
 
     Task RescanAsync(bool full);
 
+    /// <summary>
+    /// Why <paramref name="folder"/> can't be a Library, or <c>null</c> when it can: the first-run rule against Community and Official, then
+    /// whether the folder can be read. Can block for a long time on a share that is down, so call it off the UI thread. <c>null</c> before the install is known.
+    /// </summary>
+    string? LibraryRefusal(string folder);
+
+    /// <summary>
+    /// Registers a folder for a menu section after the first run: the list is saved at once and a run follows, which adopts the folder. Returns the
+    /// message to show (a refusal or a failed save), or <c>null</c> when it was saved or nothing changed. Throws <see cref="InvalidOperationException"/> outside the Ready phase.
+    /// </summary>
+    Task<string?> AddLibraryAsync(string path, Category section);
+
+    /// <summary>Removes a folder from one menu section (from the list when none is left); same contract as <see cref="AddLibraryAsync"/>. Nothing on disk changes.</summary>
+    Task<string?> RemoveLibraryAsync(string path, Category section);
+
     /// <summary>Whether MSFS runs right now; false before the install is known.</summary>
     bool IsSimRunning { get; }
 

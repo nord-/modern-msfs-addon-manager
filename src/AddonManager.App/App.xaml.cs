@@ -53,8 +53,9 @@ public partial class App : Application
             url => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }));
         var main = new MainViewModel(session, post, AppPaths.GsxProfileFolder, services);
         var firstRun = new FirstRunViewModel(session, post, PickFolder);
+        var settings = new SettingsViewModel(session, post, PickFolder);
 
-        MainWindow = new MainWindow(main, firstRun);
+        MainWindow = new MainWindow(main, firstRun, settings);
         MainWindow.Show();
         _ = session.StartAsync();
     }

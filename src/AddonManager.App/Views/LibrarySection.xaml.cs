@@ -5,7 +5,7 @@ using System.Windows.Input;
 
 namespace AddonManager.App.Views;
 
-/// <summary>One section's list of Library folders on the first-run screen, with its Add Library and Remove commands.</summary>
+/// <summary>One section's list of Library folders on the first-run screen and in Settings, with its Add Library and Remove commands.</summary>
 public partial class LibrarySection : UserControl
 {
     public static readonly DependencyProperty TitleProperty = DependencyProperty.Register(nameof(Title), typeof(string), typeof(LibrarySection));

@@ -31,7 +31,7 @@ public sealed class PackageIndex
             .ToDictionary(
                 g => g.Key,
                 g => (IReadOnlyList<PackageCopy>)g
-                    .OrderBy(c => LibraryRank(c.Library))
+                    .OrderBy(LibraryRank)
                     .ThenBy(c => c.Path, StringComparer.OrdinalIgnoreCase)
                     .ToList());
     }
@@ -45,14 +45,14 @@ public sealed class PackageIndex
 
     public IReadOnlyCollection<PackageName> Names => byName.Keys;
 
-    /// <summary>Every copy, ordered by Library registration order, then normalised path.</summary>
+    /// <summary>Every copy, ordered by the earliest registered Library that holds it, then normalised path.</summary>
     public IReadOnlyList<PackageCopy> AllCopies => byPath
-        .OrderBy(p => LibraryRank(p.Value.Library))
+        .OrderBy(p => LibraryRank(p.Value))
         .ThenBy(p => p.Key, StringComparer.OrdinalIgnoreCase)
         .Select(p => p.Value)
         .ToList();
 
-    /// <summary>The copies of a Package ordered by Library registration order, then path.</summary>
+    /// <summary>The copies of a Package ordered by the earliest registered Library that holds each, then path.</summary>
     public IReadOnlyList<PackageCopy> CopiesOf(PackageName name) => byName.GetValueOrDefault(name) ?? [];
 
     public bool IsDuplicateCopy(PackageName name) => CopiesOf(name).Count > 1;
@@ -73,11 +73,12 @@ public sealed class PackageIndex
 
     private static int Depth(LibraryRoot library) => PathNormalizer.Normalize(library.Path).Length;
 
-    private int LibraryRank(LibraryRoot library)
+    // The rank follows every Library that holds the copy, not the innermost one, so registering a nested Library never reorders copies.
+    private int LibraryRank(PackageCopy copy)
     {
         for (var i = 0; i < Libraries.Count; i++)
         {
-            if (Libraries[i].Equals(library))
+            if (PathNormalizer.IsUnder(copy.Path, Libraries[i].Path))
                 return i;
         }
         return int.MaxValue;

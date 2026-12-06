@@ -15,7 +15,10 @@ namespace AddonManager.App.Session;
 /// The WPF-free heart of the app: startup, first run, scans, adopting Community at every discovery and watching (plans 5a and 5b). One lock guards the state, the
 /// phase, the current view and the watcher reference. It is held while a run is requested and while its discovery and completion are
 /// handled, never while a watcher is disposed or <see cref="Changed"/> is raised. The UI thread never takes it while a run can hold it:
-/// <see cref="RescanAsync"/> and <see cref="CompleteFirstRunAsync"/> move to the thread pool first.
+/// <see cref="RescanAsync"/> and <see cref="CompleteFirstRunAsync"/> move to the thread pool first. A discovery whose Library list is not
+/// the saved one (a run already going when the list changed) is discarded, and so is the completion of a run whose list changed meanwhile.
+/// After a change of the list every card change is refused (<see cref="LibrariesUpdatingText"/>) until a discovery of exactly the saved list
+/// has run <c>Start</c> and its board has been published.
 /// </summary>
 public sealed partial class AppSession(Func<AppServices> openServices, Func<SimPaths?> locate, string gsxFolder) : IAppSession, IDisposable
 {
@@ -34,7 +37,11 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
     private IReadOnlyList<PackageContent> cachedContents = [];
     private ContentAnalysis? cachedAnalysis;
     private IReadOnlyDictionary<AirportCode, Airport> airports = new Dictionary<AirportCode, Airport>();
+    private IReadOnlyList<LibraryRoot> librariesView = [];
+    private IReadOnlyList<CommunityEntryInfo>? lastCommunity;
+    private CoverageReport? coverageView;
     private bool unsaved;
+    private bool librariesChanging;
     private volatile bool disposed;
     private int handledOutcomes;
     private int requestedRuns;
@@ -133,6 +140,8 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
             }
 
             proceed = error is null;
+            if (proceed)
+                librariesView = [.. state.Libraries];
             raise = Publish(new SessionView(proceed ? SessionPhase.Scanning : SessionPhase.FirstRun, null, null, error));
         }
 
@@ -177,6 +186,7 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
                 else
                 {
                     services = opened;
+                    librariesView = [.. opened.State.Libraries];
                 }
             }
 
@@ -299,10 +309,13 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
         SessionView? raise = null;
         lock (gate)
         {
-            if (disposed)
+            // A run that began before the list changed: its Start would repair links into a folder that was just removed. The run the change requested follows.
+            if (disposed || !LibraryRoots.SameList(discovery.Index.Libraries, State.Libraries))
                 return;
 
             latestDiscovery = discovery;
+            // Taken before Start: the board built after Start's repairs reads Community again and overwrites these, so the coverage reflects them.
+            RefreshCoverage(discovery.Community.Select(c => c.Entry).ToList());
             // Changes during a long first scan must be seen, and a run that fails right after still needs a watcher to retry it.
             watcher ??= NewWatcher(discovery);
 
@@ -328,10 +341,15 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
             repairError = started.Repaired is { Failed.Count: > 0 } repaired ? Describe(repaired.Failed) : null;
 
             var next = view with { LinksWaiting = started.RepairsWaiting, Error = repairError };
-            if (StartupRules.ShowsWallAtDiscovery(state, cachedContents.Count))
+            var shown = StartupRules.ShowsWallAtDiscovery(state, cachedContents.Count);
+            if (shown)
                 next = next with { Phase = SessionPhase.Ready, Board = board, CanRetry = false };
-            if (!Equals(next, view))
+            // Stamped before the comparison, so a discovery that changed only the coverage is still published.
+            if (!Equals(Stamp(next), view))
                 raise = Publish(next);
+            // The board now describes the saved list, so card changes are allowed again.
+            if (shown)
+                librariesChanging = false;
         }
 
         Raise(raise);
@@ -348,6 +366,10 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
             if (disposed || !ReferenceEquals(outcome.Discovery, latestDiscovery) || ReferenceEquals(outcome, lastHandled))
                 return;
 
+            // The list changed after this run's discovery; the run that change requested settles and publishes instead.
+            if (!LibraryRoots.SameList(outcome.Discovery.Index.Libraries, State.Libraries))
+                return;
+
             lastHandled = outcome;
             Interlocked.Increment(ref handledOutcomes);
             var state = State;
@@ -355,6 +377,7 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
             SaveStep(() => Settlement.Apply(state, Reanalyzed(input), DateTimeOffset.UtcNow));
             // The waiting line and the repair error outlive the run's completion.
             raise = Publish(new SessionView(SessionPhase.Ready, BuildBoard(input), null, repairError, LinksWaiting: view.LinksWaiting));
+            librariesChanging = false;
 
             replaced = watcher;
             current = watcher = NewWatcher(outcome.Discovery);
@@ -441,7 +464,9 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
     {
         try
         {
-            return input with { Community = CommunityClassifier.Classify(services!.ReadCommunity(), input.Index) };
+            var entries = services!.ReadCommunity();
+            RefreshCoverage(entries);
+            return input with { Community = CommunityClassifier.Classify(entries, input.Index) };
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -469,8 +494,26 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
         return created;
     }
 
+    /// <summary>Measures the coverage of the Community entries the session last read over the current Libraries. Caller holds the lock.</summary>
+    private void RefreshCoverage(IReadOnlyList<CommunityEntryInfo>? entries = null)
+    {
+        lastCommunity = entries ?? lastCommunity;
+        var measured = lastCommunity is null ? null : LinkCoverage.Measure(lastCommunity, librariesView);
+        // The report's lists compare by reference: keep the old instance for an equal measure, so unchanged coverage neither publishes nor rebuilds the Settings lists.
+        coverageView = measured is not null && coverageView is { } old && SameCoverage(old, measured) ? old : measured;
+    }
+
+    private static bool SameCoverage(CoverageReport a, CoverageReport b)
+        => a.Covered == b.Covered && a.Counted == b.Counted
+           && a.NotCovered.SequenceEqual(b.NotCovered) && a.NotCounted.SequenceEqual(b.NotCounted);
+
+    /// <summary>The view with the session's current Libraries and coverage, the one place both are put on a view. Caller holds the lock.</summary>
+    private SessionView Stamp(SessionView next) => next with { Libraries = librariesView, Coverage = coverageView };
+
+    /// <summary>Publishes a view; every view carries the session's current Libraries and coverage. Caller holds the lock.</summary>
     private SessionView Publish(SessionView next)
     {
+        next = Stamp(next);
         Volatile.Write(ref view, next);
         return next;
     }

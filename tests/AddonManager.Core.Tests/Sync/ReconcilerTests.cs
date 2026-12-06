@@ -71,18 +71,6 @@ public class ReconcilerTests
     }
 
     [Fact]
-    public void A_subset_adoption_keeps_the_stored_choice_of_an_offline_package()
-    {
-        state.SetOn(Off, true, @"E:\Addons\off");
-        state.SetOn(B, false);
-
-        Reconciler.Adopt(state, Classify(J("off", @"E:\Addons\off", exists: false)), index, [Off, B]);
-
-        Assert.True(state.IsOn(Off));
-        Assert.Equal(@"E:\Addons\off", state.Packages[Off].ActiveCopyPath);
-    }
-
-    [Fact]
     public void Keeping_community_on_a_moved_row_of_an_off_package_re_points_the_link_and_stores_nothing_yet()
     {
         state.SetOn(M, false);

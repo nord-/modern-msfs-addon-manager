@@ -123,7 +123,11 @@
 
                 <Grid Grid.Row="1">
                     <local:CardWall Visibility="{Binding ShowWall, Converter={StaticResource BoolToVisibility}}" />
-                    <local:SettingsView Visibility="{Binding ShowSettings, Converter={StaticResource BoolToVisibility}}" />
+
+                    <!-- The container binds to MainViewModel; the view inside gets its own SettingsViewModel in code-behind. -->
+                    <Grid Visibility="{Binding ShowSettings, Converter={StaticResource BoolToVisibility}}">
+                        <local:SettingsView x:Name="Settings" />
+                    </Grid>
 
                     <TextBlock Text="Scanning…" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center"
                                Visibility="{Binding ShowScanning, Converter={StaticResource BoolToVisibility}}" />

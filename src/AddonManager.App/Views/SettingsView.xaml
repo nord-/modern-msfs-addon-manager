@@ -1,21 +1,23 @@
 <UserControl x:Class="AddonManager.App.Views.SettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:AddonManager.App.Views">
+    <UserControl.Resources>
+        <local:PresentToVisibilityConverter x:Key="Present" />
+    </UserControl.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="24" MaxWidth="760" HorizontalAlignment="Left">
             <TextBlock Text="Settings" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,16" />
 
-            <TextBlock Text="Libraries" FontSize="16" FontWeight="SemiBold" />
-            <ItemsControl ItemsSource="{Binding SettingsLibraries}" Margin="0,4,0,16">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <StackPanel Margin="0,0,0,8">
-                            <TextBlock Text="{Binding Title}" Opacity="0.8" />
-                            <ItemsControl ItemsSource="{Binding Folders}" Margin="12,0,0,0" />
-                        </StackPanel>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
+            <TextBlock Text="Libraries" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8" />
+            <local:LibrarySection Title="Scenery" Folders="{Binding Scenery}" AddCommand="{Binding AddSceneryCommand}" RemoveCommand="{Binding RemoveSceneryCommand}" />
+            <local:LibrarySection Title="Aircraft" Folders="{Binding Aircraft}" AddCommand="{Binding AddAircraftCommand}" RemoveCommand="{Binding RemoveAircraftCommand}" />
+            <local:LibrarySection Title="Other" Folders="{Binding Other}" AddCommand="{Binding AddOtherCommand}" RemoveCommand="{Binding RemoveOtherCommand}" />
+
+            <TextBlock Text="{Binding Message}" Foreground="#FFB000" TextWrapping="Wrap" Margin="0,0,0,8"
+                       Visibility="{Binding Message, Converter={StaticResource Present}}" />
+
+            <local:CoverageView />
 
             <TextBlock Text="Packages folder" FontSize="16" FontWeight="SemiBold" />
             <TextBlock Text="{Binding PackagesRoot}" Margin="0,4,0,16" TextWrapping="Wrap" />

@@ -93,13 +93,16 @@ public sealed partial class CardDialogViewModel : ObservableObject
 
     /// <summary>
     /// Shows the card as it is on <paramref name="board"/>; <c>false</c> when the card is gone. <see cref="Message"/>, the search errors and a name
-    /// box that has focus or holds changed text are kept.
+    /// box that has focus or holds changed text are kept; <see cref="Message"/> is cleared when it is the "Libraries are being updated" text, which
+    /// a new board means is over.
     /// </summary>
     public bool Update(Board board)
     {
         if (cardRef.In(board) is not { } found)
             return false;
 
+        if (Message == AppSession.LibrariesUpdatingText)
+            Message = null;
         this.board = board;
         card = found;
         cardRef = CardRef.Of(found);

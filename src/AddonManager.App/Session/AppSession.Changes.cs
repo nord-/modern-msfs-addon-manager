@@ -11,6 +11,9 @@ public sealed partial class AppSession
     /// <summary>What an edit of a card returns when the card is no longer on the board, or is only provisional.</summary>
     public const string CardGoneText = "The card is no longer there.";
 
+    /// <summary>What every card change returns between a change of the Library list and the discovery of the saved list.</summary>
+    public const string LibrariesUpdatingText = "Libraries are being updated. Wait for the scan to finish, or press F5.";
+
     public Task<string?> SwitchCardAsync(CardRef card) => Task.Run(() => Change(links =>
     {
         // The card the user clicked: the shown board, which may still list a copy that is gone (D2b).
@@ -64,6 +67,9 @@ public sealed partial class AppSession
         {
             if (disposed || services?.Links is not { } links || latestDiscovery is null || latestInput is null)
                 return (default, notRunMessage);
+            // The board and the index still describe an older list than the saved one.
+            if (librariesChanging)
+                return (default, LibrariesUpdatingText);
 
             ApplyResult? result;
             try

@@ -13,17 +13,12 @@ public static class Reconciler
 {
     /// <summary>
     /// First run: every indexed Package is on exactly when it has a Managed or Stale entry, and a Managed entry's copy becomes the
-    /// stored active copy. With <paramref name="only"/> (a Library registered later) just those Packages are adopted and a pending
-    /// Package is skipped.
+    /// stored active copy.
     /// </summary>
-    public static void Adopt(UserState state, IReadOnlyList<ClassifiedEntry> current, PackageIndex index, IReadOnlyCollection<PackageName>? only = null)
+    public static void Adopt(UserState state, IReadOnlyList<ClassifiedEntry> current, PackageIndex index)
     {
-        var subset = only is not null;
-        foreach (var name in only ?? index.Names)
+        foreach (var name in index.Names)
         {
-            if (subset && state.Pending.Contains(name))
-                continue;
-
             var entry = PackageFacts.EntryFor(current, name);
             switch (entry?.Class)
             {
@@ -34,10 +29,8 @@ public static class Reconciler
                     state.SetOn(name, true);
                     break;
                 case EntryClass.Offline:
-                    // A link into an unreachable Library is still a link: it counts as on on first run, and a later
-                    // registration keeps the stored choice (spec 6.3: Offline counts with its stored choice).
-                    if (!subset)
-                        state.SetOn(name, true);
+                    // A link into an unreachable Library is still a link: it counts as on (spec 6.3: Offline counts with its stored choice).
+                    state.SetOn(name, true);
                     break;
                 default:
                     state.SetOn(name, false);
@@ -48,11 +41,11 @@ public static class Reconciler
 
     /// <summary>
     /// The links to repair without asking (decision D10): every Package that is on, not pending, and whose entry is Stale (its link
-    /// points where the add-on used to be), re-pointed at its active copy. Limited to <paramref name="only"/> when given.
+    /// points where the add-on used to be), re-pointed at its active copy.
     /// <see cref="Diff"/> gives these Packages no row of any reason.
     /// </summary>
-    public static IReadOnlyDictionary<PackageName, DesiredLink> StaleRepairs(UserState state, IReadOnlyList<ClassifiedEntry> current, PackageIndex index, IReadOnlyCollection<PackageName>? only = null)
-        => (only ?? index.Names)
+    public static IReadOnlyDictionary<PackageName, DesiredLink> StaleRepairs(UserState state, IReadOnlyList<ClassifiedEntry> current, PackageIndex index)
+        => index.Names
             .Where(n => state.IsOn(n) && !state.Pending.Contains(n))
             .OrderBy(n => n.Value, StringComparer.OrdinalIgnoreCase)
             .Select(n => (Name: n, Copy: MovedCopy(state, n, PackageFacts.EntryFor(current, n), index)))

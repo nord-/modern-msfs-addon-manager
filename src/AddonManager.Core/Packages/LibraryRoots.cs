@@ -19,4 +19,9 @@ public static class LibraryRoots
             .Distinct()
             .Order()
             .ToList();
+
+    /// <summary>True when both lists have the same Libraries (paths compared as folders, so case and a trailing backslash do not matter) with the same sections, in the same order.</summary>
+    public static bool SameList(IReadOnlyList<LibraryRoot> a, IReadOnlyList<LibraryRoot> b)
+        => a.Count == b.Count
+           && a.Zip(b).All(pair => PathNormalizer.AreEqual(pair.First.Path, pair.Second.Path) && pair.First.Sections.SequenceEqual(pair.Second.Sections));
 }

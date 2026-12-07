@@ -3,59 +3,87 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:local="clr-namespace:AddonManager.App.Views"
-             Width="320" Height="220" Margin="0,0,12,12">
+             Width="320" Height="320" Margin="0,0,12,12">
     <UserControl.Resources>
-        <local:StateBrushConverter x:Key="StateBrush" />
+        <BooleanToVisibilityConverter x:Key="BoolVisibility" />
+        <local:StateBrushConverter x:Key="StateBrush" On="{StaticResource StatusGreenBrush}" Mixed="{StaticResource StatusAmberBrush}" Off="{StaticResource StatusRedBrush}" Locked="{StaticResource StatusGreyBrush}" />
         <local:TabSymbolConverter x:Key="TabSymbol" />
         <local:PresentToVisibilityConverter x:Key="Present" />
         <local:LockedToVisibilityConverter x:Key="LockedVisibility" />
         <local:JoinConverter x:Key="Join" />
         <Style x:Key="CardText" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="White" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}" />
+            <Style.Triggers>
+                <Trigger Property="Text" Value="">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
     </UserControl.Resources>
-    <Border x:Name="Frame" CornerRadius="8" Background="#2B2B2B" Cursor="Hand" MouseLeftButtonDown="OnPress" MouseLeftButtonUp="OnRelease" LostMouseCapture="OnCaptureLost"
+    <Border x:Name="Frame" Style="{StaticResource CardFrameStyle}" Cursor="Hand" MouseLeftButtonDown="OnPress" MouseLeftButtonUp="OnRelease" LostMouseCapture="OnCaptureLost"
             MouseMove="OnMove" AllowDrop="True" DragOver="OnDragOver" DragLeave="OnDragLeave" Drop="OnDrop">
         <Grid>
-            <ui:SymbolIcon FontSize="64" Symbol="{Binding Tab, Converter={StaticResource TabSymbol}}"
-                           Foreground="#55FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"
-                           Visibility="{Binding Image, Converter={StaticResource Present}, ConverterParameter=Invert}" />
-            <Image Source="{Binding Image}" Stretch="UniformToFill" />
+            <Grid.RowDefinitions>
+                <RowDefinition Height="{StaticResource CardImageHeight}" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
 
-            <Border VerticalAlignment="Bottom" Padding="12,28,12,10">
-                <Border.Background>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                        <GradientStop Color="Transparent" Offset="0" />
-                        <GradientStop Color="#E6000000" Offset="0.6" />
-                    </LinearGradientBrush>
-                </Border.Background>
-                <StackPanel>
-                    <!-- One line: the code, dimmed, then the name without the code (Rickard, 2026-11-15). A null code shows nothing, not the space. -->
-                    <TextBlock Style="{StaticResource CardText}" FontSize="16" ToolTip="{Binding Name}">
-                        <Run Text="{Binding Code, Mode=OneWay, StringFormat='{}{0} '}" Foreground="#99FFFFFF" /><Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" />
-                    </TextBlock>
-                    <TextBlock Style="{StaticResource CardText}" Text="{Binding Subtitle}" Opacity="0.8"
-                               Visibility="{Binding Subtitle, Converter={StaticResource Present}}" />
-                    <TextBlock Style="{StaticResource CardText}" Text="{Binding CodesLine}" Opacity="0.8"
-                               Visibility="{Binding CodesLine, Converter={StaticResource Present}}" />
-                    <TextBlock Style="{StaticResource CardText}" Text="{Binding TypeDesignators}" Opacity="0.8"
-                               Visibility="{Binding TypeDesignators, Converter={StaticResource Present}}" />
-                    <WrapPanel Margin="0,4,0,0">
-                        <TextBlock Style="{StaticResource CardText}" Text="{Binding PackageCount}" Margin="0,0,8,0" FontSize="12" />
-                        <TextBlock Style="{StaticResource CardText}" Text="{Binding Gsx}" Margin="0,0,8,0" FontSize="12"
-                                   Visibility="{Binding Gsx, Converter={StaticResource Present}}" />
-                        <TextBlock Style="{StaticResource CardText}" Text="{Binding Labels, Converter={StaticResource Join}}" Margin="0,0,8,0" FontSize="12" />
-                        <TextBlock Style="{StaticResource CardText}" Text="{Binding WarningsSummary}" Foreground="#FFB000" FontSize="12"
-                                   TextWrapping="Wrap" ToolTip="{Binding Warnings, Converter={StaticResource Join}, ConverterParameter='&#10;'}" />
-                    </WrapPanel>
+            <Grid Grid.Row="0">
+                <ui:SymbolIcon FontSize="64" Symbol="{Binding Tab, Converter={StaticResource TabSymbol}}"
+                               Foreground="{StaticResource PlaceholderBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Visibility="{Binding Image, Converter={StaticResource Present}, ConverterParameter=Invert}" />
+                <Image Source="{Binding Image}" Stretch="UniformToFill" />
+                <Ellipse Width="14" Height="14" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,10,0"
+                         Fill="{Binding Light, Converter={StaticResource StateBrush}}" />
+                <ui:SymbolIcon Symbol="LockClosed16" FontSize="10" Foreground="{StaticResource LockIconBrush}" HorizontalAlignment="Right" VerticalAlignment="Top"
+                               Margin="0,12,12,0" Visibility="{Binding Light, Converter={StaticResource LockedVisibility}}" />
+            </Grid>
+
+            <StackPanel Grid.Row="1" Margin="12,10">
+                <!-- One line: the code, dimmed, then the name without the code (Rickard, 2026-11-15). A null code shows nothing, not the space. -->
+                <TextBlock TextTrimming="CharacterEllipsis" FontSize="16" ToolTip="{Binding Name}">
+                    <Run Text="{Binding Code, Mode=OneWay, StringFormat='{}{0} '}" Foreground="{StaticResource DimmedTextBrush}" /><Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" />
+                </TextBlock>
+                <TextBlock Style="{StaticResource CardText}" Text="{Binding Creator, TargetNullValue=''}" />
+                <TextBlock Style="{StaticResource CardText}" Text="{Binding Details, TargetNullValue=''}" Foreground="{StaticResource DimmedTextBrush}" />
+                <TextBlock Style="{StaticResource CardText}" Text="{Binding Subtitle, TargetNullValue=''}" />
+                <DockPanel Visibility="{Binding WarningsSummary, Converter={StaticResource Present}}"
+                           ToolTip="{Binding Warnings, Converter={StaticResource Join}, ConverterParameter='&#10;'}">
+                    <ui:SymbolIcon DockPanel.Dock="Left" Symbol="Warning16" FontSize="12" Foreground="{StaticResource StatusAmberBrush}" Margin="0,0,4,0" VerticalAlignment="Center" />
+                    <TextBlock Style="{StaticResource CardText}" Text="{Binding WarningsSummary}" Foreground="{StaticResource StatusAmberBrush}" ToolTip="{x:Null}" />
+                </DockPanel>
+            </StackPanel>
+
+            <DockPanel Grid.Row="2" Margin="12,0,12,10" LastChildFill="False">
+                <ui:ToggleSwitch DockPanel.Dock="Left" AutomationProperties.Name="{Binding Title}" IsChecked="{Binding SwitchOn, Mode=OneWay}" Command="{Binding ToggleCommand}"
+                                 Style="{StaticResource CardSwitchStyle}" Visibility="{Binding HasSwitch, Converter={StaticResource BoolVisibility}}" />
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Style="{StaticResource PillStyle}" Background="{StaticResource SourceBlueBrush}" Margin="0,0,6,0"
+                            Visibility="{Binding IsMarketplace, Converter={StaticResource BoolVisibility}}">
+                        <TextBlock Text="MARKETPLACE" />
+                    </Border>
+                    <Border Visibility="{Binding GsxPill, Converter={StaticResource Present}}">
+                        <Border.Style>
+                            <Style TargetType="Border" BasedOn="{StaticResource PillStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding GsxPill}" Value="Installed">
+                                        <Setter Property="Background" Value="{StaticResource StatusGreenBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding GsxPill}" Value="TwoProfiles">
+                                        <Setter Property="Background" Value="{StaticResource StatusAmberBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding GsxPill}" Value="Missing">
+                                        <Setter Property="Background" Value="{StaticResource StatusRedBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="GSX" />
+                    </Border>
                 </StackPanel>
-            </Border>
-
-            <Ellipse Width="14" Height="14" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,10,0"
-                     Fill="{Binding Light, Converter={StaticResource StateBrush}}" />
-            <ui:SymbolIcon Symbol="LockClosed16" FontSize="10" Foreground="White" HorizontalAlignment="Right" VerticalAlignment="Top"
-                           Margin="0,12,12,0" Visibility="{Binding Light, Converter={StaticResource LockedVisibility}}" />
+            </DockPanel>
         </Grid>
     </Border>
 </UserControl>

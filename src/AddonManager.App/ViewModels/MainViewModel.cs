@@ -3,6 +3,7 @@ using System.Windows.Media;
 using AddonManager.App.Session;
 using AddonManager.Core.Cards;
 using AddonManager.Core.Content;
+using AddonManager.Core.Packages;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -25,13 +26,14 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly DialogServices services;
     private readonly Dictionary<MenuSection, CardTab> rememberedTabs = [];
     private Board? lastBoard;
+    private IReadOnlyList<LibraryRoot> libraries = [];
     private IReadOnlyList<string> sessionLines = [];
     private string? notice;
     private int queued;
     private bool applying;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowWall), nameof(ShowSettings))]
+    [NotifyPropertyChangedFor(nameof(ShowWall), nameof(ShowSettings), nameof(PageTitle))]
     private MenuSection selectedMenu = MenuSection.Scenery;
 
     [ObservableProperty]
@@ -53,6 +55,10 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private string? errorText;
 
+    /// <summary>The page's summary: add-ons, Libraries and how many are on; <c>null</c> when the wall is not shown.</summary>
+    [ObservableProperty]
+    private string? summaryLine;
+
     /// <summary>The open card dialog, or <c>null</c>.</summary>
     [ObservableProperty]
     private CardDialogViewModel? cardDialog;
@@ -72,6 +78,8 @@ public sealed partial class MainViewModel : ObservableObject
     public ObservableCollection<CardViewModel> Cards { get; } = [];
 
     public string RetryHint => RetryHintText;
+
+    public string PageTitle => SelectedMenu.ToString();
 
     public bool ShowWall => Phase == SessionPhase.Ready && SelectedMenu != MenuSection.Settings;
 
@@ -123,6 +131,22 @@ public sealed partial class MainViewModel : ObservableObject
         dialog.DiscardName();
         dialog.Detach();
         CardDialog = null;
+    }
+
+    /// <summary>The switch of a wall card: sends the click, shows a refusal as the notice, and always snaps the switch to the board.</summary>
+    public async Task ToggleCardAsync(CardViewModel card)
+    {
+        ClearNotice();
+        if (lastBoard is null || card.Ref.In(lastBoard) is null)
+        {
+            card.RefreshSwitch();
+            return;
+        }
+
+        var refused = await session.SwitchCardAsync(card.Ref);
+        if (refused is not null)
+            ShowNotice(refused);
+        card.RefreshSwitch();
     }
 
     /// <summary>Shows a refused user change as the last banner line, until the next user change starts or a new board is shown.</summary>
@@ -220,6 +244,7 @@ public sealed partial class MainViewModel : ObservableObject
             notice = null;
         }
 
+        libraries = view.Libraries;
         CanRetry = view.CanRetry;
         ErrorText = view.Phase == SessionPhase.Ready ? null : view.Error;
         sessionLines = BannerText.Lines(board?.Banner, view.Progress, view.Error, gsxFolder, view.LinksWaiting);
@@ -234,6 +259,19 @@ public sealed partial class MainViewModel : ObservableObject
 
         if (boardChanged)
             ApplySelection();
+        UpdateSummary();
+    }
+
+    private void UpdateSummary()
+    {
+        if (!ShowWall || lastBoard is null || CategoryOf(SelectedMenu) is not { } category)
+        {
+            SummaryLine = null;
+            return;
+        }
+
+        var addOns = lastBoard.Cards.Where(c => c.Section == category).ToList();
+        SummaryLine = CardText.Summary(addOns.Count, libraries.Count(l => l.IsRegisteredFor(category)), addOns.Count(CardSwitch.IsOn));
     }
 
     private static Category? CategoryOf(MenuSection menu) => menu switch
@@ -281,6 +319,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         RebuildCards();
+        UpdateSummary();
     }
 
     /// <summary>Brings <see cref="Cards"/> to the selected section and tab in place: kept cards are refreshed, new ones inserted, gone ones removed.</summary>
@@ -321,7 +360,7 @@ public sealed partial class MainViewModel : ObservableObject
             }
             else
             {
-                vm = new CardViewModel(cards[i], subtitles[i], showGsx);
+                vm = new CardViewModel(cards[i], subtitles[i], showGsx, ToggleCardAsync);
                 Cards.Insert(i, vm);
                 kept[key] = vm;
             }

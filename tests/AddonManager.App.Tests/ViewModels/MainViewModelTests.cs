@@ -3,6 +3,7 @@ using AddonManager.App.Session;
 using AddonManager.App.ViewModels;
 using AddonManager.Core.Cards;
 using AddonManager.Core.Content;
+using AddonManager.Core.Linking;
 using AddonManager.Core.Packages;
 using AddonManager.Sim2020;
 using static AddonManager.App.Tests.ViewModels.Boards;
@@ -68,7 +69,7 @@ public sealed class MainViewModelTests
         vm.SelectedTab = vm.Tabs[1];
 
         Assert.Equal(["Land"], Names(vm));
-        Assert.Null(vm.Cards[0].Gsx);
+        Assert.Null(vm.Cards[0].GsxPill);
     }
 
     [Fact]
@@ -800,5 +801,140 @@ public sealed class MainViewModelTests
         vm.ShowNotice(Locked);
         await vm.DropOnCardAsync(a, a);
         Assert.Empty(vm.BannerLines);
+    }
+
+    private static Card WithSwitch(Card card, bool on, bool canSwitch = true)
+        => card with { Packages = [.. card.Packages.Select(p => p with { On = on, CanSwitch = canSwitch })] };
+
+    private static SessionView WithLibraries(Board board, params LibraryRoot[] libraries) => Ready(board) with { Libraries = libraries };
+
+    [Fact]
+    public void The_summary_counts_cards_libraries_and_cards_that_are_on()
+    {
+        var vm = Create();
+        Show(WithLibraries(
+            Board(WithSwitch(Card(1, "A", codes: ["ESSA"]), true), WithSwitch(Card(2, "B", tab: CardTab.Landscapes), true), WithSwitch(Card(3, "C", codes: ["ESSB"]), false)),
+            new LibraryRoot(@"C:\A", [Category.Scenery]), new LibraryRoot(@"C:\B", [Category.Scenery, Category.Aircraft]), new LibraryRoot(@"C:\C", [Category.Aircraft])));
+
+        Assert.Equal("3 add-ons in 2 libraries, 2 on", vm.SummaryLine);
+        Assert.Equal("Scenery", vm.PageTitle);
+    }
+
+    [Fact]
+    public void The_summary_uses_singular_forms()
+    {
+        var vm = Create();
+        Show(WithLibraries(Board(WithSwitch(Card(1, "A", codes: ["ESSA"]), true)), new LibraryRoot(@"C:\A", [Category.Scenery])));
+
+        Assert.Equal("1 add-on in 1 library, 1 on", vm.SummaryLine);
+    }
+
+    [Fact]
+    public void The_summary_leaves_out_libraries_when_none_is_registered()
+    {
+        var vm = Create();
+        var cards = Enumerable.Range(1, 12).Select(i => WithSwitch(Card(i, "T" + i, Category.Other, CardTab.Other), i <= 3)).ToArray();
+        Show(Ready(Board(cards)));
+
+        vm.SelectedMenu = MenuSection.Other;
+
+        Assert.Equal("12 add-ons, 3 on", vm.SummaryLine);
+        Assert.Equal("Other", vm.PageTitle);
+    }
+
+    [Fact]
+    public void A_card_without_a_switch_is_never_counted_as_on()
+    {
+        var vm = Create();
+        Show(WithLibraries(Board(WithSwitch(Card(1, "A", codes: ["ESSA"]), true, canSwitch: false)), new LibraryRoot(@"C:\A", [Category.Scenery])));
+
+        Assert.Equal("1 add-on in 1 library, 0 on", vm.SummaryLine);
+    }
+
+    [Fact]
+    public void Settings_has_a_title_and_no_summary()
+    {
+        var vm = Create();
+        Show(Ready(Board(Card(1, "A", codes: ["ESSA"]))));
+
+        vm.SelectedMenu = MenuSection.Settings;
+
+        Assert.Equal("Settings", vm.PageTitle);
+        Assert.Null(vm.SummaryLine);
+    }
+
+    [Fact]
+    public void Scanning_after_a_board_shows_no_summary()
+    {
+        var vm = Create();
+        Show(Ready(Board(Card(1, "A", codes: ["ESSA"]))));
+        Assert.NotNull(vm.SummaryLine);
+
+        Show(new SessionView(SessionPhase.Scanning, null, new ScanProgress(1, 4, null), null));
+
+        Assert.Null(vm.SummaryLine);
+    }
+
+    [Fact]
+    public async Task A_wall_switch_click_clears_the_notice_and_sends_the_card()
+    {
+        var vm = Create();
+        Show(Ready(Board(Card(1, "A", codes: ["ESSA"]))));
+        var card = Named(vm, "A");
+        vm.ShowNotice("x");
+        IReadOnlyList<string>? seen = null;
+        session.OnSwitch = _ => seen = vm.BannerLines;
+
+        await vm.ToggleCardAsync(card);
+
+        Assert.Empty(seen!);
+        Assert.Equal([card.Ref], session.Switched);
+    }
+
+    [Fact]
+    public async Task A_refused_wall_click_shows_a_notice_and_snaps_back()
+    {
+        var vm = Create();
+        Show(Ready(Board(Card(1, "A", codes: ["ESSA"]))));
+        var card = Named(vm, "A");
+        session.SwitchMessage = SimRunningException.Text;
+        var raised = new List<string?>();
+        card.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        await card.ToggleCommand.ExecuteAsync(null);
+
+        Assert.Equal(SimRunningException.Text, vm.BannerLines[^1]);
+        Assert.Contains("SwitchOn", raised);
+    }
+
+    [Fact]
+    public async Task A_new_board_after_a_refused_click_clears_the_notice()
+    {
+        var vm = Create();
+        Show(Ready(Board(WithSwitch(Card(1, "A", codes: ["ESSA"]), false))));
+        session.SwitchMessage = SimRunningException.Text;
+        await vm.ToggleCardAsync(Named(vm, "A"));
+
+        Show(Ready(Board(WithSwitch(Card(1, "A", codes: ["ESSA"]), true))));
+
+        Assert.Empty(vm.BannerLines);
+        Assert.True(Named(vm, "A").SwitchOn);
+    }
+
+    [Fact]
+    public async Task A_click_on_a_card_that_left_the_board_sends_nothing()
+    {
+        var vm = Create();
+        Show(Ready(Board(Card(1, "A", codes: ["ESSA"]), Card(2, "B", codes: ["ESSB"]))));
+        var card = Named(vm, "A");
+        Show(Ready(Board(Card(2, "B", codes: ["ESSB"]))));
+        var raised = new List<string?>();
+        card.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        await vm.ToggleCardAsync(card);
+
+        Assert.Empty(session.Switched);
+        Assert.Empty(vm.BannerLines);
+        Assert.Contains("SwitchOn", raised);
     }
 }

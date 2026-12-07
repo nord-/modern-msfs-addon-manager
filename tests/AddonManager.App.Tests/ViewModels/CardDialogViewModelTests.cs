@@ -61,7 +61,7 @@ public sealed class CardDialogViewModelTests
         var first = vm.Rows[0];
         Assert.Equal(@"C:\Lib\dup", first.Path);
         Assert.Equal("dup", first.FolderName);
-        Assert.Equal("1.2", first.Version);
+        Assert.Equal(new CreditLine(null, "v1.2"), first.Credit);
         Assert.Equal(@"C:\Lib", first.Library);
         Assert.Equal(@"C:\Lib\dup", first.ActiveCopy);
         Assert.Null(first.Reason);
@@ -764,39 +764,44 @@ public sealed class CardDialogViewModelTests
         };
 
     [Fact]
-    public void A_search_link_that_fails_lights_the_warning_on_that_code()
+    public void The_search_button_opens_the_link()
     {
         var opened = new List<string>();
-        var card = GsxCard(1, "Rotterdam", "EHRD");
-        var vm = Dialog(new FakeSession(), card, services: Services(open: link =>
-        {
-            opened.Add(link);
-            throw new InvalidOperationException("No browser");
-        }));
-        var row = Assert.IsType<GsxSearchRow>(Assert.Single(vm.Gsx.Rows));
-        Assert.Null(row.Error);
+        var vm = Dialog(new FakeSession(), GsxCard(1, "Kiruna", "ESSA"), services: Services(open: opened.Add));
 
-        vm.SearchCommand.Execute(row);
+        vm.SearchCommand.Execute(null);
 
-        Assert.Equal([row.Link], opened);
-        Assert.Equal("No browser", Assert.IsType<GsxSearchRow>(Assert.Single(vm.Gsx.Rows)).Error);
+        Assert.Equal(["https://flightsim.to/miscellaneous/gsx-pro?q=essa"], opened);
     }
 
     [Fact]
-    public async Task The_search_error_is_kept_by_a_new_board_and_cleared_by_a_card_switch()
+    public void The_search_button_does_nothing_when_the_link_cannot_be_opened()
     {
-        var a = GsxCard(1, "Rotterdam", "EHRD");
-        var b = GsxCard(2, "Groningen", "EHGG");
-        var vm = Dialog(new FakeSession(), Board(a, b), a, services: Services(open: _ => throw new InvalidOperationException("No browser")));
-        vm.SearchCommand.Execute((GsxSearchRow)vm.Gsx.Rows[0]);
+        var vm = Dialog(new FakeSession(), GsxCard(1, "Kiruna", "ESSA"), services: Services(open: _ => throw new InvalidOperationException("No browser")));
 
-        vm.Update(Board(a with { }, b));
-        Assert.Equal("No browser", ((GsxSearchRow)vm.Gsx.Rows[0]).Error);
+        vm.SearchCommand.Execute(null);
 
-        await vm.ShowCardCommand.ExecuteAsync(CardRef.Of(b));
-        Assert.Null(((GsxSearchRow)vm.Gsx.Rows[0]).Error);
+        Assert.Null(vm.Message);
+    }
 
-        await vm.ShowCardCommand.ExecuteAsync(CardRef.Of(a));
-        Assert.Null(((GsxSearchRow)vm.Gsx.Rows[0]).Error);
+    [Fact]
+    public void A_package_row_carries_its_credit()
+    {
+        var card = Card(1, "Gdansk", codes: ["EPGD"]) with { Packages = [Package("epgd") with { Creator = "Drzewiecki Design", Version = "1.6.0" }] };
+
+        var vm = Dialog(new FakeSession(), card);
+
+        Assert.Equal(new CreditLine("Drzewiecki Design", " · v1.6.0"), Assert.Single(vm.Rows).Credit);
+    }
+
+    [Fact]
+    public void A_card_where_nothing_can_be_switched_has_no_switch_but_keeps_the_reason()
+    {
+        var card = Card(1, "Fixed") with { Packages = [Package("a") with { CanSwitch = false }, Package("b") with { CanSwitch = false }] };
+
+        var vm = Dialog(new FakeSession(), card);
+
+        Assert.False(vm.HasSwitch);
+        Assert.Equal("No package on this card can be switched", vm.SwitchReason);
     }
 }

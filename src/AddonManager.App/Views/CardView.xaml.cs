@@ -9,7 +9,7 @@ namespace AddonManager.App.Views;
 /// <summary>One card of the wall; bound to a <c>CardViewModel</c>. Clips its content to the rounded corners.</summary>
 public partial class CardView : UserControl
 {
-    private const double Radius = 8;
+    private double Radius => ((CornerRadius)FindResource("CardCornerRadius")).TopLeft;
 
     public CardView()
     {
@@ -25,6 +25,8 @@ public partial class CardView : UserControl
     /// <summary>Starts a click: only a press that began on this card can open it. The mouse is captured so the release comes back here.</summary>
     private void OnPress(object sender, MouseButtonEventArgs e)
     {
+        if (IsOnSwitch(e.OriginalSource))
+            return;
         pressed = true;
         start = e.GetPosition(Frame);
         Frame.CaptureMouse();
@@ -39,6 +41,19 @@ public partial class CardView : UserControl
         Frame.ReleaseMouseCapture();
         if (click && DataContext is CardViewModel card && Main is { } main)
             main.OpenCardCommand.Execute(card);
+    }
+
+    /// <summary>True when the press began on the card's switch, so it opens no dialog and starts no drag.</summary>
+    private bool IsOnSwitch(object source)
+    {
+        var node = source as DependencyObject;
+        while (node is not null && node != Frame)
+        {
+            if (node is System.Windows.Controls.Primitives.ToggleButton)
+                return true;
+            node = node is Visual ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node);
+        }
+        return false;
     }
 
     private void OnCaptureLost(object sender, MouseEventArgs e) => pressed = false;

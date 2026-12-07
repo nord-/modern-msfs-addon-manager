@@ -4,8 +4,8 @@ using AddonManager.Core.Content;
 
 namespace AddonManager.App.ViewModels;
 
-/// <summary>A built-in part of a card: its display name and <c>"{name} (built-in)"</c>.</summary>
-public sealed record BuiltInRow(string DisplayName, string Package);
+/// <summary>A built-in part of a card: its display name, its folder name and its credit.</summary>
+public sealed record BuiltInRow(string DisplayName, string Package, CreditLine? Credit);
 
 /// <summary>Another card the dialog can switch to.</summary>
 public sealed record OtherCard(string Name, CardRef Ref);
@@ -34,7 +34,7 @@ public sealed record CardInfoViewModel(IReadOnlyList<BuiltInRow> BuiltIns, IRead
             [.. board.CardsAt(code).Where(c => CardRef.Of(c) != self).Select(c => new OtherCard(c.Name, CardRef.Of(c)))]));
 
         return new CardInfoViewModel(
-            [.. card.BuiltIns.Select(b => new BuiltInRow(b.DisplayName, $"{b.Name.Value} (built-in)"))],
+            [.. card.BuiltIns.Select(b => new BuiltInRow(b.DisplayName, b.Name.Value, CreditLine.Of(b.Creator, b.Version)))],
             [.. rows],
             card.Tags.Count == 0 ? null : string.Join(", ", card.Tags));
     }

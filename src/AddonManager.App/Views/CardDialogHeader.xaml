@@ -30,10 +30,10 @@
         </Grid.RowDefinitions>
 
         <!-- The card's image, or the placeholder of its tab. -->
-        <Border Grid.Column="0" Grid.Row="0" Width="120" Height="90" Background="#1F1F1F" VerticalAlignment="Top" ClipToBounds="True">
+        <Border Grid.Column="0" Grid.Row="0" Width="120" Height="90" Background="{StaticResource ContentBackgroundBrush}" VerticalAlignment="Top" ClipToBounds="True">
             <Grid>
                 <ui:SymbolIcon FontSize="40" Symbol="{Binding Tab, Converter={StaticResource TabSymbol}}"
-                               Foreground="#55FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Foreground="{StaticResource PlaceholderBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
                                Visibility="{Binding Image, Converter={StaticResource Present}, ConverterParameter=Invert}" />
                 <Image Source="{Binding Image}" Stretch="UniformToFill" />
             </Grid>
@@ -86,7 +86,7 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Background="#3A3A3A" CornerRadius="4" Padding="8,2,2,2" Margin="0,0,6,4" VerticalAlignment="Center">
+                                    <Border Background="{StaticResource CardBorderBrush}" CornerRadius="{StaticResource ItemCornerRadius}" Padding="8,2,2,2" Margin="0,0,6,4" VerticalAlignment="Center">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="{Binding Value}" VerticalAlignment="Center" />
                                             <ui:Button Content="&#x00D7;" Padding="6,0" Visibility="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisibility}}" Margin="4,0,0,0" ToolTip="Remove"
@@ -104,7 +104,7 @@
                 </DockPanel>
                 <Popup IsOpen="{Binding SuggestionsOpen, Mode=OneWay}" PlacementTarget="{Binding ElementName=CodeBox}" Placement="Bottom"
                        StaysOpen="True" AllowsTransparency="True">
-                    <Border Background="#2B2B2B" BorderBrush="#555555" BorderThickness="1" CornerRadius="4" Padding="2" MinWidth="240">
+                    <Border Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource PopupBorderBrush}" BorderThickness="1" CornerRadius="{StaticResource ItemCornerRadius}" Padding="2" MinWidth="240">
                         <!-- Not focusable, so a click never selects an item: the pick is resolved from the item under the pointer, on press,
                              before the press can reach the dialog and take focus from the code box (which closes the list). -->
                         <ListBox ItemsSource="{Binding Suggestions}" SelectedItem="{Binding SelectedSuggestion}" Focusable="False"
@@ -124,7 +124,7 @@
                         </ListBox>
                     </Border>
                 </Popup>
-                <TextBlock Text="{Binding CodeMessage}" Foreground="#FFB000" TextWrapping="Wrap"
+                <TextBlock Text="{Binding CodeMessage}" Foreground="{StaticResource StatusAmberBrush}" TextWrapping="Wrap"
                            Visibility="{Binding CodeMessage, Converter={StaticResource Present}}" />
             </StackPanel>
         </StackPanel>
@@ -132,10 +132,11 @@
         <!-- The switch, its reason and the last message, as in 5b. -->
         <StackPanel Grid.Column="1" Grid.Row="1" Margin="12,8,12,0">
             <ui:ToggleSwitch OnContent="On" OffContent="Off" IsChecked="{Binding SwitchOn, Mode=OneWay}" Command="{Binding ToggleCommand}"
-                             IsEnabled="{Binding CanToggle}" ToolTip="{Binding SwitchReason}" ToolTipService.ShowOnDisabled="True" />
-            <TextBlock Text="{Binding SwitchReason}" Foreground="#FFB000" TextWrapping="Wrap"
+                             IsEnabled="{Binding CanToggle}" ToolTip="{Binding SwitchReason}" ToolTipService.ShowOnDisabled="True"
+                             Visibility="{Binding HasSwitch, Converter={StaticResource BoolToVisibility}}" />
+            <TextBlock Text="{Binding SwitchReason}" Foreground="{StaticResource StatusAmberBrush}" TextWrapping="Wrap"
                        Visibility="{Binding SwitchReason, Converter={StaticResource Present}}" />
-            <TextBlock Text="{Binding Message}" Foreground="#FFB000" TextWrapping="Wrap" Margin="0,4,0,0"
+            <TextBlock Text="{Binding Message}" Foreground="{StaticResource StatusAmberBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
                        Visibility="{Binding Message, Converter={StaticResource Present}}" />
         </StackPanel>
     </Grid>

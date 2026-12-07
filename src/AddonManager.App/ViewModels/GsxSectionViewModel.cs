@@ -10,26 +10,35 @@ namespace AddonManager.App.ViewModels;
 /// One GSX profile row of the card dialog (spec 6). <c>Key</c> is set only for the card's own profile Packages; <c>OnCard</c> names the card
 /// an active profile sits on when it is not this card; <c>TwoProfilesTip</c> is set when more than one profile is active for its ICAO code.
 /// </summary>
-public sealed record GsxProfileRow(string Name, PackageKey? Key, bool Dimmed, string? Label, OtherCard? OnCard, string? TwoProfilesTip, bool CanRemove)
+public sealed record GsxProfileRow(string Name, PackageKey? Key, bool Dimmed, string? Label, OtherCard? OnCard, string? TwoProfilesTip, bool CanRemove, string? Creator = null)
     : IRemovableRow
 {
+    /// <summary>"by {creator}", or <c>null</c> when the creator is unknown.</summary>
+    public string? By => string.IsNullOrWhiteSpace(Creator) ? null : $"by {Creator.Trim()}";
+
     string IRemovableRow.FolderName => Name;
 }
 
-/// <summary>An ICAO code with no active profile: an icon-only search link with <c>Tip</c> as its tooltip, and the error of the last failed open.</summary>
-public sealed record GsxSearchRow(AirportCode Code, string Link, string Tip, string? Error);
+/// <summary>The line for an ICAO code with no active profile.</summary>
+public sealed record GsxNoProfileRow(AirportCode Code)
+{
+    public string Text => $"No GSX profile for {Code.Value}.";
+}
 
-/// <summary>The GSX section of the card dialog (spec 6), display only. <c>Rows</c> holds <see cref="GsxProfileRow"/> and <see cref="GsxSearchRow"/>.</summary>
-public sealed record GsxSectionViewModel(IReadOnlyList<object> Rows)
+/// <summary>
+/// The GSX section of the card dialog (spec 6). <c>Rows</c> holds <see cref="GsxProfileRow"/> and <see cref="GsxNoProfileRow"/>; <c>SearchLink</c>
+/// and <c>SearchTip</c> are the one search button for the card's first code, or <c>null</c> when it has no code.
+/// </summary>
+public sealed record GsxSectionViewModel(IReadOnlyList<object> Rows, string? SearchLink, string? SearchTip)
 {
     private const string NotFoundLabel = "Not found";
     private const string ShippedLabel = "shipped with scenery";
 
     private static readonly StringComparer Names = StringComparer.OrdinalIgnoreCase;
 
-    public bool IsVisible => Rows.Count > 0;
+    public bool IsVisible => SearchLink is not null || Rows.Count > 0;
 
-    public static GsxSectionViewModel Build(Card card, Board board, IReadOnlyDictionary<AirportCode, string> searchErrors)
+    public static GsxSectionViewModel Build(Card card, Board board)
     {
         var self = CardRef.Of(card);
         var profiles = card.Packages.Where(p => p.Kind == PackageKind.GsxProfile).ToList();
@@ -46,7 +55,7 @@ public sealed record GsxSectionViewModel(IReadOnlyList<object> Rows)
                 if (board.CardOf(new PackageKey(PackageKind.GsxProfile, name)) is { } other && CardRef.Of(other) != self)
                 {
                     var package = other.Packages.First(p => p.Kind == PackageKind.GsxProfile && p.Name == name);
-                    group.Add(new GsxProfileRow(package.DisplayName, null, false, null, new OtherCard(other.Name, CardRef.Of(other)), tip, false));
+                    group.Add(new GsxProfileRow(package.DisplayName, null, false, null, new OtherCard(other.Name, CardRef.Of(other)), tip, false, package.Creator));
                 }
             }
 
@@ -59,11 +68,9 @@ public sealed record GsxSectionViewModel(IReadOnlyList<object> Rows)
                 }
             }
 
-            rows.AddRange(group);
             if (gsx is { Active.Count: 0 })
-            {
-                rows.Add(new GsxSearchRow(code, gsx.SearchLink, $"Search flightsim.to for {code.Value} GSX profiles", searchErrors.GetValueOrDefault(code)));
-            }
+                rows.Add(new GsxNoProfileRow(code));
+            rows.AddRange(group);
         }
 
         // Profiles of codes the card lacks: the two-profiles warning holds on any card (spec 6).
@@ -76,7 +83,11 @@ public sealed record GsxSectionViewModel(IReadOnlyList<object> Rows)
             rows.Add(OwnRow(profile, gsx, TwoProfilesTip(gsx)));
         }
 
-        return new GsxSectionViewModel(rows);
+        var searchCode = card.Codes.Count > 0 ? card.Codes[0] : (AirportCode?)null;
+        return new GsxSectionViewModel(
+            rows,
+            searchCode is { } first ? GsxStatus.SearchLink(first) : null,
+            searchCode is { } tipCode ? $"Find GSX profiles for {tipCode.Value} on flightsim.to" : null);
     }
 
     private static string? TwoProfilesTip(GsxAirport? gsx) => gsx is { Active.Count: > 1 } ? $"Two GSX profiles for {gsx.Code.Value}" : null;
@@ -96,6 +107,7 @@ public sealed record GsxSectionViewModel(IReadOnlyList<object> Rows)
             notFound ? NotFoundLabel : null,
             null,
             active && gsx is not null && gsx.Active.Contains(profile.Name) ? tip : null,
-            notFound && profile.Removable);
+            notFound && profile.Removable,
+            profile.Creator);
     }
 }

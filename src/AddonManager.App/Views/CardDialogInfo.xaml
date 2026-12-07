@@ -24,7 +24,13 @@
                         <ui:SymbolIcon DockPanel.Dock="Left" Symbol="LockClosed16" VerticalAlignment="Top" Margin="0,2,8,0" />
                         <StackPanel>
                             <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                            <TextBlock Text="{Binding Package}" Opacity="0.8" TextWrapping="Wrap" />
+                            <WrapPanel>
+                                <TextBlock Text="{Binding Package}" Opacity="0.8" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                <Border Style="{StaticResource PillStyle}" Background="{StaticResource SourceBlueBrush}" Margin="8,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="MARKETPLACE" />
+                                </Border>
+                            </WrapPanel>
+                            <TextBlock Visibility="{Binding Credit, Converter={StaticResource Present}}"><Run Text="{Binding Credit.Creator, Mode=OneWay}" /><Run Text="{Binding Credit.VersionPart, Mode=OneWay}" Foreground="{StaticResource DimmedTextBrush}" /></TextBlock>
                         </StackPanel>
                     </DockPanel>
                 </DataTemplate>

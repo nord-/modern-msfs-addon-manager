@@ -10,7 +10,11 @@
     </UserControl.Resources>
     <!-- Display only: profile rows and search rows, collapsed when the card has neither. -->
     <StackPanel Visibility="{Binding Gsx.IsVisible, Converter={StaticResource BoolToVisibility}}">
-        <TextBlock Text="GSX" FontWeight="SemiBold" FontSize="16" Margin="0,0,0,6" />
+        <DockPanel Margin="0,0,0,6">
+            <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon Search24}" ToolTip="{Binding Gsx.SearchTip}" Command="{Binding SearchCommand}"
+                       Visibility="{Binding Gsx.SearchLink, Converter={StaticResource Present}}" />
+            <TextBlock Text="GSX" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" />
+        </DockPanel>
         <ItemsControl ItemsSource="{Binding Gsx.Rows}">
             <ItemsControl.Resources>
                 <DataTemplate DataType="{x:Type vm:GsxProfileRow}">
@@ -21,7 +25,9 @@
                                    Visibility="{Binding CanRemove, Converter={StaticResource BoolToVisibility}}" />
                         <WrapPanel VerticalAlignment="Center">
                             <TextBlock Text="{Binding Name}" Margin="0,0,8,0" VerticalAlignment="Center" />
-                            <ui:SymbolIcon Symbol="Warning16" Foreground="#FFB000" Margin="0,0,8,0" VerticalAlignment="Center"
+                            <TextBlock Text="{Binding By}" Foreground="{StaticResource DimmedTextBrush}" Margin="0,0,8,0" VerticalAlignment="Center"
+                                       Visibility="{Binding By, Converter={StaticResource Present}}" />
+                            <ui:SymbolIcon Symbol="Warning16" Foreground="{StaticResource StatusAmberBrush}" Margin="0,0,8,0" VerticalAlignment="Center"
                                            ToolTip="{Binding TwoProfilesTip}"
                                            Visibility="{Binding TwoProfilesTip, Converter={StaticResource Present}}" />
                             <TextBlock Text="{Binding Label}" Opacity="0.8" Margin="0,0,8,0" VerticalAlignment="Center"
@@ -36,15 +42,8 @@
                         </WrapPanel>
                     </DockPanel>
                 </DataTemplate>
-                <DataTemplate DataType="{x:Type vm:GsxSearchRow}">
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                        <TextBlock Text="{Binding Code.Value}" Margin="0,0,8,0" VerticalAlignment="Center" />
-                        <ui:Button Icon="{ui:SymbolIcon Search20}" ToolTip="{Binding Tip}" VerticalAlignment="Center"
-                                   Command="{Binding DataContext.SearchCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                   CommandParameter="{Binding}" />
-                        <ui:SymbolIcon Symbol="Warning16" Foreground="#FFB000" Margin="8,0,0,0" VerticalAlignment="Center"
-                                       ToolTip="{Binding Error}" Visibility="{Binding Error, Converter={StaticResource Present}}" />
-                    </StackPanel>
+                <DataTemplate DataType="{x:Type vm:GsxNoProfileRow}">
+                    <TextBlock Text="{Binding Text}" Margin="0,0,0,6" Opacity="0.8" TextWrapping="Wrap" />
                 </DataTemplate>
             </ItemsControl.Resources>
         </ItemsControl>

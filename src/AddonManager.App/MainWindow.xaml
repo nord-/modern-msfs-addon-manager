@@ -5,7 +5,7 @@
                  xmlns:local="clr-namespace:AddonManager.App.Views"
                  xmlns:vm="clr-namespace:AddonManager.App.ViewModels"
                  Title="Modern MSFS Addon Manager" Width="1280" Height="760" MinWidth="1000" MinHeight="640"
-                 WindowStartupLocation="CenterScreen">
+                 WindowStartupLocation="CenterScreen" Background="{StaticResource ContentBackgroundBrush}">
     <Window.InputBindings>
         <KeyBinding Key="F5" Command="{Binding RescanCommand}" />
         <KeyBinding Key="Escape" Command="{Binding DiscardCardCommand}" />
@@ -13,15 +13,6 @@
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
         <local:PresentToVisibilityConverter x:Key="Present" />
-        <!-- A tab or menu item that takes a dragged card fills its whole item, so the accent border (DropHighlight) goes round all of it.
-             The transparent border keeps the item from moving when the accent border shows. -->
-        <Style x:Key="DropTarget" TargetType="Border">
-            <Setter Property="AllowDrop" Value="True" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="2" />
-            <Setter Property="CornerRadius" Value="4" />
-        </Style>
     </Window.Resources>
     <Grid>
         <Grid.RowDefinitions>
@@ -38,14 +29,23 @@
             </Grid.ColumnDefinitions>
 
             <!-- Left menu; Settings is pinned at the bottom. -->
-            <DockPanel Grid.Column="0" Width="150" Margin="8" Visibility="{Binding ShowMenu, Converter={StaticResource BoolToVisibility}}">
-                <ListBox DockPanel.Dock="Bottom" SelectedValuePath="Tag" SelectedValue="{Binding SelectedMenu, Mode=TwoWay}">
-                    <ListBoxItem Content="Settings" Tag="{x:Static vm:MenuSection.Settings}" />
+            <DockPanel Grid.Column="0" Width="200" Background="{StaticResource MenuBackgroundBrush}" Visibility="{Binding ShowMenu, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock DockPanel.Dock="Top" Text="Modern MSFS Addon Manager" TextWrapping="Wrap" FontSize="18" FontWeight="SemiBold" Margin="16,16,16,16" />
+                <ListBox DockPanel.Dock="Bottom" Margin="8" Background="Transparent" BorderThickness="0" SelectedValuePath="Tag" SelectedValue="{Binding SelectedMenu, Mode=TwoWay}">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource MenuItemStyle}" />
+                    </ListBox.ItemContainerStyle>
+                    <ListBoxItem Tag="{x:Static vm:MenuSection.Settings}" AutomationProperties.Name="Settings">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="Settings24" Margin="0,0,10,0" />
+                            <TextBlock Text="Settings" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </ListBoxItem>
                 </ListBox>
                 <!-- The three content sections take a dragged card; the Border inside each item draws the drop border. -->
-                <ListBox SelectedValuePath="Tag" SelectedValue="{Binding SelectedMenu, Mode=TwoWay}">
+                <ListBox Margin="8,0,8,0" Background="Transparent" BorderThickness="0" SelectedValuePath="Tag" SelectedValue="{Binding SelectedMenu, Mode=TwoWay}">
                     <ListBox.Resources>
-                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource MenuItemStyle}">
                             <Setter Property="AllowDrop" Value="True" />
                             <Setter Property="Padding" Value="0" />
                             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -56,25 +56,39 @@
                         </Style>
                     </ListBox.Resources>
                     <ListBoxItem Tag="{x:Static vm:MenuSection.Scenery}" AutomationProperties.Name="Scenery">
-                        <Border Style="{StaticResource DropTarget}" Padding="8,4"><TextBlock Text="Scenery" /></Border>
+                        <Border Style="{StaticResource DropTarget}" Padding="8,4">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Map24" Margin="0,0,10,0" />
+                                <TextBlock Text="Scenery" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
                     </ListBoxItem>
                     <ListBoxItem Tag="{x:Static vm:MenuSection.Aircraft}" AutomationProperties.Name="Aircraft">
-                        <Border Style="{StaticResource DropTarget}" Padding="8,4"><TextBlock Text="Aircraft" /></Border>
+                        <Border Style="{StaticResource DropTarget}" Padding="8,4">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Airplane24" Margin="0,0,10,0" />
+                                <TextBlock Text="Aircraft" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
                     </ListBoxItem>
                     <ListBoxItem Tag="{x:Static vm:MenuSection.Other}" AutomationProperties.Name="Other">
-                        <Border Style="{StaticResource DropTarget}" Padding="8,4"><TextBlock Text="Other" /></Border>
+                        <Border Style="{StaticResource DropTarget}" Padding="8,4">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Apps24" Margin="0,0,10,0" />
+                                <TextBlock Text="Other" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
                     </ListBoxItem>
                 </ListBox>
             </DockPanel>
-
             <Grid Grid.Column="1">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <!-- Banner with the rescan button, then the tabs. Hidden behind the first-run and error screens. -->
-                <StackPanel Grid.Row="0" Margin="16,8,16,0">
+                <!-- Page heading with the rescan button, summary, banner, then the tabs. Hidden behind the first-run and error screens. -->
+                <StackPanel Grid.Row="0" Margin="24,16,24,0">
                     <StackPanel.Style>
                         <Style TargetType="StackPanel">
                             <Style.Triggers>
@@ -87,17 +101,24 @@
                             </Style.Triggers>
                         </Style>
                     </StackPanel.Style>
-                    <DockPanel>
-                        <ui:Button DockPanel.Dock="Right" Content="Rescan (F5)" Command="{Binding RescanCommand}" VerticalAlignment="Top" Margin="12,0,0,0" />
-                        <ItemsControl ItemsSource="{Binding BannerLines}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" Foreground="#FFB000" />
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                    <DockPanel Visibility="{Binding ShowMenu, Converter={StaticResource BoolToVisibility}}">
+                        <ui:Button DockPanel.Dock="Right" Command="{Binding RescanCommand}" ToolTip="Rescan (F5)" AutomationProperties.Name="Rescan (F5)"
+                                   VerticalAlignment="Center" Margin="12,0,0,0"
+                                   Visibility="{Binding ShowWall, Converter={StaticResource BoolToVisibility}}">
+                            <ui:SymbolIcon Symbol="ArrowSync24" />
+                        </ui:Button>
+                        <TextBlock Text="{Binding PageTitle}" Style="{StaticResource PageHeadingStyle}" />
                     </DockPanel>
-                    <ListBox ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab, Mode=TwoWay}" Margin="0,8,0,0"
+                    <TextBlock Text="{Binding SummaryLine}" Foreground="{StaticResource DimmedTextBrush}" Margin="0,4,0,0"
+                               Visibility="{Binding SummaryLine, Converter={StaticResource Present}}" />
+                    <ItemsControl ItemsSource="{Binding BannerLines}" Margin="0,8,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}" TextWrapping="Wrap" Foreground="{StaticResource StatusAmberBrush}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ListBox ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab, Mode=TwoWay}" Margin="0,8,0,0" Background="Transparent" BorderThickness="0"
                              Visibility="{Binding ShowWall, Converter={StaticResource BoolToVisibility}}">
                         <ListBox.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -105,7 +126,7 @@
                             </ItemsPanelTemplate>
                         </ListBox.ItemsPanel>
                         <ListBox.ItemContainerStyle>
-                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource TabItemStyle}">
                                 <Setter Property="Padding" Value="0" />
                                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                                 <Setter Property="VerticalContentAlignment" Value="Stretch" />
@@ -120,7 +141,6 @@
                         </ListBox.ItemTemplate>
                     </ListBox>
                 </StackPanel>
-
                 <Grid Grid.Row="1">
                     <local:CardWall Visibility="{Binding ShowWall, Converter={StaticResource BoolToVisibility}}" />
 
@@ -139,14 +159,14 @@
 
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="640"
                                 Visibility="{Binding ShowError, Converter={StaticResource BoolToVisibility}}">
-                        <TextBlock Text="{Binding ErrorText}" TextWrapping="Wrap" FontSize="16" Foreground="#E5484D" />
+                        <TextBlock Text="{Binding ErrorText}" TextWrapping="Wrap" FontSize="16" Foreground="{StaticResource StatusRedBrush}" />
                         <TextBlock Text="{Binding RetryHint}" TextWrapping="Wrap" Margin="0,12,0,0" Opacity="0.8"
                                    Visibility="{Binding ShowRetryHint, Converter={StaticResource BoolToVisibility}}" />
                         <ui:Button Content="Close" Margin="0,16,0,0" Click="OnCloseClick" />
                     </StackPanel>
 
                     <!-- The card dialog: a click on the scrim outside the panel closes it. -->
-                    <Grid Background="#99000000" Visibility="{Binding CardDialog, Converter={StaticResource Present}}">
+                    <Grid Background="{StaticResource ScrimBrush}" Visibility="{Binding CardDialog, Converter={StaticResource Present}}">
                         <Grid.InputBindings>
                             <MouseBinding MouseAction="LeftClick" Command="{Binding CloseCardCommand}" />
                         </Grid.InputBindings>

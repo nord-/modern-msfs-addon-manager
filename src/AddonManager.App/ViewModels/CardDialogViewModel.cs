@@ -23,7 +23,6 @@ public sealed partial class CardDialogViewModel : ObservableObject
     private readonly DialogServices services;
     private readonly Action<string> notice;
     private readonly Action changeStarting;
-    private readonly Dictionary<AirportCode, string> searchErrors = [];
     private Board board = null!;
     private CardRef cardRef;
     private Card card = null!;
@@ -57,7 +56,7 @@ public sealed partial class CardDialogViewModel : ObservableObject
         PickSuggestionCommand = new AsyncRelayCommand<Airport>(PickSuggestionAsync, _ => CanEdit);
         RemoveCodeCommand = new AsyncRelayCommand<AirportCode>(RemoveCodeAsync, _ => CanEdit);
         ShowCardCommand = new AsyncRelayCommand<CardRef>(ShowCardAsync);
-        SearchCommand = new RelayCommand<GsxSearchRow>(Search);
+        SearchCommand = new RelayCommand(Search);
         if (!Update(board))
             throw new ArgumentException("The card is not on the board.", nameof(card));
     }
@@ -73,10 +72,13 @@ public sealed partial class CardDialogViewModel : ObservableObject
 
     public bool SwitchOn => CardSwitch.IsOn(card);
 
+    /// <summary>Whether the card has a switch at all: not when nothing on it can be switched.</summary>
+    public bool HasSwitch => CardSwitch.HasSwitchable(card);
+
     public bool CanToggle => SwitchReason is null;
 
     /// <summary>Why the switch is disabled: the sim text wins over "nothing to switch".</summary>
-    public string? SwitchReason => simRefused ? SimRunningException.Text : CardSwitch.HasSwitchable(card) ? null : NothingToSwitch;
+    public string? SwitchReason => simRefused ? SimRunningException.Text : HasSwitch ? null : NothingToSwitch;
 
     public IAsyncRelayCommand ToggleCommand { get; }
 
@@ -88,11 +90,11 @@ public sealed partial class CardDialogViewModel : ObservableObject
     /// <summary>Saves the name, then shows another card of the dialog's last board.</summary>
     public IAsyncRelayCommand<CardRef> ShowCardCommand { get; }
 
-    /// <summary>Opens a GSX search link; a link the browser cannot open lights the warning on that ICAO code.</summary>
-    public IRelayCommand<GsxSearchRow> SearchCommand { get; }
+    /// <summary>Opens the GSX search link of the card's first code.</summary>
+    public IRelayCommand SearchCommand { get; }
 
     /// <summary>
-    /// Shows the card as it is on <paramref name="board"/>; <c>false</c> when the card is gone. <see cref="Message"/>, the search errors and a name
+    /// Shows the card as it is on <paramref name="board"/>; <c>false</c> when the card is gone. <see cref="Message"/> and a name
     /// box that has focus or holds changed text are kept; <see cref="Message"/> is cleared when it is the "Libraries are being updated" text, which
     /// a new board means is over.
     /// </summary>
@@ -112,7 +114,7 @@ public sealed partial class CardDialogViewModel : ObservableObject
         foreach (var package in found.Packages.Where(p => p.Kind != PackageKind.GsxProfile))
             Rows.Add(new PackageRowViewModel(package));
         Info = CardInfoViewModel.Build(found, board, session.Airports);
-        Gsx = GsxSectionViewModel.Build(found, board, searchErrors);
+        Gsx = GsxSectionViewModel.Build(found, board);
         Refresh();
         return true;
     }
@@ -146,26 +148,23 @@ public sealed partial class CardDialogViewModel : ObservableObject
 
         // Whatever the save returned, nothing of the old card is carried over.
         Message = null;
-        searchErrors.Clear();
         ResetCodeField();
         cardRef = CardRef.Of(found);
         Update(board);
         FillName();
     }
 
-    private void Search(GsxSearchRow? row)
+    private void Search()
     {
-        if (row is null)
+        if (Gsx.SearchLink is not { } link)
             return;
         try
         {
-            services.OpenLink(row.Link);
+            services.OpenLink(link);
         }
-        catch (Exception e)
+        catch (Exception)
         {
-            // Never a popup: the error is a warning icon after that search button, until another card is shown.
-            searchErrors[row.Code] = e.Message;
-            Gsx = GsxSectionViewModel.Build(card, board, searchErrors);
+            // An exception that escapes a command closes the app; a link the browser cannot open is not worth that.
         }
     }
 
@@ -186,6 +185,7 @@ public sealed partial class CardDialogViewModel : ObservableObject
     private void Refresh()
     {
         OnPropertyChanged(nameof(SwitchOn));
+        OnPropertyChanged(nameof(HasSwitch));
         OnPropertyChanged(nameof(SwitchReason));
         OnPropertyChanged(nameof(CanToggle));
         OnPropertyChanged(nameof(CanEdit));

@@ -2,7 +2,10 @@ using System.Windows.Media;
 using AddonManager.App.Session;
 using AddonManager.Core.Cards;
 using AddonManager.Core.Content;
+using AddonManager.Core.Gsx;
+using AddonManager.Core.Packages;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace AddonManager.App.ViewModels;
 
@@ -11,9 +14,6 @@ public sealed partial class CardViewModel : ObservableObject
 {
     [ObservableProperty]
     private string? code;
-
-    [ObservableProperty]
-    private string? codesLine;
 
     [ObservableProperty]
     private string name = "";
@@ -25,14 +25,26 @@ public sealed partial class CardViewModel : ObservableObject
     [ObservableProperty]
     private string? subtitle;
 
+    /// <summary>Who made the scenery or aircraft; null when unknown.</summary>
     [ObservableProperty]
-    private string? typeDesignators;
+    private string? creator;
+
+    /// <summary>The dimmed line: version, package count, type designators or codes, joined with a dot; null when none applies.</summary>
+    [ObservableProperty]
+    private string? details;
+
+    /// <summary>Only built-in parts and GSX profiles: the scenery is not installed.</summary>
+    [ObservableProperty]
+    private bool isMarketplace;
 
     [ObservableProperty]
-    private string packageCount = "";
+    private GsxMark? gsxPill;
 
     [ObservableProperty]
-    private string? gsx;
+    private bool hasSwitch;
+
+    [ObservableProperty]
+    private bool switchOn;
 
     [ObservableProperty]
     private IReadOnlyList<string> warnings = [];
@@ -40,9 +52,6 @@ public sealed partial class CardViewModel : ObservableObject
     /// <summary>What the card shows of its warnings: the one warning, or a count; the full list is the tooltip. Keeps the code and name in view.</summary>
     [ObservableProperty]
     private string warningsSummary = "";
-
-    [ObservableProperty]
-    private IReadOnlyList<string> labels = [];
 
     [ObservableProperty]
     private CardState light;
@@ -60,11 +69,18 @@ public sealed partial class CardViewModel : ObservableObject
     [ObservableProperty]
     private ImageSource? image;
 
-    public CardViewModel(Card card, string? subtitle, bool showGsx)
+    public CardViewModel(Card card, string? subtitle, bool showGsx, Func<CardViewModel, Task>? toggle = null)
     {
+        ToggleCommand = new AsyncRelayCommand(() => toggle is null ? Task.CompletedTask : toggle(this));
         Key = KeyOf(card);
         Update(card, subtitle, showGsx);
     }
+
+    /// <summary>Hands the card to its owner to switch; does nothing without an owner.</summary>
+    public IAsyncRelayCommand ToggleCommand { get; }
+
+    /// <summary>Raises <see cref="SwitchOn"/> even when the value is unchanged, so a switch the user flipped snaps back.</summary>
+    public void RefreshSwitch() => OnPropertyChanged(nameof(SwitchOn));
 
     /// <summary>What identifies the card across boards: its id, or its Package for a provisional card.</summary>
     public string Key { get; }
@@ -85,16 +101,18 @@ public sealed partial class CardViewModel : ObservableObject
     {
         Ref = CardRef.Of(card);
         Code = card.Several ? "(several)" : card.Codes.Count == 1 ? card.Codes[0].Value : null;
-        CodesLine = card.Several ? string.Join(", ", card.Codes.Select(c => c.Value)) : null;
         Name = card.Name;
         Title = TitleOf(Code, card.Name);
         Subtitle = subtitle;
-        TypeDesignators = card.Section == Category.Aircraft && card.TypeDesignators.Count > 0 ? string.Join(", ", card.TypeDesignators) : null;
-        PackageCount = CardText.PackageCount(card.Packages.Count);
-        Gsx = showGsx ? CardText.GsxMark(card.Gsx) : null;
+        var credit = CardCredit.Of(card);
+        Creator = credit.Creator;
+        Details = DetailsOf(card, credit);
+        IsMarketplace = card.BuiltIns.Count > 0 && card.Packages.All(p => p.Kind == PackageKind.GsxProfile);
+        GsxPill = showGsx && card.Gsx != GsxMark.None ? card.Gsx : null;
+        HasSwitch = CardSwitch.HasSwitchable(card);
+        SwitchOn = CardSwitch.IsOn(card);
         Warnings = Same(Warnings, [.. card.Warnings.Select(CardText.Warning)]);
         WarningsSummary = Warnings.Count switch { 0 => "", 1 => Warnings[0], var n => $"{n} warnings" };
-        Labels = Same(Labels, [.. LabelsOf(card)]);
         Light = card.State;
         ImagePath = card.ImagePath;
         Tab = card.Tab;
@@ -111,12 +129,19 @@ public sealed partial class CardViewModel : ObservableObject
         return rest.Length > 0 ? rest : name;
     }
 
-    private static IEnumerable<string> LabelsOf(Card card)
+    private static string? DetailsOf(Card card, CardCredit credit)
     {
-        if (card.BuiltIns.Count > 0)
-            yield return "Built-in";
-        if (card.Pending)
-            yield return "Next sim start";
+        var parts = new List<string>();
+        if (CardText.Version(credit.Version) is { } version)
+            parts.Add(version);
+        var packages = card.Packages.Count(p => p.Kind != PackageKind.GsxProfile);
+        if (packages > 1)
+            parts.Add(CardText.PackageCount(packages));
+        if (card.Section == Category.Aircraft && card.TypeDesignators.Count > 0)
+            parts.Add(string.Join(", ", card.TypeDesignators));
+        if (card.Several)
+            parts.Add(string.Join(", ", card.Codes.Select(c => c.Value)));
+        return parts.Count == 0 ? null : string.Join(" · ", parts);
     }
 
     /// <summary>Keeps the old list when the new one has the same items, so an unchanged card raises no change.</summary>

@@ -72,7 +72,18 @@ public sealed class CardInfoViewModelTests
         var vm = CardInfoViewModel.Build(card, Board(card, plain), NoAirports);
 
         Assert.Equal("Netherlands, Payware", vm.Tags);
-        Assert.Equal([new BuiltInRow("Amsterdam Schiphol", "asobo-airport-eham (built-in)")], vm.BuiltIns);
+        Assert.Equal([new BuiltInRow("Amsterdam Schiphol", "asobo-airport-eham", null)], vm.BuiltIns);
         Assert.Null(CardInfoViewModel.Build(plain, Board(card, plain), NoAirports).Tags);
+    }
+
+    [Fact]
+    public void A_built_in_row_has_its_folder_name_and_credit()
+    {
+        BuiltInPart builtIn = new(new PackageName("microsoft-airport-essa"), "Kiruna", Code("ESNQ"), null, AircraftRole.None) { Creator = "Microsoft", Version = "1.2.3" };
+        var card = Card(1, "Kiruna", builtIns: [builtIn]);
+
+        var vm = CardInfoViewModel.Build(card, Board(card), NoAirports);
+
+        Assert.Equal(new BuiltInRow("Kiruna", "microsoft-airport-essa", new CreditLine("Microsoft", " · v1.2.3")), Assert.Single(vm.BuiltIns));
     }
 }

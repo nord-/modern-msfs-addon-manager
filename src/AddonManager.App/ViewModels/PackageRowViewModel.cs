@@ -26,7 +26,8 @@ public sealed class PackageRowViewModel(CardPackage package) : IRemovableRow
 
     public string Path { get; } = package.Path;
 
-    public string? Version { get; } = package.Version;
+    /// <summary>The creator and version of the Package, or <c>null</c> when both are missing.</summary>
+    public CreditLine? Credit { get; } = CreditLine.Of(package.Creator, package.Version);
 
     /// <summary>The path of the Library that holds the Package, or <c>null</c>.</summary>
     public string? Library { get; } = package.Library?.Path;

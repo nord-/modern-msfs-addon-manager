@@ -7,30 +7,26 @@ using Wpf.Ui.Controls;
 
 namespace AddonManager.App.Views;
 
-/// <summary>The traffic light colour of a card: red Off, yellow Mixed, green On, grey Locked.</summary>
+/// <summary>The traffic light colour of a card; the brushes come from the theme (red Off, amber Mixed, green On, grey Locked).</summary>
 public sealed class StateBrushConverter : IValueConverter
 {
-    private static readonly Brush Red = Frozen("#E5484D");
-    private static readonly Brush Yellow = Frozen("#F5C518");
-    private static readonly Brush Green = Frozen("#30A46C");
-    private static readonly Brush Grey = Frozen("#8B8D98");
+    public Brush? On { get; set; }
 
-    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => value switch
+    public Brush? Mixed { get; set; }
+
+    public Brush? Off { get; set; }
+
+    public Brush? Locked { get; set; }
+
+    public object? Convert(object value, Type targetType, object parameter, CultureInfo culture) => value switch
     {
-        CardState.Off => Red,
-        CardState.Mixed => Yellow,
-        CardState.On => Green,
-        _ => Grey,
+        CardState.Off => Off,
+        CardState.Mixed => Mixed,
+        CardState.On => On,
+        _ => Locked,
     };
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotSupportedException();
-
-    private static Brush Frozen(string colour)
-    {
-        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(colour));
-        brush.Freeze();
-        return brush;
-    }
 }
 
 /// <summary>The placeholder symbol of a card's tab.</summary>

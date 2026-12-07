@@ -7,8 +7,6 @@
     </UserControl.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="24" MaxWidth="760" HorizontalAlignment="Left">
-            <TextBlock Text="Settings" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,16" />
-
             <TextBlock Text="Libraries" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8" />
             <local:LibrarySection Title="Scenery" Folders="{Binding Scenery}" AddCommand="{Binding AddSceneryCommand}" RemoveCommand="{Binding RemoveSceneryCommand}" />
             <local:LibrarySection Title="Aircraft" Folders="{Binding Aircraft}" AddCommand="{Binding AddAircraftCommand}" RemoveCommand="{Binding RemoveAircraftCommand}" />

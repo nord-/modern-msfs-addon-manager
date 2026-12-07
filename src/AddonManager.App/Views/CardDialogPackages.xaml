@@ -26,13 +26,12 @@
                         <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextWrapping="Wrap" />
                         <TextBlock Text="{Binding FolderName}" Opacity="0.8" />
                         <TextBlock Text="{Binding Path}" Opacity="0.8" TextWrapping="Wrap" />
-                        <TextBlock Text="{Binding Version, StringFormat='Version {0}'}" Opacity="0.8"
-                                   Visibility="{Binding Version, Converter={StaticResource Present}}" />
+                        <TextBlock Visibility="{Binding Credit, Converter={StaticResource Present}}"><Run Text="{Binding Credit.Creator, Mode=OneWay}" /><Run Text="{Binding Credit.VersionPart, Mode=OneWay}" Foreground="{StaticResource DimmedTextBrush}" /></TextBlock>
                         <TextBlock Text="{Binding Library, StringFormat='Library: {0}'}" Opacity="0.8" TextWrapping="Wrap"
                                    Visibility="{Binding Library, Converter={StaticResource Present}}" />
                         <TextBlock Text="{Binding ActiveCopy, StringFormat='Active copy: {0}'}" Opacity="0.8" TextWrapping="Wrap"
                                    Visibility="{Binding ActiveCopy, Converter={StaticResource Present}}" />
-                        <TextBlock Text="{Binding Reason}" Foreground="#FFB000" TextWrapping="Wrap"
+                        <TextBlock Text="{Binding Reason}" Foreground="{StaticResource StatusAmberBrush}" TextWrapping="Wrap"
                                    Visibility="{Binding Reason, Converter={StaticResource Present}}" />
                     </StackPanel>
                 </DockPanel>

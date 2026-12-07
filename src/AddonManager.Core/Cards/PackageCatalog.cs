@@ -257,7 +257,10 @@ public static class PackageCatalog
                 librarySections,
                 copyPaths,
                 content is not null ? RecordsOf([.. codes.Union(ownCodes).OrderBy(c => c.Value, StringComparer.Ordinal)]) : remembered?.Airports ?? [],
-                content is not null ? DesignatorsOf(content) : remembered?.TypeDesignators ?? []);
+                content is not null ? DesignatorsOf(content) : remembered?.TypeDesignators ?? [])
+            {
+                Creator = manifest?.Creator,
+            };
         }
 
         /// <summary>The Package's own ICAO codes as its Scenery card shows them: removed ones gone, manual ones added (as <see cref="CardLinks.Overrides"/> does for a found Package).</summary>

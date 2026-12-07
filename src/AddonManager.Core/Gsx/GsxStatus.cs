@@ -23,7 +23,7 @@ public sealed record GsxAirport(
 /// <summary>The status per Airport (spec 8). Pure.</summary>
 public static class GsxStatus
 {
-    public const string SearchTemplate = "https://flightsim.to/others/gsx-pro/search/{code}";
+    public const string SearchTemplate = "https://flightsim.to/miscellaneous/gsx-pro?q={code}";
 
     private static readonly StringComparer Names = StringComparer.OrdinalIgnoreCase;
 

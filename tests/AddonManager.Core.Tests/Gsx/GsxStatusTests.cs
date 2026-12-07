@@ -121,7 +121,7 @@ public sealed class GsxStatusTests
     [Fact]
     public void Search_link_uses_the_lower_case_icao_code()
     {
-        Assert.Equal("https://flightsim.to/others/gsx-pro/search/eham", GsxStatus.SearchLink(Code("EHAM")));
-        Assert.Equal("https://flightsim.to/others/gsx-pro/search/eham", At("EHAM", []).SearchLink);
+        Assert.Equal("https://flightsim.to/miscellaneous/gsx-pro?q=eham", GsxStatus.SearchLink(Code("EHAM")));
+        Assert.Equal("https://flightsim.to/miscellaneous/gsx-pro?q=eham", At("EHAM", []).SearchLink);
     }
 }

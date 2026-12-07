@@ -16,7 +16,14 @@ public sealed record CardWarning(WarningKind Kind, PackageName Package)
 }
 
 /// <summary>Sim-managed content that belongs to a card but is never a Package of it: an official Airport, or an aircraft base, livery or add-on (spec 6.4, rule A6).</summary>
-public sealed record BuiltInPart(PackageName Name, string DisplayName, AirportCode? Code, string? Container, AircraftRole Role);
+public sealed record BuiltInPart(PackageName Name, string DisplayName, AirportCode? Code, string? Container, AircraftRole Role)
+{
+    /// <summary>The manifest's creator.</summary>
+    public string? Creator { get; init; }
+
+    /// <summary>The manifest's package version.</summary>
+    public string? Version { get; init; }
+}
 
 /// <summary>
 /// What the banner above the wall shows (spec 10). <c>Provisional</c> counts every provisional card on the wall;

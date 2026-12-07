@@ -34,7 +34,7 @@ public static class ProfileCatalog
         }
 
         var result = present.Values
-            .Select(p => Make(p.Name, p.Name.Value, p.Path, Presence.Found, p.Code, p.Disabled, state.Profiles.GetValueOrDefault(p.Name)?.Section, p.OffVariantPath))
+            .Select(p => Make(p.Name, p.Name.Value, p.Path, Presence.Found, p.Code, p.Disabled, state.Profiles.GetValueOrDefault(p.Name)?.Section, p.OffVariantPath, p.Creator))
             .ToList();
 
         // A stored profile that is no longer a file stays while it is on a card, so the card keeps it (spec 8: deleted means Not found).
@@ -87,7 +87,7 @@ public static class ProfileCatalog
     private static bool IsPackage(GsxProfile profile, ContentAnalysis analysis)
         => profile.Code != default && (profile.Code.Value.Length != 3 || analysis.Airports.ContainsKey(profile.Code));
 
-    private static PackageSummary Make(PackageName name, string displayName, string path, Presence presence, AirportCode code, bool disabled, Category? fixedSection, string? offVariantPath = null)
+    private static PackageSummary Make(PackageName name, string displayName, string path, Presence presence, AirportCode code, bool disabled, Category? fixedSection, string? offVariantPath = null, string? creator = null)
     {
         IReadOnlyList<AirportCode> codes = code == default ? [] : [code];
         return new PackageSummary(
@@ -119,6 +119,7 @@ public static class ProfileCatalog
             Kind = PackageKind.GsxProfile,
             Disabled = disabled,
             OffVariantPath = offVariantPath,
+            Creator = creator,
         };
     }
 }

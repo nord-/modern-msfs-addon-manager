@@ -48,7 +48,19 @@ public sealed class GsxCardTests
         var card = OnlyCard(Wall(w));
 
         Assert.Equal(GsxMark.Missing, card.Gsx);
-        Assert.Equal("https://flightsim.to/others/gsx-pro/search/eham", Assert.Single(card.GsxAirports).SearchLink);
+        Assert.Equal("https://flightsim.to/miscellaneous/gsx-pro?q=eham", Assert.Single(card.GsxAirports).SearchLink);
+    }
+
+    [Fact]
+    public void A_profile_package_carries_its_creator()
+    {
+        var w = NewWorld();
+        w.Add(Scenery("ensb-x", ["ENSB"]));
+        w.Profile("ENSB-LukSid", "ENSB", creator: "LukSid");
+
+        var card = OnlyCard(Wall(w));
+
+        Assert.Equal("LukSid", card.Packages.Single(p => p.Kind == PackageKind.GsxProfile).Creator);
     }
 
     [Fact]

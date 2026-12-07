@@ -93,6 +93,9 @@ public sealed record CardPackage(
     /// <summary>A <c>.off</c> GSX profile: shown as disabled, not counted (spec 8).</summary>
     public bool Disabled { get; init; }
 
+    /// <summary>The manifest's creator; null when not read.</summary>
+    public string? Creator { get; init; }
+
     /// <summary>The Package's thumbnail, also when it is not found (the last scanned value).</summary>
     public string? ThumbnailPath { get; init; }
 

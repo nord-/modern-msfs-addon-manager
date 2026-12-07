@@ -65,6 +65,9 @@ public sealed record PackageSummary(
     /// <summary>A <c>.off</c> GSX profile.</summary>
     public bool Disabled { get; init; }
 
+    /// <summary>The manifest's creator; null for a Package whose content is not read.</summary>
+    public string? Creator { get; init; }
+
     /// <summary>The <c>.off</c> file next to an enabled GSX profile's <c>.ini</c>, when there is one.</summary>
     public string? OffVariantPath { get; init; }
 

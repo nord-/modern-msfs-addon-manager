@@ -103,13 +103,55 @@ public sealed class CardSwitchTests
     }
 
     [Fact]
-    public void A_mixed_card_of_switchable_packages_shows_off_and_turns_on()
+    public void A_mixed_card_of_switchable_packages_shows_on_and_turns_off()
     {
         var card = PairCard(aOn: true, bOn: false, bGone: false);
 
-        Assert.False(CardSwitch.IsOn(card));
+        Assert.True(CardSwitch.IsOn(card));
         var plan = CardSwitch.Toggle(card);
-        Assert.Equal([new KeyValuePair<PackageName, bool>(Name("pkg-a"), true), new KeyValuePair<PackageName, bool>(Name("pkg-b"), true)], plan.Choices);
+        Assert.Equal([new KeyValuePair<PackageName, bool>(Name("pkg-a"), false), new KeyValuePair<PackageName, bool>(Name("pkg-b"), false)], plan.Choices);
+    }
+
+    [Fact]
+    public void Is_off_when_no_switchable_package_is_on()
+    {
+        var card = CardRecords.Card(CardRecords.Package("a") with { On = false }, CardRecords.Package("b") with { On = false });
+
+        Assert.False(CardSwitch.IsOn(card));
+    }
+
+    [Fact]
+    public void Is_on_when_some_switchable_packages_are_on()
+    {
+        var card = CardRecords.Card(CardRecords.Package("a"), CardRecords.Package("b") with { On = false });
+
+        Assert.True(CardSwitch.IsOn(card));
+    }
+
+    [Fact]
+    public void Is_on_when_all_switchable_packages_are_on()
+    {
+        var card = CardRecords.Card(CardRecords.Package("a"), CardRecords.Package("b"));
+
+        Assert.True(CardSwitch.IsOn(card));
+    }
+
+    [Fact]
+    public void A_locked_package_that_is_on_does_not_count()
+    {
+        var card = CardRecords.Card(CardRecords.Package("a") with { On = false }, CardRecords.Package("locked") with { CanSwitch = false });
+
+        Assert.False(CardSwitch.IsOn(card));
+    }
+
+    [Fact]
+    public void Toggle_on_a_mixed_card_turns_every_switchable_package_off()
+    {
+        var card = CardRecords.Card(CardRecords.Package("a"), CardRecords.Package("b") with { On = false });
+
+        var plan = CardSwitch.Toggle(card);
+
+        Assert.Equal([new KeyValuePair<PackageName, bool>(Name("a"), false), new KeyValuePair<PackageName, bool>(Name("b"), false)], plan.Choices);
     }
 
     [Fact]

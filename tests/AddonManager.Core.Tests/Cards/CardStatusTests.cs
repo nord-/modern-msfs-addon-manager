@@ -171,6 +171,31 @@ public sealed class CardStatusTests
     }
 
     [Fact]
+    public void A_card_package_carries_the_manifest_creator()
+    {
+        var w = NewWorld();
+        w.Add(Scenery("pkg-a", ["EHAM"], creator: "Drzewiecki Design"));
+
+        var card = Assert.Single(Wall(w).Cards);
+
+        Assert.Equal("Drzewiecki Design", card.Packages[0].Creator);
+    }
+
+    [Fact]
+    public void A_built_in_part_carries_its_manifest_creator_and_version()
+    {
+        var w = NewWorld();
+        var builtIn = Scenery("microsoft-airport-eham", ["EHAM"], source: PackageSource.SimManaged, creator: "Microsoft");
+        w.SimManaged(builtIn with { Manifest = builtIn.Manifest with { PackageVersion = "1.2.3" } });
+        w.Add(Scenery("eham-x", ["EHAM"]));
+
+        var card = Assert.Single(Wall(w).Cards);
+
+        Assert.Equal("Microsoft", card.BuiltIns[0].Creator);
+        Assert.Equal("1.2.3", card.BuiltIns[0].Version);
+    }
+
+    [Fact]
     public void A_built_in_airport_attaches_to_every_scenery_card_with_its_icao_code()
     {
         var w = NewWorld();

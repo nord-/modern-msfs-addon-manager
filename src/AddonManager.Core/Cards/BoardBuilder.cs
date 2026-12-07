@@ -87,7 +87,7 @@ public static class BoardBuilder
             p.Presence == Presence.Found && p.Lock == LockReason.None,
             DisabledReason(p, facts),
             facts.Replaces(p),
-            p.Presence == Presence.NotFound || p.Lock == LockReason.NotInRegisteredLibrary) { Disabled = p.Disabled, ThumbnailPath = p.ThumbnailPath, Airports = p.Airports }).ToList();
+            p.Presence == Presence.NotFound || p.Lock == LockReason.NotInRegisteredLibrary) { Disabled = p.Disabled, ThumbnailPath = p.ThumbnailPath, Airports = p.Airports, Creator = p.Creator }).ToList();
 
         // Type designators are the aircraft's own tags (spec 6.4): they join the folder tags on Aircraft cards only.
         IReadOnlyList<string> designators = layout.Section == Category.Aircraft
@@ -232,7 +232,11 @@ public static class BoardBuilder
             => contents.Where(c => c.Source == PackageSource.SimManaged).Select(c => Part(c, null, group.Container, role));
 
         static BuiltInPart Part(PackageContent content, AirportCode? code, string? container, AircraftRole role)
-            => new(content.Name, CardLayout.TitleOrName(content), code, container, role);
+            => new(content.Name, CardLayout.TitleOrName(content), code, container, role)
+            {
+                Creator = content.Manifest.Creator,
+                Version = content.Manifest.PackageVersion,
+            };
     }
 
     /// <summary>A Package makes a built-in aircraft visible as a Provider, Mod, locked base, Livery or attached Package (spec 6.4).</summary>

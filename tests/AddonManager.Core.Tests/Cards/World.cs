@@ -129,10 +129,11 @@ internal sealed class World
     public bool GsxFolderFound { get; set; } = true;
 
     /// <summary>A GSX profile file in the GSX folder; <paramref name="disabled"/> makes it a <c>.off</c> file, <paramref name="offVariant"/> adds a <c>.off</c> next to the <c>.ini</c>.</summary>
-    public void Profile(string name, string code, bool disabled = false, bool offVariant = false)
+    public void Profile(string name, string code, bool disabled = false, bool offVariant = false, string? creator = null)
         => profiles.Add(new GsxProfile(new PackageName(name), Code(code), $@"C:\GSX\{name}.{(disabled ? "off" : "ini")}", disabled)
         {
             OffVariantPath = offVariant ? $@"C:\GSX\{name}.off" : null,
+            Creator = creator,
         });
 
     /// <summary>A profile file whose name yields no ICAO code.</summary>

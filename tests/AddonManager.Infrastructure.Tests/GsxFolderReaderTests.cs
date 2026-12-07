@@ -48,4 +48,44 @@ public sealed class GsxFolderReaderTests : IDisposable
         Assert.True(content.Found);
         Assert.Empty(content.Profiles);
     }
+
+    private Core.Cards.GsxProfile ReadProfile(string fileName, string text)
+    {
+        File.WriteAllText(Path.Combine(_temp.Root, fileName), text);
+        return Assert.Single(GsxFolderReader.Read(_temp.Root).Profiles);
+    }
+
+    [Fact]
+    public void Reads_the_creator_of_a_profile()
+        => Assert.Equal("LukSid", ReadProfile("LPMA.ini", "[General]\r\nCreator = LukSid \r\n").Creator);
+
+    [Fact]
+    public void A_profile_without_the_key_has_no_creator()
+        => Assert.Null(ReadProfile("LPMA.ini", "[general]\r\nname=x").Creator);
+
+    [Fact]
+    public void A_creator_in_another_section_is_ignored()
+        => Assert.Null(ReadProfile("LPMA.ini", "[other]\r\ncreator=X\r\n[general]\r\n").Creator);
+
+    [Fact]
+    public void An_empty_creator_is_none()
+        => Assert.Null(ReadProfile("LPMA.ini", "[general]\r\ncreator =   ").Creator);
+
+    [Fact]
+    public void Reads_the_creator_of_an_off_profile()
+        => Assert.Equal("LukSid", ReadProfile("ENSB-LukSid.off", "[general]\r\ncreator=LukSid\r\n").Creator);
+
+    [Fact]
+    public void An_unreadable_profile_has_no_creator_and_is_still_listed()
+    {
+        var path = Path.Combine(_temp.Root, "LPMA.ini");
+        File.WriteAllText(path, "[general]\r\ncreator=X\r\n");
+        using var held = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+        var content = GsxFolderReader.Read(_temp.Root);
+        var profile = Assert.Single(content.Profiles);
+
+        Assert.True(content.Found);
+        Assert.Null(profile.Creator);
+    }
 }

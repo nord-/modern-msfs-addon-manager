@@ -12,4 +12,7 @@ public sealed record GsxProfile(PackageName Name, AirportCode Code, string Path,
 {
     /// <summary>The <c>.off</c> file when both the <c>.ini</c> and the <c>.off</c> of one name exist.</summary>
     public string? OffVariantPath { get; init; }
+
+    /// <summary>The <c>creator</c> in the <c>[general]</c> section of the main file (<see cref="Path"/>); null when there is none. Display only, never stored.</summary>
+    public string? Creator { get; init; }
 }

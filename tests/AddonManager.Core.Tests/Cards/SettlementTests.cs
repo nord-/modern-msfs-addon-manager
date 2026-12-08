@@ -69,21 +69,6 @@ public sealed class SettlementTests
     }
 
     [Fact]
-    public void An_unsettled_package_gets_no_section_and_no_card()
-    {
-        var w = NewWorld();
-        w.Add(Scenery("a", ["EHAM"]));
-        w.Add(Scenery("b"));
-        var input = w.Input() with { Unsettled = Paths(Path.Combine(Addons, "a")) };
-
-        Settlement.Apply(w.State, input, World.Now);
-
-        Assert.False(w.State.Packages.ContainsKey(Name("a")));
-        Assert.Null(w.State.CardOf(Key("a")));
-        Assert.NotNull(w.State.CardOf(Key("b")));
-    }
-
-    [Fact]
     public void A_package_with_a_read_error_stays_provisional()
     {
         var w = NewWorld();

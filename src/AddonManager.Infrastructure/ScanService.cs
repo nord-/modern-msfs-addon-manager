@@ -136,7 +136,7 @@ public sealed class ScanService(IPackageContentReader reader, IScanCache cache, 
             PresentOutside(cardedPaths, libraries, cancellationToken), discovered.Inaccessible);
         callbacks.OnDiscovered?.Invoke(discovery);
 
-        // A Package without a fixed section may still be settling, or has never been read settled: read it again every run. Sim-managed Packages never get a section.
+        // A Package without a fixed section is read again every run. Sim-managed Packages never get a section.
         var forceRead = targets
             .Where(t => t.Source != PackageSource.SimManaged && !fixedSections.Contains(t.Name))
             .Select(t => t.Path)

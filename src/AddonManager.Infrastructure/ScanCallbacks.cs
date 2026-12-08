@@ -39,7 +39,6 @@ public sealed record ScanOutcome(DiscoveryOutcome Discovery, ContentScanResult C
     public BoardInput ToBoardInput()
         => new BoardInput(Discovery.Index, Discovery.Community, Content.Contents, Analysis, ScanComplete: true)
         {
-            Unsettled = Content.Unsettled,
             Failed = Content.FailedPaths,
             PresentOutsideLibraries = Discovery.PresentOutsideLibraries,
         }.WithGsx(Gsx);

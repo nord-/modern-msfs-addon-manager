@@ -312,8 +312,6 @@ public sealed class AppSessionTests : SessionHarness
         public bool? HasBgl(string packagePath) => inner.HasBgl(packagePath);
 
         public PackageContent? Read(ScanTarget target, ChangeMarker marker) => inner.Read(target, marker);
-
-        public DateTimeOffset? NewestWrite(string packagePath) => inner.NewestWrite(packagePath);
     }
 
     [Fact]
@@ -820,8 +818,6 @@ public sealed class AppSessionTests : SessionHarness
                 ? content
                 : content with { HasBgl = true, BglSectionTypes = [0x03], Airports = [new AirportRecord(Code(airport.Code), airport.Name, new GeoPoint(52, 4))] };
         }
-
-        public DateTimeOffset? NewestWrite(string packagePath) => inner.NewestWrite(packagePath);
 
         private (string Package, string Code, string Name)? Find(string package)
             => airports.Where(a => string.Equals(a.Package, package, StringComparison.OrdinalIgnoreCase)).Cast<(string, string, string)?>().FirstOrDefault();

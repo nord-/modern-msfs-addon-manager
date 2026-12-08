@@ -14,9 +14,6 @@ public sealed record BoardInput(
     ContentAnalysis Analysis,
     bool ScanComplete)
 {
-    /// <summary>Normalised paths of Packages read while their folder was not quiet; they get no section and no card (rule R3).</summary>
-    public IReadOnlySet<string> Unsettled { get; init; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
     /// <summary>Normalised paths of Packages the scan could not read without errors (from <c>ContentScanResult.FailedPaths</c>).</summary>
     public IReadOnlySet<string> Failed { get; init; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -61,11 +58,11 @@ public sealed record BoardInput(
             GsxFolderFound = gsx.Found,
         };
 
-    /// <summary>True when the Package at <paramref name="path"/> was read completely and while quiet, so its facts may be stored (rule R3).</summary>
+    /// <summary>True when the Package at <paramref name="path"/> was read completely, so its facts may be stored (rule R3).</summary>
     public bool IsSettled(string path)
     {
         var normalized = PathNormalizer.Normalize(path);
-        return !Unsettled.Contains(normalized) && !Failed.Contains(normalized);
+        return !Failed.Contains(normalized);
     }
 
     public static BoardInput WithoutContent(PackageIndex index, IReadOnlyList<ClassifiedEntry> community)

@@ -32,7 +32,7 @@ public static class PackageCatalog
             input.Index.AllCopies.Select(c => c.Path).Concat(packages.Values.Where(s => s.Source == PackageSource.Library).Select(s => s.Path)));
 
     /// <summary>
-    /// Stores a memo for every Found Package with content that was read completely and while quiet (rule R3: not Unsettled, not Failed).
+    /// Stores a memo for every Found Package with content that was read completely (rule R3: not Failed).
     /// Returns true when any memo was added or differs; the caller saves.
     /// </summary>
     public static bool Remember(UserState state, IReadOnlyDictionary<PackageName, PackageSummary> packages, BoardInput input)

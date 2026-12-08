@@ -6,14 +6,11 @@ using AddonManager.Sim2020;
 namespace AddonManager.App.Tests.Session;
 
 /// <summary>
-/// A temp "sim machine": a Packages root with Community and Official\Steam, Libraries, a GSX folder and a database file. Every folder and
-/// file it creates or changes gets a write time one hour ago, so the real reader sees the Packages as quiet (settled) and caches them.
+/// A temp "sim machine": a Packages root with Community and Official\Steam, Libraries, a GSX folder and a database file.
 /// Junctions are made with <see cref="JunctionFileSystem"/>, which only tests may use.
 /// </summary>
 public sealed class SimMachine : IDisposable
 {
-    private static readonly TimeSpan Age = TimeSpan.FromHours(1);
-
     private readonly TempFolder temp = new();
     private readonly JunctionFileSystem links = new();
 
@@ -44,7 +41,6 @@ public sealed class SimMachine : IDisposable
     public string AddLibrary(string name = "Lib")
     {
         var path = Directory.CreateDirectory(Path.Combine(temp.Root, name)).FullName;
-        Quiet(path);
         return path;
     }
 
@@ -54,22 +50,17 @@ public sealed class SimMachine : IDisposable
         var path = Directory.CreateDirectory(Path.Combine(temp.Root, library, name)).FullName;
         var manifest = Path.Combine(path, "manifest.json");
         File.WriteAllText(manifest, $$"""{"title":"{{name}}","content_type":"{{contentType}}","package_version":"1.0.0"}""");
-        Quiet(manifest);
-        Quiet(path);
-        Quiet(Path.GetDirectoryName(path)!);
         return path;
     }
 
     public void Link(string name, string library = "Lib")
     {
         links.CreateJunction(Path.Combine(Community, name), Path.Combine(temp.Root, library, name));
-        Quiet(Community);
     }
 
     public void Unlink(string name)
     {
         links.RemoveLink(Path.Combine(Community, name));
-        Quiet(Community);
     }
 
     /// <summary>Moves a Package folder to another Library, so a link to its old place is left Stale.</summary>
@@ -77,17 +68,12 @@ public sealed class SimMachine : IDisposable
     {
         var target = Path.Combine(temp.Root, toLibrary, name);
         Directory.Move(Path.Combine(temp.Root, fromLibrary, name), target);
-        Quiet(target);
-        Quiet(Path.Combine(temp.Root, toLibrary));
-        Quiet(Path.Combine(temp.Root, fromLibrary));
     }
 
     public void WriteGsx(string fileName)
     {
         var file = Path.Combine(Gsx, fileName);
         File.WriteAllText(file, "[x]");
-        Quiet(file);
-        Quiet(Gsx);
     }
 
     /// <summary>Stores a state with one Library in the database, as if a first run had been completed earlier.</summary>
@@ -109,21 +95,6 @@ public sealed class SimMachine : IDisposable
         => [.. new DirectoryInfo(Gsx).EnumerateFileSystemInfos()
             .Select(i => $"{i.Name}|{(i as FileInfo)?.Length}|{i.LastWriteTimeUtc.Ticks}")
             .Order()];
-
-    private static void Quiet(string path)
-    {
-        var when = DateTime.UtcNow - Age;
-        if (File.Exists(path))
-        {
-            File.SetCreationTimeUtc(path, when);
-            File.SetLastWriteTimeUtc(path, when);
-        }
-        else
-        {
-            Directory.SetCreationTimeUtc(path, when);
-            Directory.SetLastWriteTimeUtc(path, when);
-        }
-    }
 
     public void Dispose() => temp.Dispose();
 }

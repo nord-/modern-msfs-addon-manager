@@ -90,8 +90,6 @@ internal static class CardsCommand
             output.WriteLine($"GSX folder missing: {ExportContentCommand.ReplaceProfile(AppPaths.GsxProfileFolder, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile))}");
         if (banner.Unreadable.Count > 0)
             output.WriteLine($"Unreadable ({banner.Unreadable.Count}): {string.Join(", ", banner.Unreadable)}");
-        if (outcome.Content is { Unsettled.Count: > 0, SettleAt: { } settleAt })
-            output.WriteLine($"Still being written: {outcome.Content.Unsettled.Count} (settles at {settleAt.ToLocalTime():HH:mm:ss})");
         return 0;
     }
 

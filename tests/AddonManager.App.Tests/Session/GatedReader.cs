@@ -47,6 +47,4 @@ public sealed class GatedReader(string? officialPath) : IPackageContentReader
     public bool? HasBgl(string packagePath) => inner.HasBgl(packagePath);
 
     public PackageContent? Read(ScanTarget target, ChangeMarker marker) => inner.Read(target, marker);
-
-    public DateTimeOffset? NewestWrite(string packagePath) => inner.NewestWrite(packagePath);
 }

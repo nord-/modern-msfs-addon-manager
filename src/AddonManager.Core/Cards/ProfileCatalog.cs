@@ -34,7 +34,7 @@ public static class ProfileCatalog
         }
 
         var result = present.Values
-            .Select(p => Make(p.Name, p.Name.Value, p.Path, Presence.Found, p.Code, p.Disabled, state.Profiles.GetValueOrDefault(p.Name)?.Section, p.OffVariantPath, p.Creator))
+            .Select(p => Make(p.Name, p.Name.Value, p.Path, Presence.Found, p.Code, state.Profiles.GetValueOrDefault(p.Name)?.Section, p.Creator))
             .ToList();
 
         // A stored profile that is no longer a file stays while it is on a card, so the card keeps it (spec 8: deleted means Not found).
@@ -46,8 +46,7 @@ public static class ProfileCatalog
                 continue;
             }
 
-            // Disabled is false here: the memo does not keep whether the file was .off.
-            result.Add(Make(name, memo.DisplayName, memo.Path, gone, memo.Codes.FirstOrDefault(), false, stored.Section));
+            result.Add(Make(name, memo.DisplayName, memo.Path, gone, memo.Codes.FirstOrDefault(), stored.Section));
         }
 
         return [.. result.OrderBy(s => s.Name.Value, Names)];
@@ -69,17 +68,6 @@ public static class ProfileCatalog
     internal static PackageMemo MemoOf(PackageSummary profile)
         => new(profile.Path, PackageSource.GsxFolder, profile.DisplayName, null, null, null, [.. profile.OwnCodes], [], AircraftRole.None, []);
 
-    /// <summary>
-    /// The file names shown as "GSX files not recognised" (spec 8): files with no ICAO code in their name, profiles that are no Package, and
-    /// scripts whose 3-character ICAO code no record knows (plan 4, D7). A script whose ICAO code is known but that no card has is shown nowhere.
-    /// </summary>
-    public static IReadOnlyList<string> NotRecognised(UserState state, BoardInput input)
-        => [.. input.GsxUnrecognised
-            .Concat(input.Profiles.Where(p => !IsKept(p, state, input)).Select(p => Path.GetFileName(p.Path)))
-            .Concat(input.GsxScripts.Where(s => s.Code.Value.Length == 3 && !input.Analysis.Airports.ContainsKey(s.Code)).Select(s => Path.GetFileName(s.Path)))
-            .Distinct(Names)
-            .Order(Names)];
-
     /// <summary>A profile already on a card stays a Package even when its 3-character ICAO code is no longer known.</summary>
     private static bool IsKept(GsxProfile profile, UserState state, BoardInput input)
         => IsPackage(profile, input.Analysis) || state.CardOf(new PackageKey(PackageKind.GsxProfile, profile.Name)) is not null;
@@ -87,7 +75,7 @@ public static class ProfileCatalog
     private static bool IsPackage(GsxProfile profile, ContentAnalysis analysis)
         => profile.Code != default && (profile.Code.Value.Length != 3 || analysis.Airports.ContainsKey(profile.Code));
 
-    private static PackageSummary Make(PackageName name, string displayName, string path, Presence presence, AirportCode code, bool disabled, Category? fixedSection, string? offVariantPath = null, string? creator = null)
+    private static PackageSummary Make(PackageName name, string displayName, string path, Presence presence, AirportCode code, Category? fixedSection, string? creator = null)
     {
         IReadOnlyList<AirportCode> codes = code == default ? [] : [code];
         return new PackageSummary(
@@ -116,8 +104,6 @@ public static class ProfileCatalog
             [])
         {
             Kind = PackageKind.GsxProfile,
-            Disabled = disabled,
-            OffVariantPath = offVariantPath,
             Creator = creator,
         };
     }

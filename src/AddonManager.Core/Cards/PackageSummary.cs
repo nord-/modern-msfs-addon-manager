@@ -54,14 +54,8 @@ public sealed record PackageSummary(
     /// <summary>What the Package is; a GSX profile comes from <see cref="ProfileCatalog"/>.</summary>
     public PackageKind Kind { get; init; } = PackageKind.Folder;
 
-    /// <summary>A <c>.off</c> GSX profile.</summary>
-    public bool Disabled { get; init; }
-
     /// <summary>The manifest's creator; null for a Package whose content is not read.</summary>
     public string? Creator { get; init; }
-
-    /// <summary>The <c>.off</c> file next to an enabled GSX profile's <c>.ini</c>, when there is one.</summary>
-    public string? OffVariantPath { get; init; }
 
     /// <summary>The Package's identity across kinds.</summary>
     public PackageKey Key => new(Kind, Name);

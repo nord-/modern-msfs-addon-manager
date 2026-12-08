@@ -45,10 +45,7 @@ public static class BoardBuilder
 
         var provisional = cards.Where(c => c.Id is null).ToList();
         var banner = MakeBanner(state, input, summaries, provisional.Count);
-        return new Board(WithBuiltIns(Ordered(cards), banner, facts), banner)
-        {
-            GsxNotRecognised = ProfileCatalog.NotRecognised(state, input),
-        };
+        return new Board(WithBuiltIns(Ordered(cards), banner, facts), banner);
     }
 
     private static List<PackageSummary> PackagesOf(IEnumerable<PackageKey> keys, IReadOnlyDictionary<PackageName, PackageSummary> summaries, IReadOnlyList<PackageSummary> profiles)
@@ -76,13 +73,13 @@ public static class BoardBuilder
             facts.IsOn(p),
             p.Presence == Presence.Found && p.Lock == LockReason.None,
             DisabledReason(p, facts),
-            p.Presence == Presence.NotFound || p.Lock == LockReason.NotInRegisteredLibrary) { Disabled = p.Disabled, ThumbnailPath = p.ThumbnailPath, Airports = p.Airports, Creator = p.Creator }).ToList();
+            p.Presence == Presence.NotFound || p.Lock == LockReason.NotInRegisteredLibrary) { ThumbnailPath = p.ThumbnailPath, Airports = p.Airports, Creator = p.Creator }).ToList();
 
         // Type designators are shown on Aircraft cards only (spec 6.4).
         IReadOnlyList<string> designators = layout.Section == Category.Aircraft
             ? [.. packages.SelectMany(p => p.TypeDesignators).Distinct(Names).Order(Names)]
             : [];
-        var gsxAirports = facts.GsxAirportsOf(layout.Codes, packages);
+        var gsxAirports = facts.GsxAirportsOf(layout.Codes);
         return new Card(
             record?.Id,
             record is null ? packages[0].Key : null,
@@ -97,19 +94,12 @@ public static class BoardBuilder
             designators,
             StateOf(cardPackages),
             [],
-            [.. facts.WarningsOf(packages), .. TwoGsxProfileWarnings(gsxAirports)])
+            facts.WarningsOf(packages))
         {
             Gsx = gsxAirports.Count > 0 ? gsxAirports[0].Status : GsxMark.None,
             GsxAirports = gsxAirports,
         };
     }
-
-    /// <summary>Plan 4, D10: one warning per ICAO code of the card whose status is Two profiles, also when the profiles sit on another card.</summary>
-    private static IEnumerable<CardWarning> TwoGsxProfileWarnings(IReadOnlyList<GsxAirport> airports)
-        => airports
-            .Where(a => a.Status == GsxMark.TwoProfiles)
-            .OrderBy(a => a.Code.Value, StringComparer.Ordinal)
-            .Select(a => new CardWarning(WarningKind.TwoGsxProfiles, a.Active[0]) { Code = a.Code });
 
     /// <summary>
     /// Only Packages that lie in a registered Library count (spec 6.3), with their stored choice; a name-taken Package counts as off.
@@ -136,7 +126,7 @@ public static class BoardBuilder
             {
                 LockReason.NameTaken => $"Name taken by {p.Holder?.Class} entry '{p.Holder?.Entry.Name ?? p.Name.Value}' in Community",
                 LockReason.NotInRegisteredLibrary => "Not in a registered Library",
-                LockReason.GsxProfile => p.Disabled ? "Disabled — GSX profile is switched off (.off)" : "Locked — GSX profile",
+                LockReason.GsxProfile => "Locked — GSX profile",
                 _ => null,
             },
         };
@@ -228,7 +218,6 @@ public static class BoardBuilder
     {
         private readonly IReadOnlyDictionary<PackageName, PackageSummary> summaries;
         private readonly IReadOnlyList<PackageSummary> gsxProfiles;
-        private readonly Dictionary<string, PackageContent> contentsByPath = new(Names);
 
         public Facts(UserState state, BoardInput input, IReadOnlyDictionary<PackageName, PackageSummary> summaries, IReadOnlyList<PackageSummary> gsxProfiles)
         {
@@ -236,10 +225,6 @@ public static class BoardBuilder
             Input = input;
             this.summaries = summaries;
             this.gsxProfiles = gsxProfiles;
-            foreach (var content in input.Contents)
-            {
-                contentsByPath.TryAdd(PathNormalizer.Normalize(content.Path), content);
-            }
         }
 
         public UserState State { get; }
@@ -263,7 +248,7 @@ public static class BoardBuilder
             => AirportCatalog.RealLinks(Input.Analysis.AirportLinks).SelectMany(g => g).Where(l => l.Package.Source == PackageSource.SimManaged);
 
         /// <summary>The GSX facts of each ICAO code of a card, in the card's order; none for a card without ICAO codes.</summary>
-        public IReadOnlyList<GsxAirport> GsxAirportsOf(IReadOnlyList<AirportCode> codes, IReadOnlyList<PackageSummary> packages)
+        public IReadOnlyList<GsxAirport> GsxAirportsOf(IReadOnlyList<AirportCode> codes)
         {
             // Spec 8: a GSX folder that can't be read changes nothing, so no card claims a status the folder can't back up; the banner says why.
             if (codes.Count == 0 || !Input.GsxFolderFound)
@@ -271,38 +256,7 @@ public static class BoardBuilder
                 return [];
             }
 
-            var shipped = ShippedProfilesOf(codes, packages);
-            return [.. codes.Select(code => GsxStatus.For(code, gsxProfiles, Input.GsxScripts, shipped))];
-        }
-
-        /// <summary>
-        /// The profiles the card's Found folder Packages ship under the card's ICAO codes (plan 4, D4). A Package that is not Found, or whose
-        /// content is not known, has no readable files, so it ships nothing.
-        /// </summary>
-        private List<ShippedProfile> ShippedProfilesOf(IReadOnlyList<AirportCode> codes, IReadOnlyList<PackageSummary> packages)
-        {
-            var result = new List<ShippedProfile>();
-            foreach (var package in packages.Where(p => p.Kind == PackageKind.Folder && p.Presence == Presence.Found))
-            {
-                if (!contentsByPath.TryGetValue(PathNormalizer.Normalize(package.Path), out var content))
-                {
-                    continue;
-                }
-
-                var files = content.GsxFiles.Select(f => (Path: f, Parsed: GsxFileName.TryParse(Path.GetFileName(f), out var kind, out var code), Kind: kind, Code: code)).Where(f => f.Parsed).ToList();
-                foreach (var ini in files.Where(f => f.Kind == GsxFileKind.Profile && codes.Contains(f.Code)))
-                {
-                    var folder = Path.GetDirectoryName(ini.Path) ?? "";
-                    var stem = Path.GetFileNameWithoutExtension(ini.Path);
-                    var scripts = files
-                        .Where(f => f.Kind == GsxFileKind.Script && f.Code == ini.Code && Names.Equals(Path.GetDirectoryName(f.Path) ?? "", folder))
-                        .Select(f => Path.Combine(content.Path, f.Path));
-                    var inFolder = Input.GsxFileNames.Contains(stem + ".ini") || Input.GsxFileNames.Contains(stem + ".off");
-                    result.Add(new ShippedProfile(ini.Code, package.Name, Path.Combine(content.Path, ini.Path), [.. scripts], inFolder));
-                }
-            }
-
-            return result;
+            return [.. codes.Select(code => GsxStatus.For(code, gsxProfiles))];
         }
 
         public IReadOnlyList<CardWarning> WarningsOf(IEnumerable<PackageSummary> packages)

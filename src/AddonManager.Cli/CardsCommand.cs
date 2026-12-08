@@ -75,9 +75,6 @@ internal static class CardsCommand
             }
         }
 
-        if (board.GsxNotRecognised.Count > 0)
-            output.WriteLine($"GSX files not recognised ({board.GsxNotRecognised.Count}): {string.Join(", ", board.GsxNotRecognised)}");
-
         var banner = board.Banner;
         foreach (var library in banner.LibrariesNotFound)
             output.WriteLine($"Library not found: {library.Path}");
@@ -108,7 +105,7 @@ internal static class CardsCommand
             if (card.BuiltIns.Count > 0)
                 line += "  Built-in";
             foreach (var warning in card.Warnings)
-                line += $"  ! {WarningText(warning.Kind)}: {(warning.Kind == WarningKind.TwoGsxProfiles ? warning.Code : warning.Package)}";
+                line += $"  ! {WarningText(warning.Kind)}: {warning.Package}";
             o.WriteLine(line);
 
             if (!packages)
@@ -121,7 +118,7 @@ internal static class CardsCommand
             }
 
             foreach (var airport in card.GsxAirports)
-                o.WriteLine(GsxLine(airport, card));
+                o.WriteLine(GsxLine(airport));
         }
     }
 
@@ -133,22 +130,12 @@ internal static class CardsCommand
         _ => mark.ToString(),
     };
 
-    // ASCII only, and no GSX folder path: disabled files and scripts are file names, shipped profiles are Package-relative paths.
-    private static string GsxLine(GsxAirport airport, Card card)
+    // ASCII only, and no GSX folder path.
+    private static string GsxLine(GsxAirport airport)
     {
         var parts = new List<string>();
         if (airport.Active.Count > 0)
             parts.Add($"active: {string.Join(", ", airport.Active)}");
-        if (airport.Disabled.Count > 0)
-            parts.Add($"disabled: {string.Join(", ", airport.Disabled.Select(Path.GetFileName))}");
-        if (airport.Scripts.Count > 0)
-            parts.Add($"scripts: {string.Join(", ", airport.Scripts.Select(Path.GetFileName))}");
-        foreach (var shipped in airport.Shipped)
-        {
-            var package = card.Packages.First(p => p.Kind == PackageKind.Folder && p.Name == shipped.Package);
-            parts.Add($"shipped: {shipped.Package} {Path.GetRelativePath(package.Path, shipped.IniPath)}{(shipped.InGsxFolder ? " (in GSX folder)" : "")}");
-        }
-
         if (airport.Status == GsxMark.Missing)
             parts.Add($"search: {airport.SearchLink}");
         var detail = parts.Count == 0 ? "" : " - " + string.Join("; ", parts);
@@ -157,7 +144,6 @@ internal static class CardsCommand
 
     private static string WarningText(WarningKind kind) => kind switch
     {
-        WarningKind.TwoGsxProfiles => "Two GSX profiles",
         WarningKind.DuplicateCopy => "Duplicate copy",
         _ => kind.ToString(),
     };

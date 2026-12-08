@@ -13,9 +13,6 @@ public sealed record Board(IReadOnlyList<Card> Cards, Banner Banner)
 {
     private static readonly StringComparer Names = StringComparer.OrdinalIgnoreCase;
 
-    /// <summary>File names in the GSX folder that are not Packages and are not shown on a card, sorted (spec 8: "GSX files not recognised").</summary>
-    public IReadOnlyList<string> GsxNotRecognised { get; init; } = [];
-
     /// <summary>The cards of a section and tab, in display order.</summary>
     public IEnumerable<Card> On(Category section, CardTab tab) => Cards.Where(c => c.Section == section && c.Tab == tab);
 
@@ -86,9 +83,6 @@ public sealed record CardPackage(
     string? DisabledReason,
     bool Removable)
 {
-    /// <summary>A <c>.off</c> GSX profile: shown as disabled, not counted (spec 8).</summary>
-    public bool Disabled { get; init; }
-
     /// <summary>The manifest's creator; null when not read.</summary>
     public string? Creator { get; init; }
 

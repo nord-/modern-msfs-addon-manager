@@ -7,11 +7,6 @@ namespace AddonManager.App.Tests;
 /// <summary>Guards that the app assembly cannot change Community or the GSX folder.</summary>
 public class AppAssemblyTests
 {
-    private static readonly string[] ForbiddenTypes =
-    [
-        "AddonManager.Infrastructure.GsxProfileCopier"
-    ];
-
     private static readonly string[] LinkWriterTypes =
     [
         "AddonManager.Core.Linking.ILinkFileSystem",
@@ -31,8 +26,6 @@ public class AppAssemblyTests
     public void The_app_writes_community_only_through_the_apply_path()
     {
         var scan = ScanAssembly();
-
-        Assert.Empty(ForbiddenTypes.Where(scan.Types.Contains).ToList());
 
         // The link writer is only ever constructed (the default factory); no member of it is called.
         Assert.DoesNotContain(scan.Members, m => LinkWriterTypes.Contains(m.Type) && m.Name != ".ctor");

@@ -76,13 +76,12 @@ internal static class ExportContentCommand
                     c.AircraftConfigs,
                     c.AirplaneFolders,
                     c.EncryptedAirplaneFolders,
-                    c.ThumbnailPath is not null,
-                    c.GsxFiles.Count > 0 ? c.GsxFiles : null);
+                    c.ThumbnailPath is not null);
             })
             .ToList();
 
-        // File names only, never the GSX folder's path.
-        var gsxFolder = new FixtureGsxFolder(gsx.Found, [.. gsx.FileNames.Order(StringComparer.OrdinalIgnoreCase)]);
+        // The profiles' file names only, never the GSX folder's path.
+        var gsxFolder = new FixtureGsxFolder(gsx.Found, [.. gsx.Profiles.Select(p => Path.GetFileName(p.Path)).Order(StringComparer.OrdinalIgnoreCase)]);
         return new Fixture(exported.ToString("yyyy-MM-dd"), packages, gsxFolder);
     }
 
@@ -114,6 +113,5 @@ internal static class ExportContentCommand
         IReadOnlyList<AircraftConfig> Aircraft,
         IReadOnlyList<string> AirplaneFolders,
         IReadOnlyList<string> EncryptedAirplaneFolders,
-        bool HasThumbnail,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? GsxFiles);
+        bool HasThumbnail);
 }

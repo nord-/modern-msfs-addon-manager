@@ -18,8 +18,7 @@ public sealed class GsxStatusTests
 
     private static IReadOnlyList<PackageSummary> Profiles(World w) => ProfileCatalog.Build(w.State, w.Input());
 
-    private static GsxAirport At(string code, IReadOnlyList<PackageSummary> profiles, IReadOnlyList<GsxScript>? scripts = null, IReadOnlyList<ShippedProfile>? shipped = null)
-        => GsxStatus.For(Code(code), profiles, scripts ?? [], shipped ?? []);
+    private static GsxAirport At(string code, IReadOnlyList<PackageSummary> profiles) => GsxStatus.For(Code(code), profiles);
 
     [Fact]
     public void One_active_profile_is_installed()
@@ -59,30 +58,6 @@ public sealed class GsxStatusTests
     }
 
     [Fact]
-    public void A_disabled_profile_does_not_count()
-    {
-        var w = NewWorld();
-        w.Profile("lpma", "LPMA", disabled: true);
-
-        var airport = At("LPMA", Profiles(w));
-
-        Assert.Equal(GsxMark.Missing, airport.Status);
-        Assert.Equal([@"C:\GSX\lpma.off"], airport.Disabled);
-    }
-
-    [Fact]
-    public void An_off_variant_is_listed_as_disabled_and_does_not_count()
-    {
-        var w = NewWorld();
-        w.Profile("lpma", "LPMA", offVariant: true);
-
-        var airport = At("LPMA", Profiles(w));
-
-        Assert.Equal(GsxMark.Installed, airport.Status);
-        Assert.Equal([@"C:\GSX\lpma.off"], airport.Disabled);
-    }
-
-    [Fact]
     public void A_not_found_profile_does_not_count()
     {
         var w = NewWorld();
@@ -96,26 +71,6 @@ public sealed class GsxStatusTests
         Assert.Equal(Presence.NotFound, Assert.Single(profiles).Presence);
         Assert.Equal(GsxMark.Missing, airport.Status);
         Assert.Empty(airport.Active);
-    }
-
-    [Fact]
-    public void Scripts_alone_are_missing()
-    {
-        var airport = At("ESSA", [], [new GsxScript(Code("ESSA"), @"C:\GSX\essa-orbx.py"), new GsxScript(Code("ESGG"), @"C:\GSX\esgg.py")]);
-
-        Assert.Equal(GsxMark.Missing, airport.Status);
-        Assert.Equal([@"C:\GSX\essa-orbx.py"], airport.Scripts);
-    }
-
-    [Fact]
-    public void A_shipped_profile_does_not_count()
-    {
-        var shipped = new ShippedProfile(Code("EPKK"), new PackageName("epkk-pkg"), @"C:\Sim\Addons\epkk-pkg\GSX\epkk-x.ini", [], false);
-
-        var airport = At("EPKK", [], shipped: [shipped, shipped with { Code = Code("EPKR") }]);
-
-        Assert.Equal(GsxMark.Missing, airport.Status);
-        Assert.Equal([shipped], airport.Shipped);
     }
 
     [Fact]

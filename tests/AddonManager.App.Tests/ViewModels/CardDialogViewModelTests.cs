@@ -243,7 +243,7 @@ public sealed class CardDialogViewModelTests
             return true;
         });
 
-        await vm.RemoveCommand.ExecuteAsync(new GsxProfileRow("EHAM-other", null, false, null, null, null, true));
+        await vm.RemoveCommand.ExecuteAsync(new GsxProfileRow("EHAM-other", null, false, null, null, true));
 
         Assert.Equal(0, asked);
         Assert.Empty(session.Removed);
@@ -742,7 +742,7 @@ public sealed class CardDialogViewModelTests
     private static Card GsxCard(long id, string name, string code)
         => Card(id, name, codes: [code]) with
         {
-            GsxAirports = [new GsxAirport(Code(code), GsxMark.None, [], [], [], [], GsxStatus.SearchLink(Code(code)))],
+            GsxAirports = [new GsxAirport(Code(code), GsxMark.None, [], GsxStatus.SearchLink(Code(code)))],
         };
 
     [Fact]

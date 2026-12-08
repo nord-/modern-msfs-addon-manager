@@ -6,20 +6,17 @@ namespace AddonManager.Core.Tests.Gsx;
 public sealed class GsxFileNameTests
 {
     [Theory]
-    [InlineData("epgd_LukSid.ini", GsxFileKind.Profile, "EPGD")]
-    [InlineData("LPMA.ini", GsxFileKind.Profile, "LPMA")]
-    [InlineData("eddf-virtualFRA_GSX_VDGS.ini", GsxFileKind.Profile, "EDDF")]
-    [InlineData("EFHK-Epixeri.ini", GsxFileKind.Profile, "EFHK")]
-    [InlineData("ESSA.INI", GsxFileKind.Profile, "ESSA")]
-    [InlineData("lpma.off", GsxFileKind.Disabled, "LPMA")]
-    [InlineData("essa-orbx.py", GsxFileKind.Script, "ESSA")]
-    [InlineData("3U2-x.ini", GsxFileKind.Profile, "3U2")]
-    [InlineData("gsx.ini", GsxFileKind.Profile, "GSX")]
-    [InlineData("ldsp.v2.ini", GsxFileKind.Profile, "LDSP")]
-    public void Yields_kind_and_icao_code(string file, GsxFileKind kind, string code)
+    [InlineData("epgd_LukSid.ini", "EPGD")]
+    [InlineData("LPMA.ini", "LPMA")]
+    [InlineData("eddf-virtualFRA_GSX_VDGS.ini", "EDDF")]
+    [InlineData("EFHK-Epixeri.ini", "EFHK")]
+    [InlineData("ESSA.INI", "ESSA")]
+    [InlineData("3U2-x.ini", "3U2")]
+    [InlineData("gsx.ini", "GSX")]
+    [InlineData("ldsp.v2.ini", "LDSP")]
+    public void Yields_the_icao_code(string file, string code)
     {
-        Assert.True(GsxFileName.TryParse(file, out var actualKind, out var actualCode));
-        Assert.Equal(kind, actualKind);
+        Assert.True(GsxFileName.TryParse(file, out var actualCode));
         Assert.Equal(code, actualCode.Value);
     }
 
@@ -30,7 +27,7 @@ public sealed class GsxFileNameTests
     [InlineData("eham+x.ini")] // '+' is no separator
     public void Yields_no_icao_code(string file)
     {
-        Assert.True(GsxFileName.TryParse(file, out _, out var code));
+        Assert.True(GsxFileName.TryParse(file, out var code));
         Assert.Equal(default(AirportCode), code);
     }
 
@@ -38,6 +35,8 @@ public sealed class GsxFileNameTests
     [InlineData("eham.ini.bak")]
     [InlineData("readme.txt")]
     [InlineData("gsx.cfg")]
+    [InlineData("lpma.off")]
+    [InlineData("essa-orbx.py")]
     public void Ignores_other_extensions(string file)
-        => Assert.False(GsxFileName.TryParse(file, out _, out _));
+        => Assert.False(GsxFileName.TryParse(file, out _));
 }

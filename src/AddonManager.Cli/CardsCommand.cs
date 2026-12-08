@@ -54,7 +54,7 @@ internal static class CardsCommand
             output.WriteLine($"  {library.Path} [{string.Join(", ", library.Sections)}]");
 
         // The scan has completed (rule A5). Everything below changes the in-memory state only; it is never saved.
-        // Following Community in memory draws the same lights as the app does on the same userdata.db.
+        // Following Community in memory gives the cards the same states as the app does on the same userdata.db.
         CommunityFollower.Follow(state, discovery.Community, discovery.Index);
         var input = outcome.ToBoardInput().Reanalyze(state);
         Settlement.Apply(state, input, DateTimeOffset.UtcNow);

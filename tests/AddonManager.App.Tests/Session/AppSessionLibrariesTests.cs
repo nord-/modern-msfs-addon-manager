@@ -207,7 +207,7 @@ public sealed class AppSessionLibrariesTests : SessionHarness
     }
 
     [Fact]
-    public async Task Remove_from_one_of_two_sections_keeps_cards_and_moves_unplaced_packages_to_not_shown()
+    public async Task Remove_from_one_of_two_sections_keeps_the_cards_and_gives_a_new_package_of_that_section_no_card()
     {
         var lib = machine.AddLibrary();
         machine.AddPackage("s");
@@ -229,7 +229,7 @@ public sealed class AppSessionLibrariesTests : SessionHarness
     }
 
     [Fact]
-    public async Task Remove_of_the_last_section_locks_carded_packages_forgets_uncarded_ones_and_gives_a_linked_not_shown_package_a_locked_card()
+    public async Task Remove_of_the_last_section_locks_carded_packages_forgets_uncarded_ones_and_gives_a_linked_uncarded_package_no_card()
     {
         var lib = machine.AddLibrary();
         machine.AddPackage("linked");
@@ -324,7 +324,7 @@ public sealed class AppSessionLibrariesTests : SessionHarness
     }
 
     [Fact]
-    public async Task Remove_of_the_folder_holding_the_active_copy_of_a_duplicate_copy_gives_way_to_the_other_copy_or_the_external_entry()
+    public async Task Remove_of_the_folder_holding_the_active_copy_of_a_duplicate_copy_gives_way_to_the_other_copy_and_keeps_the_links()
     {
         var lib = machine.AddLibrary();
         var lib2 = machine.AddLibrary("Lib2");

@@ -3,7 +3,7 @@ using AddonManager.Core.Packages;
 
 namespace AddonManager.Core.Cards;
 
-/// <summary>The traffic light of a card (spec 6.3). <c>Locked</c>: no Package of the card can be switched (a GSX profile, or one that is Not found or in no registered Library).</summary>
+/// <summary>The state of a card's switch (spec 6.3): on, off, mixed when some of its switchable Packages are on and some off. <c>Locked</c>: no Package of the card can be switched (a GSX profile, or one that is Not found or in no registered Library).</summary>
 public enum CardState { On, Off, Mixed, Locked }
 
 public enum WarningKind { DuplicateCopy, NotFound }

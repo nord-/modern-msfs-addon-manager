@@ -116,7 +116,7 @@ public sealed class BoardScenarioTests
     }
 
     [Fact]
-    public void With_only_scenery_registered_aircraft_packages_are_not_shown()
+    public void With_only_scenery_registered_aircraft_packages_get_no_card()
     {
         LibraryRoot[] sceneryOnly = [new(@"C:\Sim\Addons", [Category.Scenery]), new(@"C:\Sim\Orbx Library\msfs", [Category.Scenery])];
         var (_, _, board, _) = Wall(sceneryOnly);
@@ -204,7 +204,7 @@ public sealed class BoardScenarioTests
             c => c.Packages.All(p => p.Source == PackageSource.SimManaged && p.Role == AircraftRole.Livery));
 
     [Fact]
-    public void With_sections_restricted_the_photo_textures_are_not_shown()
+    public void With_sections_restricted_the_photo_textures_get_no_card()
     {
         LibraryRoot[] restricted = [new(@"C:\Sim\Addons", [Category.Scenery, Category.Aircraft]), new(@"C:\Sim\Orbx Library\msfs", LibraryRoot.AllSections)];
         var (_, _, board, _) = Wall(restricted);

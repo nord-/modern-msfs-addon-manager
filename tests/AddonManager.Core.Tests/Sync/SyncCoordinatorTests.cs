@@ -649,6 +649,50 @@ public class SyncCoordinatorTests
         Assert.Equal(pkg.Path, entry.Target);
     }
 
+    /// <summary>
+    /// Spec 5 case 3: m is off, its section is not registered for its Library so it gets no card, and its link points at its old, vanished
+    /// location. Returns the index and the board the next start takes.
+    /// </summary>
+    private (PackageIndex Index, Board Board) UncardedOffPackageWithAStaleLink()
+    {
+        var aircraftOnly = new LibraryRoot(SimAddons.Path, [Category.Aircraft]);
+        var onlyM = IndexOf([mNew], aircraftOnly);
+        state.Libraries.Add(aircraftOnly);
+        StaleLinkOf(on: false);
+        var board = BoardBuilder.Build(state, BoardInput.WithoutContent(onlyM, CommunityClassifier.Classify(community.Read(), onlyM)));
+        Assert.Empty(board.Cards);
+        return (onlyM, board);
+    }
+
+    [Fact]
+    public void A_stale_link_of_an_off_package_without_a_card_is_re_pointed_and_turns_it_on()
+    {
+        var (onlyM, board) = UncardedOffPackageWithAStaleLink();
+
+        var o = coordinator.Start(state, onlyM, board);
+
+        Assert.Equal([M], o.Repaired!.Applied);
+        Assert.False(o.RepairsWaiting);
+        Assert.Equal(mNew.Path, community.TargetOf("m"));
+        Assert.True(state.IsOn(M));
+        Assert.True(StoredOn(M));
+    }
+
+    [Fact]
+    public void A_stale_link_of_an_off_package_without_a_card_waits_while_the_sim_runs()
+    {
+        var (onlyM, board) = UncardedOffPackageWithAStaleLink();
+        sim.IsRunning = true;
+
+        var o = coordinator.Start(state, onlyM, board);
+
+        Assert.True(o.RepairsWaiting);
+        Assert.Null(o.Repaired);
+        Assert.Empty(fs.Calls);
+        Assert.False(state.IsOn(M));
+        Assert.Equal(OldM, community.TargetOf("m"));
+    }
+
     [Fact]
     public void At_startup_a_not_found_packages_vanished_link_turns_it_off()
     {

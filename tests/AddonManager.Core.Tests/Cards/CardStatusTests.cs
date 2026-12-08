@@ -502,7 +502,7 @@ public sealed class CardStatusTests
     }
 
     [Fact]
-    public void A_cardless_package_under_an_unreadable_folder_is_a_provisional_card_not_not_shown()
+    public void A_cardless_package_under_an_unreadable_folder_is_a_provisional_card()
     {
         var w = new World();
         w.Library(@"C:\Sim\Addons", Category.Scenery);

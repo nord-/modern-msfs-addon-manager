@@ -91,7 +91,7 @@ public sealed class SettlementTests
     }
 
     [Fact]
-    public void A_not_shown_package_read_with_an_error_gets_no_card_when_its_section_is_registered()
+    public void A_package_without_a_card_read_with_an_error_gets_no_card_when_its_section_is_registered()
     {
         var w = NewWorld(Category.Scenery);
         w.Add(Scenery("a", ["EHAM"]));

@@ -462,7 +462,7 @@ Fem planer, i den här ordningen, där var och en lämnar en app som bygger, kla
 
 De viktigaste besluten:
 
-- **Skanning bara vid start, på F5 och efter Add** (#34). Ingen filbevakning, ingen tyst period och inget arbete i bakgrunden; "Scanning…" visas tills skanningen är klar, och inga kort görs av något mindre än en färdig skanning.
+- **Skanning bara vid start, på F5 och efter en ändring av Libraries** (#34; Remove skannar fortfarande tills plan 3). Ingen filbevakning, ingen tyst period och inget arbete i bakgrunden; "Scanning…" visas tills skanningen är klar, och inga kort görs av något mindre än en färdig skanning.
 - **Ingen Pending.** Medan MSFS körs vägras varje ändring, och ingenting köas till när simmet stängs.
 - **Bort helt:** omslag under en skanning, spärren medan Libraries ändras, External-förklaringen vid första start, Not shown-listan, External- och Fixed-kort, varningarna Duplicate package och Livery without aircraft, Broken/Stray i bannern och Community-listan, mapptaggar, Replaces built-in, asset pack-testet, innehållsinställningarna och sök-URL-mallarna, medföljande profiler, `.py`- och `.off`-filer, listan över GSX-filer som inte känns igen, raden "Two GSX profiles", trafikljuset, sammanfattningsraden, kortets dämpade rad och varningsrad, dialogens infodel, frågan före Remove, regeln om vald fil först i bildmenyn, länktäckningen och uppdateringsnotisen.
 - **En Library-lista** (#32): ett pakets menysektion kommer från dess innehåll, aldrig från dess Library.

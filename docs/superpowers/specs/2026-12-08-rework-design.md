@@ -7,7 +7,7 @@ Date: 2026-12-08. Issue: #35. Replaces as the source of truth: the MVP spec (`20
 Every rule names where it comes from:
 
 - **[R …]** a decision by Rickard, with its date or issue. "R 2026-12-08" means an answer or an approved mockup in the #35 design session.
-- **[K ok]** a proposal by Kjell that Rickard approved on 2026-12-08, as part of an approved mockup or design section.
+- **[K ok]** a proposal by Kjell that Rickard approved on 2026-12-08, as part of an approved mockup or design section, or in the audit of this spec.
 
 What this spec does not say, the app does not do: silence means the simplest behaviour, and anything else is a question for Rickard, not a rule the plan or a review may add.
 
@@ -15,7 +15,7 @@ The numbers in brackets (rule 12) are the rule numbers in issue #35. Appendix A 
 
 ## 2. Screens
 
-The approved mockups are local files in the main checkout (git-ignored, Swedish notes): `D:\private-projects\msfs-manager\.superpowers\brainstorm\724640-1796741982\content\` `first-run.html`, `card-wall-v2.html`, `dialog-v3.html`, `settings.html`, `duplicates.html` (variant A), `aircraft-wall.html` (Aircraft and Other; type code variant a, built-in livery variant b). Appendix B lists where a later answer in the session overrides a mockup. The look is BOB Dispatcher's, as built in plan 5e [R #25]: dark, rounded, no Material.
+The approved mockups are local files in the main checkout (git-ignored, Swedish notes): `D:\private-projects\msfs-manager\.superpowers\brainstorm\724640-1796741982\content\` `first-run.html`, `card-wall-v2.html`, `dialog-v3.html`, `settings.html`, `duplicates.html` (variant A), `aircraft-wall.html` (Aircraft and Other; type code variant a, built-in livery variant b). They are for reference only; the text of this spec governs. Where a later answer overrides a mockup is listed on #35 (https://github.com/nord-/modern-msfs-addon-manager/issues/35#issuecomment-7531769946). The look is BOB Dispatcher's, as built in plan 5e [R #25]: dark, rounded, no Material.
 
 ### 2.1 Packages root (only when MSFS is not found)
 
@@ -93,7 +93,7 @@ Opened by a click on a card.
 - The app scans at startup, on F5 and after Add. Nothing else starts a scan; nothing runs in the background, and nothing watches folders [R 2026-11-26, R #34, R 2026-12-08].
 - A scan walks every Library recursively. A folder with `manifest.json` is a Package and is not walked further. A folder that is, holds or lies inside the sim's Community or Official folder is skipped [rule 16, simpler].
 - A per-Package cache makes a rescan read only Packages that are new or changed [R 2026-12-08, rule 15]. There is one pass; there are no provisional cards [rules 11, 15].
-- A Package that cannot be read is skipped until the next scan [R 2026-12-08, rules 7, 13, 18].
+- A Package that cannot be read is skipped until the next scan and keeps what the cache has from the last scan [R 2026-12-08, rules 7, 13, 18; K ok, audit 2026-12-08].
 - A Package's menu section is computed from its content whenever it is read: manifest `content_type` `SCENERY` gives Scenery, `AIRCRAFT`, `LIVERY` and `INSTRUMENTS` give Aircraft, everything else gives Other; a GSX profile is Scenery [R 2026-10-28, rule 12 simpler].
 - `TT:` names are resolved via `en-US.locPak` [R rule 22].
 - No card is made from anything less than a finished scan [R rule 17].
@@ -116,6 +116,7 @@ Read from `UserCfg.opt` (`InstalledPackagesPath`); when that fails, picked by th
 - The automatic grouping never changes a card that exists; it only places new Packages [rules 25, 26, simpler].
 - A card's name is computed until the user types one [rules 27, 28, simpler]. Its image is automatic until the user picks one.
 - A card's tab is computed from its codes, not stored (2.4) [rule 29, simpler].
+- A card with no Packages left is deleted [K ok, audit 2026-12-08].
 
 ### 4.1 Scenery
 
@@ -128,7 +129,7 @@ Read from `UserCfg.opt` (`InstalledPackagesPath`); when that fails, picked by th
 
 ### 4.2 Aircraft
 
-- One card per Container [R rule 51, rule 36 simpler]. A Package with `content_type` `INSTRUMENTS` is an Aircraft Package and gets a card of its own.
+- One card per Container [R rule 51, rule 36 simpler]. A Package with several Containers goes by its first Container by name [K ok, audit 2026-12-08]. A Package with `content_type` `INSTRUMENTS` is an Aircraft Package and gets a card of its own.
 - A livery for a built-in aircraft (its `base_container` names a built-in Container) goes to one card per built-in aircraft, which holds every such livery and the built-in part. The card takes its title, creator and version from the built-in aircraft and its image from a livery; its switch turns all its liveries on or off [R 2026-12-08, R rule 52].
 - Every other Aircraft Package, such as a livery pack for an add-on aircraft, gets a card of its own, which the user drags onto the aircraft [rule 36, simpler].
 - `icao_type_designator` is read from `aircraft.cfg` and shown muted before the card's name, the first when the card has several [R rule 51, R 2026-12-08].
@@ -153,7 +154,7 @@ One card per Package.
 - Switch on creates a directory junction in Community named after the Package folder; off removes it. The user's folders are never moved or deleted [R, CLAUDE.md].
 - A name already taken in Community by something else: no link is made, the error goes to the banner, and the Package shows as off [rules 61, 62, simpler].
 - Every link change goes the same way: change the link, then save [rule 70, simpler].
-- The card state [rule 39, derived]: a Package counts when it can be switched (a Library Package, not Not found, not a GSX profile, not built in [rule 90]); the switch is on when any counting Package is on, and absent when none counts [R rules 118–120].
+- The card state [rule 39, derived]: a Package counts when it can be switched (a Library Package, not Not found, not a GSX profile, not built in [rule 90]); the switch is on when any counting Package is on, and absent when none counts [R rules 118–120]. Of duplicate copies (3.3) only the copy in use counts and is switched; the other copies are neither on nor off [K ok, audit 2026-12-08].
 
 ## 6. GSX
 
@@ -185,24 +186,13 @@ None. The two questions found while writing this spec (where the type designator
 
 ## 10. What is removed
 
-Code, tests, storage and text for:
-
-- Libraries per menu section, `NotInRegisteredLibrary`, the Not shown list (#32; rules 1–3, 96).
-- The background watcher, the Library-change gate, switching during a scan (#34; rules 8–10).
-- Pending changes (rule 75), the Community snapshot and the self-check (63, 64), the eight entry classes (59), Offline, External and Fixed cards (60), the holder line for taken names (62).
-- Link coverage (66), the Duplicate package and Livery without aircraft warnings (67, 68), the Community list and the Broken/Stray banner (69).
-- The copy ranking by Library order and its exceptions (4, 5), the Library-not-found state (6), the Unreadable state (7), the section lock (12), the quiet period and the pause (13, 18).
-- The asset pack test, the Assets, Instruments and Aircraft/Other tabs, the stored tab (29, 33, 34), tags (35), the aircraft model of vendors, Mods and locked bases, and liveries via `base_container` except to a built-in aircraft (36, 57).
-- Removed codes (24), touched cards (25, 26), pinned names (27, 28), grouping within a scan first (32), the stored Package order (42), the image menu's chosen-file-first rule (43), Remove's question (40), Replaces built-in (38).
-- Shipped, `.off` and `.py` profiles (81–83), "GSX files not recognised" (84), "GSX folder missing" (85), "Two GSX profiles" (86), map-marker-only cards for unknown codes (89).
-- The traffic light (111), the banner line types other than errors and "MSFS is running" (112), the summary line (113), the muted and warnings lines (114), the dialog's info part (115).
-- The External explanation on first run (97), the Packages root in Settings (98), the search URL templates (101), thresholds and lists (14), the update notice (104), the `Global\` mutex (102), performance targets (103), two schema versions, `.bak` migration, corruption repair and the in-memory fallback (107–109).
+Every rule whose outcome in Appendix A is **no** is removed with its code, tests, storage and text. A rule marked **simpler** or **replaced** is changed to what this spec says. Section 11 orders the work.
 
 ## 11. Plans
 
 Four plans, in this order; each leaves an app that builds, passes its tests and runs [R 2026-12-08]:
 
-1. **Remove** what this spec removes (10), keeping the app working on what is left.
+1. **Remove** every rule whose outcome in Appendix A is no (10), keeping the app working on what is left.
 2. **Libraries:** one list, first run (2.1, 2.2), Settings (2.6), "Linked from other folders", Remove without a scan. Closes #32, #26 and, if plan 1 has not, #34.
 3. **Card wall and dialog:** tabs, search, order, Duplicates, the GSX section, the profile line.
 4. **Storage:** one schema version, start over, the simpler error handling (8).
@@ -344,12 +334,3 @@ Outcome: **keep** (decided by Rickard before, still holds), **yes** (approved 20
 | 123 | BOB look | keep | R #25 |
 | 124 | Code muted, then the name | keep | R before #35 |
 
-## Appendix B. Where a later answer overrides a mockup
-
-- `aircraft-wall.html`: several liveries for one built-in aircraft share one card (4.2), which the mockup draws with one livery.
-
-- `card-wall-v2.html` and `duplicates.html`: the card's warning reads "⚠ Duplicates", not "Two copies of …" [R 2026-12-08].
-- `dialog-v3.html`: the copy rows "In use" and "Use this copy" and the line "Only one can be on." are added (3.3); they are drawn in `duplicates.html` variant A.
-- `dialog-v3.html`: the profile row reads "by <creator> · v<version> · for <scenario>", cut with "…", the full line as a tooltip.
-- `settings.html`: the line under the Libraries is "Add scans the new Library." instead of "Add and Remove save at once and run a scan.", since Remove runs no scan.
-- `card-wall-v2.html`: no rescan button and no summary line (already drawn that way); F5 rescans.

@@ -58,6 +58,22 @@ public sealed class CardViewModelTests
     }
 
     [Fact]
+    public void Update_raises_a_credit_change_only_when_the_creator_or_the_version_changes()
+    {
+        Card Of(string version) => WithPackages(Card(1, "Arlanda", codes: ["ESSA"]), Package("a") with { Creator = "Acme", Version = version });
+        var vm = new CardViewModel(Of("1.0"), null, true);
+        var changed = new List<string?>();
+        vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        vm.Update(Of("1.0"), null, true);
+        Assert.DoesNotContain(nameof(CardViewModel.Credit), changed);
+
+        vm.Update(Of("2.0"), null, true);
+        Assert.Contains(nameof(CardViewModel.Credit), changed);
+        Assert.Equal("Acme · v2.0", vm.Credit!.Text);
+    }
+
+    [Fact]
     public void A_version_that_starts_with_v_gets_no_second_one()
     {
         Assert.Equal("v1.0", CardText.Version("v1.0"));

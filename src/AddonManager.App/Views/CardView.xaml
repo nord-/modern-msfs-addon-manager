@@ -39,7 +39,7 @@
                 <TextBlock TextTrimming="CharacterEllipsis" FontSize="16" ToolTip="{Binding Name}">
                     <Run Text="{Binding Code, Mode=OneWay, StringFormat='{}{0} '}" Foreground="{StaticResource DimmedTextBrush}" /><Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" />
                 </TextBlock>
-                <TextBlock Style="{StaticResource CardText}"><Run Text="{Binding Credit.Creator, Mode=OneWay}" /><Run Text="{Binding Credit.VersionPart, Mode=OneWay}" Foreground="{StaticResource DimmedTextBrush}" /></TextBlock>
+                <TextBlock TextTrimming="CharacterEllipsis" ToolTip="{Binding Credit.Text}" Visibility="{Binding Credit, Converter={StaticResource Present}}"><Run Text="{Binding Credit.Creator, Mode=OneWay}" /><Run Text="{Binding Credit.VersionPart, Mode=OneWay}" Foreground="{StaticResource DimmedTextBrush}" /></TextBlock>
                 <TextBlock Style="{StaticResource CardText}" Text="{Binding Subtitle, TargetNullValue=''}" />
             </StackPanel>
 

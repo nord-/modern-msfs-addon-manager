@@ -26,7 +26,6 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly DialogServices services;
     private readonly Dictionary<MenuSection, CardTab> rememberedTabs = [];
     private Board? lastBoard;
-    private IReadOnlyList<LibraryRoot> libraries = [];
     private IReadOnlyList<string> sessionLines = [];
     private string? notice;
     private int queued;
@@ -54,10 +53,6 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private string? errorText;
-
-    /// <summary>The page's summary: add-ons, Libraries and how many are on; <c>null</c> when the wall is not shown.</summary>
-    [ObservableProperty]
-    private string? summaryLine;
 
     /// <summary>The open card dialog, or <c>null</c>.</summary>
     [ObservableProperty]
@@ -244,7 +239,6 @@ public sealed partial class MainViewModel : ObservableObject
             notice = null;
         }
 
-        libraries = view.Libraries;
         CanRetry = view.CanRetry;
         ErrorText = view.Phase == SessionPhase.Ready ? null : view.Error;
         sessionLines = BannerText.Lines(board?.Banner, view.Progress, view.Error, gsxFolder, view.LinksWaiting);
@@ -259,19 +253,6 @@ public sealed partial class MainViewModel : ObservableObject
 
         if (boardChanged)
             ApplySelection();
-        UpdateSummary();
-    }
-
-    private void UpdateSummary()
-    {
-        if (!ShowWall || lastBoard is null || CategoryOf(SelectedMenu) is not { } category)
-        {
-            SummaryLine = null;
-            return;
-        }
-
-        var addOns = lastBoard.Cards.Where(c => c.Section == category).ToList();
-        SummaryLine = CardText.Summary(addOns.Count, libraries.Count(l => l.IsRegisteredFor(category)), addOns.Count(CardSwitch.IsOn));
     }
 
     private static Category? CategoryOf(MenuSection menu) => menu switch
@@ -319,7 +300,6 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         RebuildCards();
-        UpdateSummary();
     }
 
     /// <summary>Brings <see cref="Cards"/> to the selected section and tab in place: kept cards are refreshed, new ones inserted, gone ones removed.</summary>

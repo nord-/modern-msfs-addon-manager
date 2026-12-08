@@ -109,8 +109,6 @@
                         </ui:Button>
                         <TextBlock Text="{Binding PageTitle}" Style="{StaticResource PageHeadingStyle}" />
                     </DockPanel>
-                    <TextBlock Text="{Binding SummaryLine}" Foreground="{StaticResource DimmedTextBrush}" Margin="0,4,0,0"
-                               Visibility="{Binding SummaryLine, Converter={StaticResource Present}}" />
                     <ItemsControl ItemsSource="{Binding BannerLines}" Margin="0,8,0,0">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>

@@ -29,10 +29,6 @@ public sealed partial class CardViewModel : ObservableObject
     [ObservableProperty]
     private string? creator;
 
-    /// <summary>The dimmed line: version, package count, type designators or codes, joined with a dot; null when none applies.</summary>
-    [ObservableProperty]
-    private string? details;
-
     /// <summary>Only built-in parts and GSX profiles: the scenery is not installed.</summary>
     [ObservableProperty]
     private bool isMarketplace;
@@ -45,16 +41,6 @@ public sealed partial class CardViewModel : ObservableObject
 
     [ObservableProperty]
     private bool switchOn;
-
-    [ObservableProperty]
-    private IReadOnlyList<string> warnings = [];
-
-    /// <summary>What the card shows of its warnings: the one warning, or a count; the full list is the tooltip. Keeps the code and name in view.</summary>
-    [ObservableProperty]
-    private string warningsSummary = "";
-
-    [ObservableProperty]
-    private CardState light;
 
     [ObservableProperty]
     private string? imagePath;
@@ -104,16 +90,11 @@ public sealed partial class CardViewModel : ObservableObject
         Name = card.Name;
         Title = TitleOf(Code, card.Name);
         Subtitle = subtitle;
-        var credit = CardCredit.Of(card);
-        Creator = credit.Creator;
-        Details = DetailsOf(card, credit);
+        Creator = CardCredit.Of(card).Creator;
         IsMarketplace = card.BuiltIns.Count > 0 && card.Packages.All(p => p.Kind == PackageKind.GsxProfile);
         GsxPill = showGsx && card.Gsx != GsxMark.None ? card.Gsx : null;
         HasSwitch = CardSwitch.HasSwitchable(card);
         SwitchOn = CardSwitch.IsOn(card);
-        Warnings = Same(Warnings, [.. card.Warnings.Select(CardText.Warning)]);
-        WarningsSummary = Warnings.Count switch { 0 => "", 1 => Warnings[0], var n => $"{n} warnings" };
-        Light = card.State;
         ImagePath = card.ImagePath;
         Tab = card.Tab;
         Section = card.Section;
@@ -128,22 +109,4 @@ public sealed partial class CardViewModel : ObservableObject
         var rest = name[code.Length..].TrimStart(' ', '-', '–', '_', ':', ',');
         return rest.Length > 0 ? rest : name;
     }
-
-    private static string? DetailsOf(Card card, CardCredit credit)
-    {
-        var parts = new List<string>();
-        if (CardText.Version(credit.Version) is { } version)
-            parts.Add(version);
-        var packages = card.Packages.Count(p => p.Kind != PackageKind.GsxProfile);
-        if (packages > 1)
-            parts.Add(CardText.PackageCount(packages));
-        if (card.Section == Category.Aircraft && card.TypeDesignators.Count > 0)
-            parts.Add(string.Join(", ", card.TypeDesignators));
-        if (card.Several)
-            parts.Add(string.Join(", ", card.Codes.Select(c => c.Value)));
-        return parts.Count == 0 ? null : string.Join(" · ", parts);
-    }
-
-    /// <summary>Keeps the old list when the new one has the same items, so an unchanged card raises no change.</summary>
-    private static IReadOnlyList<string> Same(IReadOnlyList<string> old, IReadOnlyList<string> next) => old.SequenceEqual(next) ? old : next;
 }

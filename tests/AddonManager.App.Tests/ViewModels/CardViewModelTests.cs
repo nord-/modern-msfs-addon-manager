@@ -25,7 +25,6 @@ public sealed class CardViewModelTests
         var vm = new CardViewModel(Card(1, "Stockholm", codes: ["ESSA", "ESSB"]), "Pkg", true);
 
         Assert.Equal("(several)", vm.Code);
-        Assert.Equal("ESSA, ESSB", vm.Details);
         Assert.Equal("Pkg", vm.Subtitle);
     }
 
@@ -41,42 +40,6 @@ public sealed class CardViewModelTests
     [Fact]
     public void A_card_without_codes_has_no_code() => Assert.Null(new CardViewModel(Card(1, "Nothing"), null, true).Code);
 
-    [Fact]
-    public void Warnings_use_the_fixed_copy()
-    {
-        var warnings = new List<CardWarning>
-        {
-            new(WarningKind.TwoGsxProfiles, new PackageName("essa-a.ini")) { Code = Code("ESSA") },
-            new(WarningKind.NotFound, new PackageName("gone")),
-            new(WarningKind.DuplicatePackage, new PackageName("dup")),
-            new(WarningKind.DuplicateCopy, new PackageName("copy")),
-            new(WarningKind.LiveryWithoutAircraft, new PackageName("livery")),
-        };
-        var vm = new CardViewModel(Card(1, "Arlanda", codes: ["ESSA"], warnings: warnings), null, true);
-
-        Assert.Equal(
-            ["Two GSX profiles: ESSA", "Not found: gone", "Duplicate Package: dup", "Duplicate copy: copy", "Livery without aircraft: livery"],
-            vm.Warnings);
-    }
-
-    [Fact]
-    public void Warnings_summary_is_the_warning_itself_or_a_count()
-    {
-        CardViewModel Of(params string[] packages) => new(
-            Card(1, "Arlanda", codes: ["ESSA"], warnings: [.. packages.Select(p => new CardWarning(WarningKind.NotFound, new PackageName(p)))]), null, true);
-
-        Assert.Equal("", Of().WarningsSummary);
-        Assert.Equal("Not found: a", Of("a").WarningsSummary);
-        Assert.Equal("3 warnings", Of("a", "b", "c").WarningsSummary);
-    }
-
-    [Fact]
-    public void Package_count_is_singular_for_one()
-    {
-        Assert.Equal("1 package", CardText.PackageCount(1));
-        Assert.Equal("2 packages", CardText.PackageCount(2));
-    }
-
     private static Card WithPackages(Card card, params CardPackage[] packages) => card with { Packages = packages };
 
     private static CardPackage Profile(string name) => Package(name) with { Kind = PackageKind.GsxProfile };
@@ -84,7 +47,7 @@ public sealed class CardViewModelTests
     private static BuiltInPart BuiltIn() => new(new PackageName("official"), "Official", null, null, AircraftRole.None);
 
     [Fact]
-    public void Shows_the_creator_and_the_version_on_the_dimmed_line()
+    public void Shows_the_creator()
     {
         var card = Card(1, "Arlanda", codes: ["ESSA"], packages: ["a", "b", "c"]);
         card = WithPackages(card, Package("a") with { Creator = "Drzewiecki Design", Version = "2.1.0" }, card.Packages[1], card.Packages[2]);
@@ -92,7 +55,6 @@ public sealed class CardViewModelTests
         var vm = new CardViewModel(card, null, true);
 
         Assert.Equal("Drzewiecki Design", vm.Creator);
-        Assert.Equal("v2.1.0 · 3 packages", vm.Details);
     }
 
     [Fact]
@@ -112,27 +74,6 @@ public sealed class CardViewModelTests
         var vm = new CardViewModel(WithPackages(card, Package("Arlanda") with { Creator = "  ", Version = " " }), null, true);
 
         Assert.Null(vm.Creator);
-        Assert.Null(vm.Details);
-    }
-
-    [Fact]
-    public void Gsx_profiles_are_not_counted_as_packages()
-    {
-        var card = WithPackages(Card(1, "Arlanda", codes: ["ESSA"]), Package("a"), Profile("p1.ini"), Profile("p2.ini"));
-
-        Assert.Null(new CardViewModel(card, null, true).Details);
-    }
-
-    [Fact]
-    public void The_dimmed_line_holds_designators_on_aircraft_and_codes_on_a_several_card()
-    {
-        var aircraft = new CardViewModel(Card(1, "A320", Category.Aircraft, CardTab.Aircraft, designators: ["A320", "A20N"]), null, false);
-        var several = new CardViewModel(Card(2, "Stockholm", codes: ["ESSA", "ESSB"]), null, true);
-        var scenery = new CardViewModel(Card(3, "Arlanda", codes: ["ESSA"], designators: ["A320"]), null, true);
-
-        Assert.Equal("A320, A20N", aircraft.Details);
-        Assert.Equal("ESSA, ESSB", several.Details);
-        Assert.Null(scenery.Details);
     }
 
     [Fact]
@@ -209,14 +150,13 @@ public sealed class CardViewModelTests
         var changed = new List<string?>();
         vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
 
-        vm.Update(Card(1, "Renamed", codes: ["ESSA"], image: "b.png", state: CardState.Off), "sub", true);
+        vm.Update(Card(1, "Renamed", codes: ["ESSA"], image: "b.png"), "sub", true);
 
         Assert.Equal("Renamed", vm.Name);
         Assert.Equal("sub", vm.Subtitle);
         Assert.Equal("b.png", vm.ImagePath);
-        Assert.Equal(CardState.Off, vm.Light);
         Assert.Contains(nameof(CardViewModel.Name), changed);
-        Assert.Contains(nameof(CardViewModel.Light), changed);
+        Assert.Contains(nameof(CardViewModel.ImagePath), changed);
         Assert.DoesNotContain(nameof(CardViewModel.Code), changed);
     }
 

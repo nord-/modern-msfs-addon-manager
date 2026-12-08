@@ -234,12 +234,12 @@ public sealed class MainViewModelTests
         Show(Ready(Board(a, b, c)));
         var before = vm.Cards.ToArray();
 
-        Show(Ready(Board(a, b with { State = CardState.Off }, c)));
+        Show(Ready(Board(a, b with { Name = "B2" }, c)));
 
         Assert.Same(before[0], vm.Cards[0]);
         Assert.Same(before[1], vm.Cards[1]);
         Assert.Same(before[2], vm.Cards[2]);
-        Assert.Equal(CardState.Off, vm.Cards[1].Light);
+        Assert.Equal("B2", vm.Cards[1].Name);
     }
 
     [Fact]
@@ -816,53 +816,8 @@ public sealed class MainViewModelTests
     private static Card WithSwitch(Card card, bool on, bool canSwitch = true)
         => card with { Packages = [.. card.Packages.Select(p => p with { On = on, CanSwitch = canSwitch })] };
 
-    private static SessionView WithLibraries(Board board, params LibraryRoot[] libraries) => Ready(board) with { Libraries = libraries };
-
     [Fact]
-    public void The_summary_counts_cards_libraries_and_cards_that_are_on()
-    {
-        var vm = Create();
-        Show(WithLibraries(
-            Board(WithSwitch(Card(1, "A", codes: ["ESSA"]), true), WithSwitch(Card(2, "B", tab: CardTab.Landscapes), true), WithSwitch(Card(3, "C", codes: ["ESSB"]), false)),
-            new LibraryRoot(@"C:\A", [Category.Scenery]), new LibraryRoot(@"C:\B", [Category.Scenery, Category.Aircraft]), new LibraryRoot(@"C:\C", [Category.Aircraft])));
-
-        Assert.Equal("3 add-ons in 2 libraries, 2 on", vm.SummaryLine);
-        Assert.Equal("Scenery", vm.PageTitle);
-    }
-
-    [Fact]
-    public void The_summary_uses_singular_forms()
-    {
-        var vm = Create();
-        Show(WithLibraries(Board(WithSwitch(Card(1, "A", codes: ["ESSA"]), true)), new LibraryRoot(@"C:\A", [Category.Scenery])));
-
-        Assert.Equal("1 add-on in 1 library, 1 on", vm.SummaryLine);
-    }
-
-    [Fact]
-    public void The_summary_leaves_out_libraries_when_none_is_registered()
-    {
-        var vm = Create();
-        var cards = Enumerable.Range(1, 12).Select(i => WithSwitch(Card(i, "T" + i, Category.Other, CardTab.Other), i <= 3)).ToArray();
-        Show(Ready(Board(cards)));
-
-        vm.SelectedMenu = MenuSection.Other;
-
-        Assert.Equal("12 add-ons, 3 on", vm.SummaryLine);
-        Assert.Equal("Other", vm.PageTitle);
-    }
-
-    [Fact]
-    public void A_card_without_a_switch_is_never_counted_as_on()
-    {
-        var vm = Create();
-        Show(WithLibraries(Board(WithSwitch(Card(1, "A", codes: ["ESSA"]), true, canSwitch: false)), new LibraryRoot(@"C:\A", [Category.Scenery])));
-
-        Assert.Equal("1 add-on in 1 library, 0 on", vm.SummaryLine);
-    }
-
-    [Fact]
-    public void Settings_has_a_title_and_no_summary()
+    public void Settings_has_a_title()
     {
         var vm = Create();
         Show(Ready(Board(Card(1, "A", codes: ["ESSA"]))));
@@ -870,19 +825,6 @@ public sealed class MainViewModelTests
         vm.SelectedMenu = MenuSection.Settings;
 
         Assert.Equal("Settings", vm.PageTitle);
-        Assert.Null(vm.SummaryLine);
-    }
-
-    [Fact]
-    public void Scanning_after_a_board_shows_no_summary()
-    {
-        var vm = Create();
-        Show(Ready(Board(Card(1, "A", codes: ["ESSA"]))));
-        Assert.NotNull(vm.SummaryLine);
-
-        Show(new SessionView(SessionPhase.Scanning, null, new ScanProgress(1, 4, null), null));
-
-        Assert.Null(vm.SummaryLine);
     }
 
     [Fact]

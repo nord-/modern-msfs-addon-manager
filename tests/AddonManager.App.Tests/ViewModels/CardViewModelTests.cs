@@ -47,14 +47,14 @@ public sealed class CardViewModelTests
     private static BuiltInPart BuiltIn() => new(new PackageName("official"), "Official", null, null, AircraftRole.None);
 
     [Fact]
-    public void Shows_the_creator()
+    public void Shows_the_creator_and_the_version_on_the_credit_line()
     {
         var card = Card(1, "Arlanda", codes: ["ESSA"], packages: ["a", "b", "c"]);
         card = WithPackages(card, Package("a") with { Creator = "Drzewiecki Design", Version = "2.1.0" }, card.Packages[1], card.Packages[2]);
 
         var vm = new CardViewModel(card, null, true);
 
-        Assert.Equal("Drzewiecki Design", vm.Creator);
+        Assert.Equal(new CreditLine("Drzewiecki Design", " · v2.1.0"), vm.Credit);
     }
 
     [Fact]
@@ -73,7 +73,16 @@ public sealed class CardViewModelTests
         var card = Card(1, "Arlanda", codes: ["ESSA"]);
         var vm = new CardViewModel(WithPackages(card, Package("Arlanda") with { Creator = "  ", Version = " " }), null, true);
 
-        Assert.Null(vm.Creator);
+        Assert.Null(vm.Credit);
+    }
+
+    [Fact]
+    public void The_creator_and_the_version_are_each_shown_alone_when_the_other_is_missing()
+    {
+        var card = Card(1, "Arlanda", codes: ["ESSA"]);
+
+        Assert.Equal(new CreditLine("Acme", null), new CardViewModel(WithPackages(card, Package("Arlanda") with { Creator = "Acme", Version = " " }), null, true).Credit);
+        Assert.Equal(new CreditLine(null, "v1.2"), new CardViewModel(WithPackages(card, Package("Arlanda") with { Creator = " ", Version = "1.2" }), null, true).Credit);
     }
 
     [Fact]

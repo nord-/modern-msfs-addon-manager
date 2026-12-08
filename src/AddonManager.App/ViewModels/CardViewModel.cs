@@ -25,9 +25,9 @@ public sealed partial class CardViewModel : ObservableObject
     [ObservableProperty]
     private string? subtitle;
 
-    /// <summary>Who made the scenery or aircraft; null when unknown.</summary>
+    /// <summary>Who made the scenery or aircraft and its version, each alone when the other is missing; null when neither is known.</summary>
     [ObservableProperty]
-    private string? creator;
+    private CreditLine? credit;
 
     /// <summary>Only built-in parts and GSX profiles: the scenery is not installed.</summary>
     [ObservableProperty]
@@ -90,7 +90,8 @@ public sealed partial class CardViewModel : ObservableObject
         Name = card.Name;
         Title = TitleOf(Code, card.Name);
         Subtitle = subtitle;
-        Creator = CardCredit.Of(card).Creator;
+        var cardCredit = CardCredit.Of(card);
+        Credit = CreditLine.Of(cardCredit.Creator, cardCredit.Version);
         IsMarketplace = card.BuiltIns.Count > 0 && card.Packages.All(p => p.Kind == PackageKind.GsxProfile);
         GsxPill = showGsx && card.Gsx != GsxMark.None ? card.Gsx : null;
         HasSwitch = CardSwitch.HasSwitchable(card);

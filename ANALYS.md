@@ -448,6 +448,31 @@ Designen står i `docs/superpowers/specs/2026-12-06-plan-5e-gui-design.md` (issu
 - **En GSX-sökknapp och den nya länken (#30).** Rubriken "GSX" i dialogen har en sökknapp (ikonen `Search`) till höger på samma rad, för kortets första ICAO-kod, alltid med eller utan profil. Sökraderna per kod och deras felhantering är borttagna (Rickard, 2026-12-06: överkurs); knappen fångar felet och gör ingenting. Mallen blir `https://flightsim.to/miscellaneous/gsx-pro?q={code}`. En kod utan aktiv profil får raden "No GSX profile for ENSB." först bland sina rader, och GSX-avsnittet visas på varje kort med en ICAO-kod eller egna profilrader.
 - **"N packages" utan GSX-profiler.** Antalet visas bara när kortet har fler än en Package-rad i dialogen; GSX-profiler räknas inte, eftersom dialogen listar dem i GSX-avsnittet.
 
+## Omtag 2026-12-08 (#35)
+
+I designsessionen 2026-12-08 (issue #35) gick Rickard och Kjell igenom alla 124 regler i appen och godkände skisser för första start, kortväggen, kortdialogen, Settings, dubbletter och Aircraft. Resultatet står i `docs/superpowers/specs/2026-12-08-rework-design.md`, som ersätter MVP-specen (`2026-10-25-mvp-design.md`) och plan-specarna före den som källa till sanning. Specens Appendix A ger varje regel sitt utfall (keep, yes, simpler, no, replaced, derived, later) och dess ursprung. Det specen inte säger gör appen inte: tystnad betyder det enklaste beteendet, och allt annat är en fråga till Rickard. Omtaget ersätter plan 5f, och issue #29 stängs av specen.
+
+Fem planer, i den här ordningen, där var och en lämnar en app som bygger, klarar sina tester och går att köra, och slutar med Rickards manuella kontroll på sim-datorn:
+
+1. **Ta bort** varje regel med utfallet no. Stänger #34.
+2. **Community, enklare:** ingen Community-snapshot och ingen självkontroll vid start, tre fall (länk till ett Library-paket, allt annat lämnas i fred, bruten länk), upptagna namn, ett enda sätt att ändra länkar, Library not found och oläsbara paket.
+3. **Libraries:** en enda lista utan menysektioner (#32), första start och Settings enligt skisserna, "Linked from other folders" (#26) och Remove utan skanning.
+4. **Kort, vägg och dialog:** den enklare kortmodellen, liveries till inbyggda flygplan, dubbletter, flikar, sökning, ordning, GSX-avsnittet och profilraden.
+5. **Lagring:** en schemaversion, omstart med en ny fil, enklare felhantering och en `Local\`-instans.
+
+De viktigaste besluten:
+
+- **Skanning bara vid start, på F5 och efter Add** (#34). Ingen filbevakning, ingen tyst period och inget arbete i bakgrunden; "Scanning…" visas tills skanningen är klar, och inga kort görs av något mindre än en färdig skanning.
+- **Ingen Pending.** Medan MSFS körs vägras varje ändring, och ingenting köas till när simmet stängs.
+- **Bort helt:** omslag under en skanning, spärren medan Libraries ändras, External-förklaringen vid första start, Not shown-listan, External- och Fixed-kort, varningarna Duplicate package och Livery without aircraft, Broken/Stray i bannern och Community-listan, mapptaggar, Replaces built-in, asset pack-testet, innehållsinställningarna och sök-URL-mallarna, medföljande profiler, `.py`- och `.off`-filer, listan över GSX-filer som inte känns igen, raden "Two GSX profiles", trafikljuset, sammanfattningsraden, kortets dämpade rad och varningsrad, dialogens infodel, frågan före Remove, regeln om vald fil först i bildmenyn, länktäckningen och uppdateringsnotisen.
+- **En Library-lista** (#32): ett pakets menysektion kommer från dess innehåll, aldrig från dess Library.
+- **Omstart:** en befintlig `userdata.db` från före omtaget ersätts, utan migrering.
+- **Kartan** blir en egen issue efter omtaget, med egna skisser.
+
+### Plan 1 är implementerad (2026-12-09)
+
+Plan 1 (`docs/superpowers/plans/2026-12-08-rework-1-remove.md`) har tagit bort det som fanns av reglerna med utfallet no, med deras kod, tester och texter. Appen skannar nu bara vid start, på F5 och efter en ändring av Libraries, och visar "Scanning…" tills skanningen är klar; en F5 som misslyckas behåller den förra väggen med felet, och felsidan säger "Press F5 to try again.". GSX-mappen läses bara som `.ini`-profiler, och pillret är fortfarande grönt, bärnsten eller rött. Kvar är Rickards manuella kontroll på sim-datorn. Mellanlägen som planerna 2–5 tar hand om, och som inte är fel: External- och Fixed-poster i Community och paket i en sektion som inte är registrerad för sitt Library visas ingenstans förrän plan 3, och deras länkar lämnas som de är; Remove av ett Library skannar fortfarande tills plan 3; flygplanstyper visas ingenstans förrän plan 4; och en gammal `userdata.db` kan stanna på felet om en skadad fil (ett kort på den borttagna fliken Assets), eftersom omtaget börjar om med en ny fil.
+
 ## Komponenter och bedömd svårighet
 
 | Del | Svårighet | Anteckning |

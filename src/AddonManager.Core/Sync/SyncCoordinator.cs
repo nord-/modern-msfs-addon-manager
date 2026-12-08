@@ -7,21 +7,19 @@ using AddonManager.Core.State;
 
 namespace AddonManager.Core.Sync;
 
-/// <param name="Flushed">The result of applying the pending set, <c>Deferred</c> while the sim runs, or <c>null</c> when there was nothing pending. Only data from older versions can be pending: no change is made while the sim runs any more.</param>
 /// <param name="Repaired">The result of re-pointing the links to moved add-ons (decision D10: of Packages that are on, and of Packages that are off but still linked, which Community turns on), or <c>null</c> when none was attempted. Failed or rejected re-points are tried again at the next discovery.</param>
 /// <param name="RepairsWaiting">Links to moved add-ons were left alone because the sim runs; the next discovery re-points them.</param>
-public sealed record StartupOutcome(bool FirstRun, ApplyResult? Flushed, ApplyResult? Repaired = null, bool RepairsWaiting = false);
+public sealed record StartupOutcome(bool FirstRun, ApplyResult? Repaired = null, bool RepairsWaiting = false);
 
 /// <summary>
 /// The sync check at every discovery (spec 7.2 and 12): Community always wins, so every change made outside the app is adopted without
-/// asking. It does not watch the sim any more, so <see cref="OnSimExited"/> is only kept for flushing a pending set stored by older versions.
+/// asking. It does not watch the sim.
 /// </summary>
 public sealed class SyncCoordinator(ChangeApplier applier, ICommunitySource community, IUserStateStore store)
 {
     /// <summary>
     /// Adopts Community: the stored choices follow it (also while the sim runs, since only the user data changes), the snapshot is
-    /// accepted, a pending set from older data is flushed, and the links to moved add-ons are re-pointed (decision D10), which waits while
-    /// the sim runs.
+    /// accepted, and the links to moved add-ons are re-pointed (decision D10), which waits while the sim runs.
     /// </summary>
     public StartupOutcome Start(UserState state, PackageIndex index, Board board)
     {
@@ -33,19 +31,18 @@ public sealed class SyncCoordinator(ChangeApplier applier, ICommunitySource comm
             Reconciler.Adopt(state, current, index);
             applier.AcceptSnapshot(state);
             var (adoptedRepair, adoptedWaiting) = Repair(state, index, Reconciler.StaleRepairs(state, current, index));
-            return new StartupOutcome(true, null, adoptedRepair, adoptedWaiting);
+            return new StartupOutcome(true, adoptedRepair, adoptedWaiting);
         }
 
-        // Diff skips the repair set and pending Packages, so the re-points below never overlap and the pending set is left alone.
+        // Diff skips the repair set, so the re-points below never overlap.
         var repairs = new Dictionary<PackageName, DesiredLink>(Reconciler.StaleRepairs(state, current, index));
         var rows = Reconciler.Diff(state, current, index, NotFoundNames(board), NotShownNames(board));
         foreach (var (name, link) in Reconciler.KeepCommunity(state, rows))
             repairs[name] = link;
         applier.AcceptSnapshot(state);
 
-        var flushed = state.Pending.Count > 0 ? applier.FlushPending(state, index) : null;
         var (repaired, waiting) = Repair(state, index, repairs);
-        return new StartupOutcome(false, flushed, repaired, waiting);
+        return new StartupOutcome(false, repaired, waiting);
     }
 
     /// <summary>
@@ -121,6 +118,4 @@ public sealed class SyncCoordinator(ChangeApplier applier, ICommunitySource comm
 
     /// <summary>The folder Packages the board shows as Not shown: the app never re-points their stale links (spec 7.4).</summary>
     private static HashSet<PackageName> NotShownNames(Board board) => [.. board.NotShown.Select(p => p.Name)];
-
-    public ApplyResult OnSimExited(UserState state, PackageIndex index) => applier.FlushPending(state, index);
 }

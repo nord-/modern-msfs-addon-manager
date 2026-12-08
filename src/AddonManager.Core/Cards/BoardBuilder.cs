@@ -108,7 +108,6 @@ public static class BoardBuilder
             [.. cardPackages.SelectMany(p => p.Tags).Concat(designators).Distinct(Names).Order(Names)],
             designators,
             StateOf(cardPackages),
-            packages.Any(p => p.Kind == PackageKind.Folder && facts.State.Pending.Contains(p.Name)),
             [],
             [.. facts.WarningsOf(packages), .. TwoGsxProfileWarnings(gsxAirports)])
         {
@@ -166,7 +165,6 @@ public static class BoardBuilder
         return new Banner(
             Of(EntryClass.Broken),
             Of(EntryClass.Stray),
-            state.Pending.Count,
             provisionalCards,
             [.. summaries.Values
                 .Where(s => s.Presence == Presence.Unreadable

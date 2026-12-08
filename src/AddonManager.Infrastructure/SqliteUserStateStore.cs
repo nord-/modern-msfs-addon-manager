@@ -50,13 +50,12 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
         => db.Write(WriteScope.User, (c, tx) =>
         {
             // Children first: foreign keys are on.
-            foreach (var table in new[] { "package", "card_code", "card", "library", "pending", "snapshot_entry", "setting" })
+            foreach (var table in new[] { "package", "card_code", "card", "library", "snapshot_entry", "setting" })
                 Run(c, tx, $"DELETE FROM {table}");
 
             InsertLibraries(c, tx, state);
             InsertCards(c, tx, state);
             InsertPackages(c, tx, state);
-            InsertPending(c, tx, state);
             InsertSnapshot(c, tx, state);
             InsertSettings(c, tx, state);
             return 0;
@@ -88,9 +87,6 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
             state.Packages[package] = state.Packages[package] with { CardId = null };
         foreach (var package in state.Profiles.Keys.ToList().Where(k => state.Profiles[k].CardId is { } id && !onCards.Contains(id)))
             state.Profiles[package] = state.Profiles[package] with { CardId = null };
-
-        foreach (var name in Rows(c, "SELECT name FROM pending", r => r.GetString(0)))
-            state.Pending.Add(new PackageName(name));
 
         if (settings.GetValueOrDefault(SnapshotAcceptedKey) == "1")
         {
@@ -224,17 +220,6 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
                 Set(cmd, "$memo", package.Memo is null ? null : JsonSerializer.Serialize(package.Memo, Json));
                 cmd.ExecuteNonQuery();
             }
-        }
-    }
-
-    private static void InsertPending(SqliteConnection c, SqliteTransaction tx, UserState state)
-    {
-        using var cmd = Command(c, tx, "INSERT INTO pending(name_key, name) VALUES ($key, $name)");
-        foreach (var name in state.Pending)
-        {
-            Set(cmd, "$key", name.Value.ToUpperInvariant());
-            Set(cmd, "$name", name.Value);
-            cmd.ExecuteNonQuery();
         }
     }
 

@@ -441,7 +441,7 @@ public sealed class ScanServiceTests : IDisposable
         => db.Read(c =>
         {
             var text = new System.Text.StringBuilder();
-            foreach (var table in new[] { "library", "card", "card_code", "package", "pending", "snapshot_entry", "setting" })
+            foreach (var table in new[] { "library", "card", "card_code", "package", "snapshot_entry", "setting" })
             {
                 using var cmd = c.CreateCommand();
                 cmd.CommandText = $"SELECT * FROM {table}";

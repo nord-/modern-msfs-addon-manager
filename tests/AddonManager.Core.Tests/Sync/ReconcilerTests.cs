@@ -181,14 +181,6 @@ public class ReconcilerTests
     }
 
     [Fact]
-    public void Pending_packages_are_silent()
-    {
-        state.Pending.Add(A);
-
-        Assert.Empty(Diff(J(a)));
-    }
-
-    [Fact]
     public void Moved_package_that_is_off_gives_a_moved_row_to_the_new_location()
     {
         state.SetOn(M, false);
@@ -217,15 +209,6 @@ public class ReconcilerTests
 
         Assert.Empty(Diff(MovedLink));
         Assert.Equal([M], Reconciler.StaleRepairs(state, Classify(MovedLink), index).Keys);
-    }
-
-    [Fact]
-    public void A_pending_package_is_not_repaired()
-    {
-        state.SetOn(M, true);
-        state.Pending.Add(M);
-
-        Assert.Empty(Reconciler.StaleRepairs(state, Classify(MovedLink), index));
     }
 
     [Fact]

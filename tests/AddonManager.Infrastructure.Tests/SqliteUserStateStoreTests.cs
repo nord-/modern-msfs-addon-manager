@@ -94,7 +94,6 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         state.Packages[new("Acme")] = new PackageState(true, @"C:\Sim\B\Acme") { CardId = 4, Section = Category.Scenery, Memo = Memo() };
         state.Packages[new("Off")] = new PackageState(false);
         state.Profiles[new("LPMA-x.ini")] = new PackageState(true, @"C:\gsx\x.ini") { CardId = 5, Section = Category.Scenery, Memo = Memo() };
-        state.Pending.Add(new("Acme"));
         state.Content.AirportThreshold = 7;
         state.Content.AddStopWord("ZZZ");
         state.Content.AddExclusionPattern("excl-*");
@@ -132,7 +131,6 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         Assert.True(Memo().SameAs(profile.Memo));
         Assert.Contains("excl-*", loaded.Content.AddedExclusionPatterns);
         Assert.Contains("navigraph-navdata*", loaded.Content.RemovedExclusionPatterns);
-        Assert.Contains(new PackageName("Acme"), loaded.Pending);
         Assert.Equal(7, loaded.Content.AirportThreshold);
         Assert.Contains("ZZZ", loaded.Content.AddedStopWords);
         Assert.Contains(new PackageName("Opt"), loaded.Content.OptedIn);

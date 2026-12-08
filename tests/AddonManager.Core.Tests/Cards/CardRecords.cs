@@ -14,5 +14,5 @@ public static class CardRecords
 
     /// <summary>A card of the given Packages.</summary>
     public static Card Card(params CardPackage[] packages) => new(
-        1, null, Category.Scenery, CardTab.Airports, "Card", null, [], [], null, packages, [], [], CardState.On, false, [], []);
+        1, null, Category.Scenery, CardTab.Airports, "Card", null, [], [], null, packages, [], [], CardState.On, [], []);
 }

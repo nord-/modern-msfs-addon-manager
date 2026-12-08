@@ -138,20 +138,6 @@ public sealed class CardStatusTests
         Assert.Equal(@"Locked — External link to D:\Ext\ex", PackageOf(board, "ex").DisabledReason);
     }
 
-    [Fact]
-    public void A_card_with_a_pending_package_is_pending()
-    {
-        var w = NewWorld();
-        w.Add(Scenery("pkg-a", ["EHAM"]));
-        w.Add(Scenery("pkg-b", ["EHRD"]));
-        w.State.Pending.Add(Name("pkg-a"));
-
-        var board = Wall(w);
-
-        Assert.True(CardOf(board, "pkg-a").Pending);
-        Assert.False(CardOf(board, "pkg-b").Pending);
-    }
-
     // ---- built-in parts and Replaces built-in ----
 
     [Fact]
@@ -371,7 +357,7 @@ public sealed class CardStatusTests
     }
 
     [Fact]
-    public void The_banner_lists_broken_and_stray_entries_and_counts_pending()
+    public void The_banner_lists_broken_and_stray_entries()
     {
         var w = NewWorld();
         foreach (var name in new[] { "gone-b", "gone-a" })
@@ -383,15 +369,12 @@ public sealed class CardStatusTests
 
         w.Stray("zz.txt");
         w.Stray("aa.txt");
-        w.State.Pending.Add(Name("p1"));
-        w.State.Pending.Add(Name("p2"));
 
         var banner = Wall(w).Banner;
 
         Assert.Equal(["gone-a", "gone-b"], banner.Broken.Select(e => e.Entry.Name));
         Assert.All(banner.Broken, e => Assert.Equal(EntryClass.Broken, e.Class));
         Assert.Equal(["aa.txt", "zz.txt"], banner.Stray.Select(e => e.Entry.Name));
-        Assert.Equal(2, banner.Pending);
     }
 
     [Fact]

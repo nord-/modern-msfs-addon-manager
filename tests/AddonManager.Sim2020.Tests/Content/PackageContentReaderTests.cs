@@ -89,24 +89,6 @@ public sealed class PackageContentReaderTests : IDisposable
         Assert.Equal([@"GSX-Profile-EPKK\epkk-x.ini", @"GSX-Profile-EPKK\epkk-x.py"], content.GsxFiles);
     }
 
-    private static readonly DateTime Old = new(2019, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-
-    /// <summary>Pushes the creation and write time of the folder and everything below it into the past.</summary>
-    private static void MakeAllOld(string pkg)
-    {
-        foreach (var file in Directory.EnumerateFiles(pkg, "*", SearchOption.AllDirectories))
-        {
-            File.SetCreationTimeUtc(file, Old);
-            File.SetLastWriteTimeUtc(file, Old);
-        }
-
-        foreach (var dir in Directory.EnumerateDirectories(pkg, "*", SearchOption.AllDirectories).Append(pkg))
-        {
-            Directory.SetCreationTimeUtc(dir, Old);
-            Directory.SetLastWriteTimeUtc(dir, Old);
-        }
-    }
-
     private PackageContent Read(string pkg) => _reader.Read(Target(pkg), _reader.ReadMarker(pkg)!)!;
 
     [Fact]

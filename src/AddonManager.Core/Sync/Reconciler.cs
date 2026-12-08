@@ -40,13 +40,13 @@ public static class Reconciler
     }
 
     /// <summary>
-    /// The links to repair without asking (decision D10): every Package that is on, not pending, and whose entry is Stale (its link
+    /// The links to repair without asking (decision D10): every Package that is on and whose entry is Stale (its link
     /// points where the add-on used to be), re-pointed at its active copy.
     /// <see cref="Diff"/> gives these Packages no row of any reason.
     /// </summary>
     public static IReadOnlyDictionary<PackageName, DesiredLink> StaleRepairs(UserState state, IReadOnlyList<ClassifiedEntry> current, PackageIndex index)
         => index.Names
-            .Where(n => state.IsOn(n) && !state.Pending.Contains(n))
+            .Where(n => state.IsOn(n))
             .OrderBy(n => n.Value, StringComparer.OrdinalIgnoreCase)
             .Select(n => (Name: n, Copy: MovedCopy(state, n, PackageFacts.EntryFor(current, n), index)))
             .Where(r => r.Copy is not null)
@@ -75,8 +75,7 @@ public static class Reconciler
         var rows = new List<SyncRow>();
         foreach (var name in index.Names.Union(notFound).OrderBy(n => n.Value, StringComparer.OrdinalIgnoreCase))
         {
-            if (state.Pending.Contains(name)
-                || repairs.ContainsKey(name)
+            if (repairs.ContainsKey(name)
                 || PackageFacts.IsLibraryNotFound(state, name, index, current))
                 continue;
 

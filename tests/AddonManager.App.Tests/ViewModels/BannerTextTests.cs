@@ -71,9 +71,6 @@ public sealed class BannerTextTests
     public void A_missing_gsx_folder_is_a_line() => Assert.Equal([@"GSX folder missing: C:\GSX"], Lines(EmptyBanner with { GsxFolderMissing = true }));
 
     [Fact]
-    public void Pending_changes_are_counted() => Assert.Equal(["3 changes wait for the next sim start"], Lines(EmptyBanner with { Pending = 3 }));
-
-    [Fact]
     public void Lines_come_in_order()
     {
         var banner = EmptyBanner with
@@ -83,7 +80,6 @@ public sealed class BannerTextTests
             LibrariesNotFound = [new LibraryRoot(@"D:\A", [Category.Scenery])],
             Unreadable = [new PackageName("u")],
             GsxFolderMissing = true,
-            Pending = 1,
         };
 
         Assert.Equal(
@@ -96,7 +92,6 @@ public sealed class BannerTextTests
                 "Unreadable: u",
                 "1 package is on but not shown: n",
                 @"GSX folder missing: C:\GSX",
-                "1 changes wait for the next sim start",
             ],
             BannerText.Lines(banner, new ScanProgress(1, 2, null), "Disk full", Gsx, linksWaiting: true));
     }

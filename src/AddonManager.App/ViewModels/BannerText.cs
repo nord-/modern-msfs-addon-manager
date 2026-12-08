@@ -29,8 +29,6 @@ public static class BannerText
             lines.Add($"{banner.OnButNotShown.Count} packages are on but not shown: " + string.Join(", ", banner.OnButNotShown.Select(n => n.Value)));
         if (banner.GsxFolderMissing)
             lines.Add($"GSX folder missing: {gsxFolder}");
-        if (banner.Pending > 0)
-            lines.Add($"{banner.Pending} changes wait for the next sim start");
         return lines;
     }
 }

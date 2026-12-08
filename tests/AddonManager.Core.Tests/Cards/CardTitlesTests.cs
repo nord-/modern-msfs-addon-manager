@@ -92,7 +92,6 @@ public class CardTitlesTests
             [],
             [],
             CardState.Off,
-            false,
             [],
             []);
     }

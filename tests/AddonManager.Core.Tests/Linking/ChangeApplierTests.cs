@@ -217,7 +217,6 @@ public class ChangeApplierTests
     private static string Fingerprint(UserState s)
         => string.Join('|',
             s.Packages.OrderBy(p => p.Key.Value).Select(p => $"{p.Key}:{s.IsOn(p.Key)}:{p.Value.ActiveCopyPath}")
-                .Concat(s.Pending.Select(p => $"pending:{p}").Order())
                 .Concat(s.Snapshot!.Select(e => $"snap:{e.Name}:{e.Target}")));
 
     [Fact]
@@ -246,62 +245,6 @@ public class ChangeApplierTests
         Assert.Empty(fs.Calls);
         Assert.False(state.IsOn(Pkg));
         Assert.Empty(r.Applied);
-    }
-
-    [Fact]
-    public void Pending_survives_a_restart_and_is_applied_once()
-    {
-        state.SetOn(Pkg, true);
-        state.Pending.Add(Pkg);
-        store.Save(state);
-
-        var first = store.Load();
-        NewApplier().FlushPending(first, index);
-        var second = store.Load();
-        Assert.Empty(second.Pending);
-        NewApplier().FlushPending(second, index);
-
-        Assert.Single(fs.Calls);
-    }
-
-    [Fact]
-    public void FlushPending_while_the_sim_runs_is_still_deferred()
-    {
-        state.Pending.Add(Pkg);
-        state.SetOn(Pkg, true);
-        sim.IsRunning = true;
-
-        Assert.True(applier.FlushPending(state, index).Deferred);
-        Assert.Empty(fs.Calls);
-        Assert.Contains(Pkg, state.Pending);
-    }
-
-    [Fact]
-    public void Pending_for_an_offline_package_stays_pending()
-    {
-        var offlinePkg = new PackageName("offline");
-        state.SetOn(offlinePkg, true, @"E:\Addons\offline");
-        state.Pending.Add(offlinePkg);
-
-        var r = applier.FlushPending(state, index);
-
-        Assert.Equal(RejectReason.Offline, r.Rejected.Single().Reason);
-        Assert.Contains(offlinePkg, state.Pending);
-        Assert.Empty(fs.Calls);
-    }
-
-    [Fact]
-    public void NameTaken_at_flush_time_turns_the_choice_off_and_reports_it()
-    {
-        state.SetOn(Pkg, true);
-        state.Pending.Add(Pkg);
-        community.AddDirectory("pkg", hasManifest: true);
-
-        var r = applier.FlushPending(state, index);
-
-        Assert.False(state.IsOn(Pkg));
-        Assert.Equal(RejectReason.NameTaken, r.Rejected.Single().Reason);
-        Assert.Empty(state.Pending);
     }
 
     [Fact]
@@ -368,20 +311,6 @@ public class ChangeApplierTests
 
         Assert.Equal(["other"], state.Snapshot!.Select(s => s.Name));
         Assert.Equal(1, store.SaveCount);
-    }
-
-    [Fact]
-    public void A_failed_link_at_flush_time_stays_pending_and_keeps_its_choice()
-    {
-        state.SetOn(Pkg, true);
-        state.Pending.Add(Pkg);
-        fs.FailOn("pkg");
-
-        var r = applier.FlushPending(state, index);
-
-        Assert.Equal(Pkg, r.Failed.Single().Package);
-        Assert.Contains(Pkg, state.Pending);
-        Assert.True(state.IsOn(Pkg));
     }
 
     [Fact]

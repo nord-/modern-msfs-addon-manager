@@ -54,7 +54,6 @@ public sealed record Card(
     IReadOnlyList<string> Tags,
     IReadOnlyList<string> TypeDesignators,
     CardState State,
-    bool Pending,
     IReadOnlyList<BuiltInPart> BuiltIns,
     IReadOnlyList<CardWarning> Warnings)
 {

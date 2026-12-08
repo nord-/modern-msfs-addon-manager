@@ -33,7 +33,6 @@ public sealed record BuiltInPart(PackageName Name, string DisplayName, AirportCo
 public sealed record Banner(
     IReadOnlyList<ClassifiedEntry> Broken,
     IReadOnlyList<ClassifiedEntry> Stray,
-    int Pending,
     int Provisional,
     IReadOnlyList<PackageName> Unreadable,
     IReadOnlyList<LibraryRoot> LibrariesNotFound)

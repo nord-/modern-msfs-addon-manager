@@ -36,7 +36,7 @@ public class SyncCoordinatorTests
         coordinator = new SyncCoordinator(applier, community, store);
     }
 
-    private static readonly Board NoBoard = new([], [], new Banner([], [], 0, 0, [], []));
+    private static readonly Board NoBoard = new([], [], new Banner([], [], 0, [], []));
 
     private bool StoredOn(PackageName name) => store.Load().IsOn(name);
 
@@ -147,55 +147,6 @@ public class SyncCoordinatorTests
         Assert.False(state.IsOn(Esgg));
         Assert.Equal(@"D:\Elsewhere\esgg", community.TargetOf("esgg"));
         Assert.Empty(fs.Calls);
-    }
-
-    [Fact]
-    public void Pending_from_a_previous_session_is_applied_once_at_start()
-    {
-        coordinator.Start(state, index);
-        SeedPending();
-
-        var reloaded = store.Load();
-        var o = coordinator.Start(reloaded, index);
-        coordinator.Start(store.Load(), index);
-
-        Assert.Equal([Pkg], o.Flushed!.Applied);
-        Assert.Single(fs.Calls);
-        Assert.Empty(store.Load().Pending);
-    }
-
-    [Fact]
-    public void Start_while_the_sim_runs_reports_pending_as_deferred()
-    {
-        coordinator.Start(state, index);
-        SeedPending();
-        sim.IsRunning = true;
-
-        var o = coordinator.Start(state, index);
-
-        Assert.True(o.Flushed!.Deferred);
-        Assert.Empty(fs.Calls);
-        Assert.Null(coordinator.Start(new UserState { Snapshot = [] }, index).Flushed);
-    }
-
-    [Fact]
-    public void Sim_exit_flushes_pending()
-    {
-        coordinator.Start(state, index);
-        SeedPending();
-
-        coordinator.OnSimExited(state, index);
-
-        Assert.Single(fs.Calls);
-        Assert.Empty(state.Pending);
-    }
-
-    /// <summary>Older data can hold a pending change; nothing creates one any more.</summary>
-    private void SeedPending()
-    {
-        state.SetOn(Pkg, true);
-        state.Pending.Add(Pkg);
-        store.Save(state);
     }
 
     private const string OldM = @"C:\Sim\Addons\m";
@@ -773,7 +724,7 @@ public class SyncCoordinatorTests
 /// <summary>Most coordinator tests have no content scan: they pass a board with no Not found Packages.</summary>
 internal static class SyncCoordinatorTestExtensions
 {
-    private static readonly Board NoBoard = new([], [], new Banner([], [], 0, 0, [], []));
+    private static readonly Board NoBoard = new([], [], new Banner([], [], 0, [], []));
 
     public static StartupOutcome Start(this SyncCoordinator coordinator, UserState state, PackageIndex index)
         => coordinator.Start(state, index, NoBoard);

@@ -390,7 +390,6 @@ public sealed class GsxProfileTests
         var state = new UserState();
         var name = new PackageName("lpma");
         state.SetOn(name, true);
-        state.Pending.Add(name);
         state.Content.OptedIn.Add(name);
         var card = state.NewCard(Category.Scenery, CardTab.Airports, [], World.Now);
         state.SetCard(Profile("lpma"), card.Id);
@@ -400,7 +399,6 @@ public sealed class GsxProfileTests
 
         Assert.Empty(state.Profiles);
         Assert.True(state.IsOn(name));
-        Assert.Contains(name, state.Pending);
         Assert.Contains(name, state.Content.OptedIn);
         Assert.Equal([Folder("lpma")], state.PackagesOn(card.Id));
         Assert.Single(state.Cards);

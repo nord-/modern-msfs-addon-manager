@@ -50,7 +50,6 @@ public sealed class PackageRemoverTests
     public void Remove_forgets_a_not_found_package_and_removes_its_broken_link()
     {
         NotFoundPackage();
-        w.State.Pending.Add(Eham.Name);
 
         Remove();
 
@@ -59,7 +58,6 @@ public sealed class PackageRemoverTests
         Assert.Equal(@"C:\MSFS\Community\eham-x", call.LinkPath);
         Assert.False(community.Has("eham-x"));
         Assert.DoesNotContain(Eham.Name, w.State.Packages.Keys);
-        Assert.DoesNotContain(Eham.Name, w.State.Pending);
         Assert.Empty(w.State.Cards);
         var saved = store.Load();
         Assert.Empty(saved.Packages);

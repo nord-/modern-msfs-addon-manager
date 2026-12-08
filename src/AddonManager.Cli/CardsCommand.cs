@@ -83,7 +83,7 @@ internal static class CardsCommand
             output.WriteLine($"GSX files not recognised ({board.GsxNotRecognised.Count}): {string.Join(", ", board.GsxNotRecognised)}");
 
         var banner = board.Banner;
-        output.WriteLine($"Community: {banner.Broken.Count} Broken, {banner.Stray.Count} Stray; pending {banner.Pending}");
+        output.WriteLine($"Community: {banner.Broken.Count} Broken, {banner.Stray.Count} Stray");
         foreach (var library in banner.LibrariesNotFound)
             output.WriteLine($"Library not found: {library.Path}");
         if (banner.GsxFolderMissing)
@@ -112,8 +112,6 @@ internal static class CardsCommand
                 line += $"  GSX {MarkText(card.Gsx)}";
             if (card.BuiltIns.Count > 0)
                 line += "  Built-in";
-            if (card.Pending)
-                line += "  Next sim start";
             foreach (var warning in card.Warnings)
                 line += $"  ! {WarningText(warning.Kind)}: {(warning.Kind == WarningKind.TwoGsxProfiles ? warning.Code : warning.Package)}";
             o.WriteLine(line);

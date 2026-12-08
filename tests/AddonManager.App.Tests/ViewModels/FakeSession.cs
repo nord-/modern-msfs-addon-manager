@@ -238,7 +238,6 @@ internal static class Boards
         string[]? codes = null,
         string? image = null,
         CardState state = CardState.On,
-        bool pending = false,
         string[]? packages = null,
         string[]? designators = null,
         IReadOnlyList<BuiltInPart>? builtIns = null,
@@ -257,11 +256,10 @@ internal static class Boards
             [],
             designators ?? [],
             state,
-            pending,
             builtIns ?? [],
             warnings ?? []);
 
-    public static Banner EmptyBanner { get; } = new([], [], 0, 0, [], []);
+    public static Banner EmptyBanner { get; } = new([], [], 0, [], []);
 
     public static Board Board(params Card[] cards) => new(cards, [], EmptyBanner);
 

@@ -18,7 +18,7 @@ public enum MenuSection { Scenery, Aircraft, Other, Settings }
 /// </summary>
 public sealed partial class MainViewModel : ObservableObject
 {
-    public const string RetryHintText = "The app tries again when Community or a Library changes, or when you press F5.";
+    public const string RetryHintText = "Press F5 to try again.";
 
     private readonly IAppSession session;
     private readonly Action<Action> post;
@@ -250,9 +250,9 @@ public sealed partial class MainViewModel : ObservableObject
         sessionLines = BannerText.Lines(board?.Banner, view.Progress, view.Error, gsxFolder, view.LinksWaiting);
         UpdateBanner();
         Phase = view.Phase;
-        if (boardChanged && CardDialog is { } dialog && !dialog.Update(lastBoard!))
+        if (CardDialog is { } dialog && (view.Phase != SessionPhase.Ready || (boardChanged && !dialog.Update(lastBoard!))))
         {
-            // The card is gone: its unsaved name is dropped, so the unloading name box must not send it.
+            // A scan hides the wall, or the card is gone: the unsaved name is dropped, so the unloading name box must not send it.
             dialog.Detach();
             CardDialog = null;
         }

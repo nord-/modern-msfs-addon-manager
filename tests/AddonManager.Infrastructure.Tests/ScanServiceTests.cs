@@ -182,7 +182,7 @@ public sealed class ScanServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Concurrent_requests_coalesce_into_one_follow_up_run()
+    public async Task A_call_during_a_run_joins_it()
     {
         reader.Gate = new SemaphoreSlim(0);
         var first = service.RunAsync(state, false);
@@ -191,42 +191,11 @@ public sealed class ScanServiceTests : IDisposable
         reader.Gate.Release(int.MaxValue);
         await Bounded(Task.WhenAll(first, second, third));
 
-        Assert.Same(second, third);
-        Assert.NotSame(first, second);
-        Assert.Equal(2 * TargetCount, reader.MarkerCalls);   // two runs
-        Assert.Equal(2 * TargetCount, reader.ReadCalls);     // empty cache, then a full follow-up: nothing reused
-        Assert.Equal(1, reader.MaxConcurrentMarkerCalls);    // never two runs at once
-        Assert.Equal(2, cache.LoadCount);
-    }
-
-    [Fact]
-    public async Task Queued_run_is_full_if_any_caller_asked_for_it()
-    {
-        reader.Gate = new SemaphoreSlim(0);
-        var first = service.RunAsync(state, false);
-        var second = service.RunAsync(state, true);
-        var third = service.RunAsync(state, false);
-        reader.Gate.Release(int.MaxValue);
-        await Bounded(Task.WhenAll(first, second, third));
-
-        Assert.Same(second, third);
-        Assert.Equal(2 * TargetCount, reader.ReadCalls);
-    }
-
-    [Fact]
-    public async Task Queued_run_reuses_unchanged_content_when_nobody_asked_for_full()
-    {
-        FixSections("p1", "p2", "p3");
-        reader.Gate = new SemaphoreSlim(0);
-        var first = service.RunAsync(state, false);
-        var second = service.RunAsync(state, false);
-        var third = service.RunAsync(state, false);
-        reader.Gate.Release(int.MaxValue);
-        await Bounded(Task.WhenAll(first, second, third));
-
-        Assert.Equal(2 * TargetCount, reader.MarkerCalls);
-        Assert.Equal(TargetCount, reader.ReadCalls);
-        Assert.Equal(TargetCount, (await second).Content.Reused);
+        Assert.Same(first, second);
+        Assert.Same(first, third);
+        Assert.Equal(TargetCount, reader.MarkerCalls);   // one run
+        Assert.Equal(1, reader.MaxConcurrentMarkerCalls);
+        Assert.Equal(1, cache.LoadCount);
     }
 
     private void FixSections(params string[] names)
@@ -296,42 +265,6 @@ public sealed class ScanServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Follow_up_run_uses_the_last_callers_state()
-    {
-        Package("libB", "only-in-b");
-        var stateA = state;
-        var stateB = StateWith(LibPath("lib"), LibPath("libB"));
-        reader.Gate = new SemaphoreSlim(0);
-
-        var first = service.RunAsync(stateA, false);
-        var second = service.RunAsync(stateA, false);
-        var third = service.RunAsync(stateB, false);
-        reader.Gate.Release(int.MaxValue);
-        await Bounded(Task.WhenAll(first, second, third));
-
-        Assert.Same(second, third);
-        Assert.Contains("only-in-b", Names(await third));
-        Assert.DoesNotContain("only-in-b", Names(await first));
-    }
-
-    [Fact]
-    public async Task Follow_up_run_uses_the_last_callers_callbacks()
-    {
-        var secondCalled = false;
-        var thirdCalled = false;
-        reader.Gate = new SemaphoreSlim(0);
-
-        var first = service.RunAsync(state, false);
-        var second = service.RunAsync(state, false, new ScanCallbacks(OnDiscovered: _ => secondCalled = true));
-        var third = service.RunAsync(state, false, new ScanCallbacks(OnDiscovered: _ => thirdCalled = true));
-        reader.Gate.Release(int.MaxValue);
-        await Bounded(Task.WhenAll(first, second, third));
-
-        Assert.False(secondCalled);
-        Assert.True(thirdCalled);
-    }
-
-    [Fact]
     public async Task Cancelling_one_caller_does_not_cancel_the_shared_run()
     {
         reader.Gate = new SemaphoreSlim(0);
@@ -339,14 +272,12 @@ public sealed class ScanServiceTests : IDisposable
 
         var first = service.RunAsync(state, false);
         var second = service.RunAsync(state, false, null, cancel.Token);
-        var third = service.RunAsync(state, false);
         cancel.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Bounded(second));
         reader.Gate.Release(int.MaxValue);
 
-        Assert.NotNull(await Bounded(third));
-        await Bounded(first);
-        Assert.Equal(2 * TargetCount, reader.MarkerCalls);   // the follow-up still ran to the end
+        Assert.NotNull(await Bounded(first));
+        Assert.Equal(TargetCount, reader.MarkerCalls);   // the run still ran to the end
     }
 
     [Fact]
@@ -362,7 +293,7 @@ public sealed class ScanServiceTests : IDisposable
         reader.Gate.Release(int.MaxValue);
 
         Assert.NotNull(await Bounded(sharer));
-        Assert.Equal(2 * TargetCount, reader.MarkerCalls);
+        Assert.Equal(TargetCount, reader.MarkerCalls);
     }
 
     [Fact]
@@ -385,50 +316,27 @@ public sealed class ScanServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Changing_state_after_queueing_does_not_affect_the_queued_run()
-    {
-        Package("libB", "only-in-b");
-        var stateB = StateWith(LibPath("libB"));
-        reader.Gate = new SemaphoreSlim(0);
-
-        var first = service.RunAsync(state, false);
-        var third = service.RunAsync(stateB, false);
-        stateB.Libraries.Clear();
-        reader.Gate.Release(int.MaxValue);
-        await Bounded(first);
-
-        Assert.Contains("only-in-b", Names(await Bounded(third)));
-    }
-
-    [Fact]
-    public async Task A_faulted_run_releases_the_slot_and_the_queued_run_still_runs()
+    public async Task A_faulted_run_releases_the_slot()
     {
         reader.ThrowOnFirstMarker(new InvalidOperationException());
-        reader.Gate = new SemaphoreSlim(0);
 
-        var first = service.RunAsync(state, false);
-        var second = service.RunAsync(state, false);
-        reader.Gate.Release(int.MaxValue);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Bounded(service.RunAsync(state, false)));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Bounded(first));
-        Assert.NotNull(await Bounded(second));
         Assert.NotNull(await Bounded(service.RunAsync(state, false)));
     }
 
     [Fact]
     public async Task A_faulted_run_faults_every_caller_that_shares_it()
     {
+        reader.ThrowOnFirstMarker(new InvalidOperationException());
         reader.Gate = new SemaphoreSlim(0);
         var first = service.RunAsync(state, false);
         var second = service.RunAsync(state, false);
-        // The queued run fails on its first marker: the last caller's callback arms the failure when discovery is done.
-        var third = service.RunAsync(state, false, new ScanCallbacks(OnDiscovered: _ => reader.ThrowOnFirstMarker(new InvalidOperationException())));
         reader.Gate.Release(int.MaxValue);
 
-        await Bounded(first);
-        Assert.Same(second, third);
+        Assert.Same(first, second);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Bounded(first));
         await Assert.ThrowsAsync<InvalidOperationException>(() => Bounded(second));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Bounded(third));
     }
 
     [Fact]
@@ -600,7 +508,7 @@ public sealed class ScanServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Dispose_cancels_the_run_in_progress_and_the_queued_one()
+    public async Task Dispose_cancels_the_run_in_progress()
     {
         reader.Gate = new SemaphoreSlim(0);
         var first = service.RunAsync(state, false);

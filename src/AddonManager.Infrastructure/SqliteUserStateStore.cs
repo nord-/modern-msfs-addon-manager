@@ -18,7 +18,6 @@ namespace AddonManager.Infrastructure;
 public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
 {
     private const string NextCardIdKey = "next_card_id";
-    private const string ContentPassKey = "content_pass_completed";
     private const string PackagesRootKey = "packages_root";
     private const string ContentKey = "content";
     private const string SnapshotAcceptedKey = "snapshot_accepted";
@@ -102,7 +101,6 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
                 r.IsDBNull(3) ? null : r.GetInt64(3) != 0))];
         }
 
-        state.ContentPassCompleted = settings.GetValueOrDefault(ContentPassKey) == "1";
         state.PackagesRoot = settings.GetValueOrDefault(PackagesRootKey);
         if (settings.TryGetValue(ContentKey, out var content))
             state.Content = JsonSerializer.Deserialize<ContentSettings>(content, Json) ?? throw Damaged("The content settings are empty.");
@@ -266,7 +264,6 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
         }
 
         Put(NextCardIdKey, state.NextCardId.ToString(CultureInfo.InvariantCulture));
-        Put(ContentPassKey, state.ContentPassCompleted ? "1" : "0");
         Put(PackagesRootKey, state.PackagesRoot);
         Put(ContentKey, JsonSerializer.Serialize(state.Content, Json));
         Put(SnapshotAcceptedKey, state.Snapshot is null ? null : "1");

@@ -242,16 +242,4 @@ public sealed class SettlementTests
         Assert.Equal(["A20N", "A320"], Assert.IsType<PackageMemo>(w.State.Packages[Name("plane")].Memo).TypeDesignators);
         Assert.Empty(Assert.IsType<PackageMemo>(w.State.Packages[Name("b")].Memo).TypeDesignators);
     }
-
-    [Fact]
-    public void The_first_content_pass_marker_is_set()
-    {
-        var w = NewWorld();
-        Assert.False(w.State.ContentPassCompleted);
-
-        Assert.True(Settlement.Apply(w.State, w.Input(), World.Now));
-
-        Assert.True(w.State.ContentPassCompleted);
-        Assert.False(Settlement.Apply(w.State, w.Input(), World.Now));
-    }
 }

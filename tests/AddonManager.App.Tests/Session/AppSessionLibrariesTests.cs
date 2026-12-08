@@ -24,14 +24,20 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         return session;
     }
 
-    /// <summary>Waits for the run the change requests. Reading Community takes the session lock, so the run's completion is published when it returns.</summary>
+    /// <summary>Waits for the run the change requests: the change returns with Scanning published, and Ready comes only at the run's end.</summary>
     private static async Task<string?> RunAfterAsync(AppSession session, Func<Task<string?>> change)
     {
-        var before = session.HandledOutcomes;
         var message = await Bounded(change());
-        await Until(() => session.HandledOutcomes > before);
-        session.ReadCommunity();
+        await Until(() => session.Current.Phase == SessionPhase.Ready);
         return message;
+    }
+
+    /// <summary>How many runs started after the first <paramref name="start"/> views: every run publishes Scanning first.</summary>
+    private int RunsSince(int start)
+    {
+        var views = Views();
+        return Enumerable.Range(start, views.Count - start)
+            .Count(i => views[i].Phase == SessionPhase.Scanning && (i == 0 || views[i - 1].Phase != SessionPhase.Scanning));
     }
 
     private static string Fingerprint(UserState state)
@@ -74,7 +80,6 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         machine.Link("b", "Lib2");
         var before = Fingerprint(Reload());
         gatedCache!.Close();
-        var handled = session.HandledOutcomes;
 
         Assert.Null(await Bounded(session.AddLibraryAsync(lib2, Category.Other)));
 
@@ -82,15 +87,31 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         var saved = Reload();
         Assert.True(Holds(saved.Libraries, lib, lib2));
         Assert.Equal(before, Fingerprint(saved));
-        Assert.Equal(handled, session.HandledOutcomes);
+        Assert.Equal(SessionPhase.Scanning, session.Current.Phase);
         gatedCache.Open();
-        await Until(() => session.HandledOutcomes > handled);
-        session.ReadCommunity();
+        await Until(() => session.Current.Phase == SessionPhase.Ready);
 
         Assert.True(Pack(session.Current, "b").On);
         var c = Pack(session.Current, "c");
         Assert.False(c.On);
         Assert.NotNull(session.Current.Board!.CardOf(Pkg("c")));
+    }
+
+    [Fact]
+    public async Task Adding_a_library_shows_scanning_until_its_run_completes()
+    {
+        var lib = machine.AddLibrary();
+        var lib2 = machine.AddLibrary("Lib2");
+        machine.AddPackage("b", "Lib2");
+        var session = await ReadyAsync(NewSession(gateCache: true), Section(lib));
+        gatedCache!.Close();
+
+        Assert.Null(await Bounded(session.AddLibraryAsync(lib2, Category.Other)));
+
+        Assert.Equal(SessionPhase.Scanning, session.Current.Phase);
+        gatedCache.Open();
+        await Until(() => session.Current.Phase == SessionPhase.Ready);
+        Assert.NotNull(session.Current.Board!.CardOf(Pkg("b")));
     }
 
     [Fact]
@@ -118,10 +139,10 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         var lib = machine.AddLibrary();
         machine.AddPackage("a");
         var session = await ReadyAsync(NewSession(), Section(lib));
-        var requested = session.RequestedRuns;
+        var start = Views().Count;
 
         Assert.Null(await Bounded(session.AddLibraryAsync(lib.ToUpperInvariant() + @"\", Category.Other)));
-        Assert.Equal(requested, session.RequestedRuns);
+        Assert.Equal(0, RunsSince(start));
         Assert.Single(session.Current.Libraries);
 
         Assert.Null(await RunAfterAsync(session, () => session.AddLibraryAsync(lib.ToUpperInvariant() + @"\", Category.Aircraft)));
@@ -137,13 +158,13 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         var lib = machine.AddLibrary();
         var session = await ReadyAsync(NewSession(), Section(lib));
         var missing = Path.Combine(machine.Root, "Nope");
-        var requested = session.RequestedRuns;
+        var start = Views().Count;
 
         var message = await Bounded(session.AddLibraryAsync(missing, Category.Other));
 
         Assert.Equal($"The folder can't be read: {missing}", message);
         Assert.True(Holds(Reload().Libraries, lib));
-        Assert.Equal(requested, session.RequestedRuns);
+        Assert.Equal(0, RunsSince(start));
     }
 
     [Fact]
@@ -391,15 +412,14 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         var lib2 = machine.AddLibrary("Lib2");
         machine.AddPackage("a");
         var session = await ReadyAsync(NewSession(), Section(lib), Section(lib2));
-        var requested = session.RequestedRuns;
+        var start = Views().Count;
 
-        var results = await Bounded(Task.WhenAll(session.RemoveLibraryAsync(lib, Category.Other), session.RemoveLibraryAsync(lib, Category.Other)));
+        Assert.Null(await RunAfterAsync(session, () => session.RemoveLibraryAsync(lib, Category.Other)));
+        Assert.Null(await Bounded(session.RemoveLibraryAsync(lib, Category.Other)));
 
-        Assert.All(results, Assert.Null);
         Assert.True(Holds(Reload().Libraries, lib2));
-        await Until(() => session.RequestedRuns == requested + 1);
-        await Task.Delay(100);
-        Assert.Equal(requested + 1, session.RequestedRuns);
+        Assert.Equal(SessionPhase.Ready, session.Current.Phase);
+        Assert.Equal(1, RunsSince(start));
     }
 
     [Fact]
@@ -435,7 +455,7 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         var lib = machine.AddLibrary();
         var lib2 = machine.AddLibrary("Lib2");
         var session = await ReadyAsync(NewSession(flakyStore: true), Section(lib));
-        var requested = session.RequestedRuns;
+        var start = Views().Count;
         var libraries = session.Current.Libraries;
         store!.FailBeginCall = store.BeginCalls + 1;
 
@@ -445,7 +465,7 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         Assert.True(Holds(session.State.Libraries, lib));
         Assert.Same(libraries, session.Current.Libraries);
         Assert.True(Holds(Reload().Libraries, lib));
-        Assert.Equal(requested, session.RequestedRuns);
+        Assert.Equal(0, RunsSince(start));
     }
 
     [Fact]
@@ -454,7 +474,7 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         var lib = machine.AddLibrary();
         var lib2 = machine.AddLibrary("Lib2");
         var session = await ReadyAsync(NewSession(flakyStore: true), Section(lib));
-        var requested = session.RequestedRuns;
+        var start = Views().Count;
         var libraries = session.Current.Libraries;
         store!.ArmSaveFailure(new UserDataException("The disk said no.", machine.DatabaseFile));
 
@@ -464,19 +484,7 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         Assert.True(Holds(session.State.Libraries, lib));
         Assert.Same(libraries, session.Current.Libraries);
         Assert.True(Holds(Reload().Libraries, lib));
-        Assert.Equal(requested, session.RequestedRuns);
-    }
-
-    [Fact]
-    public async Task The_watcher_is_rebuilt_with_the_new_folders_after_the_run()
-    {
-        var lib = machine.AddLibrary();
-        var lib2 = machine.AddLibrary("Lib2");
-        var session = await ReadyAsync(NewSession(), Section(lib));
-
-        Assert.Null(await RunAfterAsync(session, () => session.AddLibraryAsync(lib2, Category.Other)));
-
-        Assert.True(Holds(watchers.All[^1].Libraries.Select(p => new LibraryRoot(p, LibraryRoot.AllSections)), lib, lib2));
+        Assert.Equal(0, RunsSince(start));
     }
 
     [Fact]
@@ -515,199 +523,6 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         Assert.Null(await Bounded(session.RemoveLibraryAsync(machine.AddLibrary(), Category.Other)));
     }
 
-    /// <summary>Every card change the session offers, as a call on one card (the second card is the merge target).</summary>
-    private static IEnumerable<(string Name, Func<Task<string?>> Call)> CardChanges(AppSession session, CardRef card, CardRef other, string package)
-        => new (string Name, Func<Task<string?>> Call)[]
-    {
-        ("Switch", () => session.SwitchCardAsync(card)),
-        ("Remove", () => session.RemoveAsync(card, Pkg(package))),
-        ("Rename", () => session.RenameAsync(card, "New name")),
-        ("SetImage", () => session.SetImageAsync(card, @"C:\Images\home.png")),
-        ("AddCode", async () => (await session.AddCodeAsync(card, "EHGG")).Message),
-        ("RemoveCode", () => session.RemoveCodeAsync(card, Code("EHGG"))),
-        ("Split", () => session.SplitAsync(card, Pkg(package))),
-        ("Merge", () => session.MergeAsync(card, other)),
-        ("MoveToTab", () => session.MoveToTabAsync(card, CardTab.Landscapes)),
-        ("MoveToSection", () => session.MoveToSectionAsync(card, Category.Aircraft)),
-    };
-
-    /// <summary>Two Libraries with Package "a" and "c" in the first and "b" (linked) in the second, a ready session over both, and a closed cache gate.</summary>
-    private async Task<(AppSession Session, string Lib, string Lib2)> ReadyWithGateAsync(bool flakyStore = false)
-    {
-        var lib = machine.AddLibrary();
-        var lib2 = machine.AddLibrary("Lib2");
-        machine.AddPackage("a");
-        machine.AddPackage("c");
-        machine.AddPackage("b", "Lib2");
-        machine.Link("b", "Lib2");
-        var session = await ReadyAsync(NewSession(gateCache: true, flakyStore: flakyStore), Section(lib), Section(lib2));
-        gatedCache!.Close();
-        return (session, lib, lib2);
-    }
-
-    [Fact]
-    public async Task Between_a_change_and_the_next_discovery_every_card_change_is_refused_and_the_board_is_not_republished()
-    {
-        var (session, _, lib2) = await ReadyWithGateAsync();
-        var card = CardRef.Of(CardOf(session.Current, "a"));
-        var other = CardRef.Of(CardOf(session.Current, "c"));
-        var board = session.Current.Board;
-        var handled = session.HandledOutcomes;
-
-        Assert.Null(await Bounded(session.RemoveLibraryAsync(lib2, Category.Other)));
-
-        await Until(() => gatedCache!.Waiting > 0);
-        foreach (var (name, call) in CardChanges(session, card, other, "a"))
-            Assert.True(AppSession.LibrariesUpdatingText == await Bounded(call()), $"{name} was not refused.");
-        Assert.Same(board, session.Current.Board);
-
-        gatedCache!.Open();
-        await Until(() => session.HandledOutcomes > handled);
-        session.ReadCommunity();
-        Assert.Null(await Bounded(session.SwitchCardAsync(CardRef.Of(CardOf(session.Current, "a")))));
-    }
-
-    [Fact]
-    public async Task The_card_dialogs_edits_get_the_gate_text_and_nothing_throws()
-    {
-        var (session, _, lib2) = await ReadyWithGateAsync();
-        var card = CardRef.Of(CardOf(session.Current, "a"));
-
-        Assert.Null(await Bounded(session.RemoveLibraryAsync(lib2, Category.Other)));
-
-        Assert.Equal(AppSession.LibrariesUpdatingText, await Bounded(session.RenameAsync(card, "Home")));
-        gatedCache!.Open();
-    }
-
-    [Fact]
-    public async Task A_run_held_open_across_a_remove_completes_without_settling_or_publishing_and_the_queued_run_does_the_work()
-    {
-        var lib = machine.AddLibrary();
-        var lib2 = machine.AddLibrary("Lib2");
-        machine.AddPackage("a");
-        machine.AddPackage("b", "Lib2");
-        machine.Link("b", "Lib2");
-        var session = await ReadyAsync(NewSession(useGate: true), Section(lib), Section(lib2));
-        var handled = session.HandledOutcomes;
-        gated!.Close();
-        var held = session.RescanAsync(false);
-        await Until(() => gated.Waiting > 0);
-
-        Assert.Null(await Bounded(session.RemoveLibraryAsync(lib2, Category.Other)));
-        gated.Open();
-        await Bounded(held);
-        await Until(() => session.HandledOutcomes > handled);
-        session.ReadCommunity();
-
-        var b = Pack(session.Current, "b");
-        Assert.Equal(LockReason.HeldByEntry, b.Lock);
-        Assert.Equal(EntryClass.External, b.Holder?.Class);
-        Assert.Equal(handled + 1, session.HandledOutcomes);
-    }
-
-    [Fact]
-    public async Task A_discovery_from_an_outdated_list_is_discarded()
-    {
-        var lib = machine.AddLibrary();
-        var lib2 = machine.AddLibrary("Lib2");
-        machine.AddPackage("a");
-        machine.AddPackage("b");
-        machine.Link("b");
-        var session = await ReadyAsync(NewSession(gateCache: true, flakyStore: true), Section(lib), Section(lib2));
-        machine.MovePackage("b", "Lib", "Lib2");
-        var community = machine.ListCommunity();
-        var oldBoard = session.Current.Board;
-        var handled = session.HandledOutcomes;
-        var start = Views().Count;
-        gatedCache!.Close();
-        watchers.All[^1].Raise();
-        await Until(() => gatedCache.Waiting > 0);
-
-        Assert.Null(await Bounded(session.RemoveLibraryAsync(lib2, Category.Other)));
-        var begun = store!.BeginCalls;
-        gatedCache.Open();
-        await Until(() => session.HandledOutcomes > handled);
-        session.ReadCommunity();
-
-        Assert.Equal(community, machine.ListCommunity());
-        Assert.Equal(handled + 1, session.HandledOutcomes);
-        // Only the queued run's steps: Start, its snapshot acceptance and the settlement, one save scope each.
-        Assert.Equal(begun + 3, store.BeginCalls);
-        var boards = Views().Skip(start).Select(v => v.Board).Where(b => !ReferenceEquals(b, oldBoard)).Distinct().Count();
-        Assert.InRange(boards, 1, 2);
-    }
-
-    [Fact]
-    public async Task An_add_followed_at_once_by_a_remove_of_the_same_folder_adopts_and_repairs_nothing_in_it()
-    {
-        var (lib, lib2) = MovedAddOn("s");
-        machine.AddPackage("b", "Lib2");
-        machine.Link("b", "Lib2");
-        var session = await ReadyAsync(NewSession(gateCache: true), Section(lib));
-        var community = machine.ListCommunity();
-        var handled = session.HandledOutcomes;
-        gatedCache!.Close();
-
-        Assert.Null(await Bounded(session.AddLibraryAsync(lib2, Category.Other)));
-        Assert.Null(await Bounded(session.RemoveLibraryAsync(lib2, Category.Other)));
-        gatedCache.Open();
-        await Until(() => session.HandledOutcomes > handled);
-        session.ReadCommunity();
-
-        Assert.Equal(community, machine.ListCommunity());
-        // The Package is an External entry after the Remove; adopting it would have stored Lib2's copy as its active copy.
-        Assert.True(!Reload().Packages.TryGetValue(PackageName("b"), out var b) || b.ActiveCopyPath is null);
-    }
-
-    [Fact]
-    public async Task A_start_that_throws_leaves_the_gate_closed()
-    {
-        var (session, _, lib2) = await ReadyWithGateAsync(flakyStore: true);
-        var card = CardRef.Of(CardOf(session.Current, "a"));
-
-        Assert.Null(await Bounded(session.RemoveLibraryAsync(lib2, Category.Other)));
-        store!.FailBeginCall = store.BeginCalls + 1;
-        gatedCache!.Open();
-        await Until(() => session.Current.Error is not null);
-
-        Assert.Equal(AppSession.LibrariesUpdatingText, await Bounded(session.SwitchCardAsync(card)));
-    }
-
-    [Fact]
-    public async Task A_run_that_fails_before_its_discovery_leaves_the_gate_closed()
-    {
-        var (session, _, lib2) = await ReadyWithGateAsync();
-        var card = CardRef.Of(CardOf(session.Current, "a"));
-
-        Assert.Null(await Bounded(session.RemoveLibraryAsync(lib2, Category.Other)));
-        gatedCache!.FailNextLoad(new IOException("The disk said no."));
-        gatedCache.Open();
-        await Until(() => session.Current.Error is not null);
-
-        Assert.Equal(AppSession.LibrariesUpdatingText, await Bounded(session.SwitchCardAsync(card)));
-    }
-
-    [Fact]
-    public async Task F5_during_the_gate_runs_with_the_saved_list_and_opens_it()
-    {
-        var (session, lib, lib2) = await ReadyWithGateAsync();
-        var card = CardRef.Of(CardOf(session.Current, "a"));
-        Assert.Null(await Bounded(session.RemoveLibraryAsync(lib2, Category.Other)));
-        gatedCache!.FailNextLoad(new IOException("The disk said no."));
-        gatedCache.Open();
-        await Until(() => session.Current.Error is not null);
-        Assert.Equal(AppSession.LibrariesUpdatingText, await Bounded(session.SwitchCardAsync(card)));
-        var handled = session.HandledOutcomes;
-
-        await Bounded(session.RescanAsync(true));
-        await Until(() => session.HandledOutcomes > handled);
-        session.ReadCommunity();
-
-        Assert.True(Holds(watchers.All[^1].Libraries.Select(p => new LibraryRoot(p, LibraryRoot.AllSections)), lib));
-        Assert.Equal(LockReason.HeldByEntry, Pack(session.Current, "b").Lock);
-        Assert.Null(await Bounded(session.SwitchCardAsync(CardRef.Of(CardOf(session.Current, "a")))));
-    }
-
     [Fact]
     public async Task A_crash_between_save_and_run_is_adopted_at_the_next_start()
     {
@@ -728,30 +543,6 @@ public sealed class AppSessionLibrariesTests : SessionHarness
 
         Assert.Equal(SessionPhase.Ready, second.Current.Phase);
         Assert.True(Pack(second.Current, "b").On);
-    }
-
-    [Fact]
-    public async Task Add_and_remove_during_a_run_request_one_more_run_with_the_newest_list()
-    {
-        var (session, lib, lib2) = await ReadyWithGateAsync();
-        var lib3 = machine.AddLibrary("Lib3");
-        machine.AddPackage("d", "Lib3");
-        var handled = session.HandledOutcomes;
-        var requested = session.RequestedRuns;
-
-        Assert.Null(await Bounded(session.AddLibraryAsync(lib3, Category.Other)));
-        await Until(() => gatedCache!.Waiting > 0);
-        Assert.Null(await Bounded(session.RemoveLibraryAsync(lib, Category.Other)));
-        Assert.Null(await Bounded(session.AddLibraryAsync(lib, Category.Aircraft)));
-        gatedCache!.Open();
-        await Until(() => session.HandledOutcomes > handled);
-        session.ReadCommunity();
-
-        Assert.Equal(requested + 3, session.RequestedRuns);
-        Assert.Equal(handled + 1, session.HandledOutcomes);
-        Assert.True(Holds(session.Current.Libraries, lib2, lib3, lib));
-        Assert.NotNull(session.Current.Board!.CardOf(Pkg("d")));
-        Assert.Null(await Bounded(session.SwitchCardAsync(CardRef.Of(CardOf(session.Current, "b")))));
     }
 
     [Fact]

@@ -140,24 +140,6 @@ public sealed class CardDialogViewModelTests
     }
 
     [Fact]
-    public void An_update_clears_the_libraries_updating_message_but_keeps_other_messages()
-    {
-        var card = CardOf(1, "A", With("a"));
-        var session = new FakeSession { SwitchMessage = AppSession.LibrariesUpdatingText };
-        var vm = Dialog(session, card);
-        vm.ToggleCommand.Execute(null);
-        Assert.Equal(AppSession.LibrariesUpdatingText, vm.Message);
-
-        vm.Update(BoardOf(card));
-        Assert.Null(vm.Message);
-
-        session.SwitchMessage = "Could not change a: locked";
-        vm.ToggleCommand.Execute(null);
-        vm.Update(BoardOf(card));
-        Assert.Equal("Could not change a: locked", vm.Message);
-    }
-
-    [Fact]
     public async Task A_failed_switch_shows_its_message()
     {
         var session = new FakeSession { SwitchMessage = "Could not change a: locked" };

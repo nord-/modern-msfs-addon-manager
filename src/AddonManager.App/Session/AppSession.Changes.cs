@@ -11,9 +11,6 @@ public sealed partial class AppSession
     /// <summary>What an edit of a card returns when the card is no longer on the board, or is only provisional.</summary>
     public const string CardGoneText = "The card is no longer there.";
 
-    /// <summary>What every card change returns between a change of the Library list and the discovery of the saved list.</summary>
-    public const string LibrariesUpdatingText = "Libraries are being updated. Wait for the scan to finish, or press F5.";
-
     public Task<string?> SwitchCardAsync(CardRef card) => Task.Run(() => Change(links =>
     {
         // The card the user clicked: the shown board, which may still list a copy that is gone (D2b).
@@ -55,8 +52,8 @@ public sealed partial class AppSession
         => Task.Run(() => Edit([card], (links, _, ids) => links.Editor.MoveToSection(State, Reanalyzed(latestInput!), ids[0], section)));
 
     /// <summary>
-    /// Runs one user change under the lock and publishes the board it leaves, from the latest input with Community read now (D3), so a run that
-    /// is still going shows the change when it completes. Returns the change's value and the message to show (or <c>null</c>); nothing escapes.
+    /// Runs one user change under the lock and publishes the board it leaves, from the latest input with Community read now (D3). Returns the
+    /// change's value and the message to show (or <c>null</c>); nothing escapes.
     /// </summary>
     private (T? Value, string? Message) Change<T>(Func<AppLinks, (T Value, ApplyResult? Applied)> change, string? notRunMessage = null)
     {
@@ -67,9 +64,6 @@ public sealed partial class AppSession
         {
             if (disposed || services?.Links is not { } links || latestDiscovery is null || latestInput is null)
                 return (default, notRunMessage);
-            // The board and the index still describe an older list than the saved one.
-            if (librariesChanging)
-                return (default, LibrariesUpdatingText);
 
             ApplyResult? result;
             try

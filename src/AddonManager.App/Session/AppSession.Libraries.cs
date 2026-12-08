@@ -47,12 +47,11 @@ public sealed partial class AppSession
         => Task.Run(() => disposed ? null : EditLibraries(sync => sync.UnregisterLibrary(State, path, section)));
 
     /// <summary>
-    /// Saves a change of the Library list and requests a run, which does the rest at its discovery and completion. Only the list edit, the
-    /// save and the publish run under the lock; a failed save restores the list as it was and starts no run.
+    /// Saves a change of the Library list and requests a run, which does the rest at its discovery and completion and shows Scanning until
+    /// then. Only the list edit and the save run under the lock; a failed save restores the list as it was and starts no run.
     /// </summary>
     private string? EditLibraries(Action<SyncCoordinator> edit)
     {
-        SessionView? raise = null;
         bool changed;
         lock (gate)
         {
@@ -77,13 +76,10 @@ public sealed partial class AppSession
             {
                 librariesView = [.. state.Libraries];
                 RefreshCoverage();
-                librariesChanging = true;
-                // The board is not republished: it and the index still describe the old list until the next discovery.
-                raise = Publish(view);
             }
         }
 
-        Raise(raise);
+        // The run's Scanning view carries the new list.
         if (changed)
             _ = RunAsync(false);
         return null;

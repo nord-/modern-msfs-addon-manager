@@ -18,7 +18,10 @@ public sealed record DiscoveryOutcome(
     IReadOnlySet<string> PresentOutsideLibraries,
     IReadOnlyList<string> Inaccessible)
 {
-    /// <summary>The input for a board drawn before content is read: the cached contents and their analysis, the GSX folder as read now. Not a completed scan.</summary>
+    /// <summary>
+    /// The input for a board drawn before content is read: the cached contents and their analysis, the GSX folder as read now. Not a completed
+    /// scan; the board it gives feeds the adoption at discovery and is never shown.
+    /// </summary>
     public BoardInput ToBoardInput(IReadOnlyList<PackageContent> cached, ContentAnalysis cachedAnalysis, GsxFolderContent gsx)
         => new BoardInput(Index, Community, cached, cachedAnalysis, ScanComplete: false)
         {

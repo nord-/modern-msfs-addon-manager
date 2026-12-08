@@ -27,9 +27,6 @@ public sealed class BannerTextTests
     public void Progress_is_a_line() => Assert.Equal(["Scanning… 3 of 10"], Lines(null, new ScanProgress(3, 10, null)));
 
     [Fact]
-    public void Grouping_is_a_line() => Assert.Equal(["Grouping cards… (7)"], Lines(EmptyBanner with { Grouping = 7 }));
-
-    [Fact]
     public void Broken_and_stray_entries_are_counted()
     {
         var banner = EmptyBanner with { Broken = [Entry("a", EntryClass.Broken), Entry("b", EntryClass.Broken)], Stray = [Entry("c", EntryClass.Stray)] };
@@ -81,7 +78,6 @@ public sealed class BannerTextTests
     {
         var banner = EmptyBanner with
         {
-            Grouping = 2,
             Broken = [Entry("a", EntryClass.Broken)],
             OnButNotShown = [new PackageName("n")],
             LibrariesNotFound = [new LibraryRoot(@"D:\A", [Category.Scenery])],
@@ -94,7 +90,6 @@ public sealed class BannerTextTests
             [
                 "Disk full",
                 "Scanning… 1 of 2",
-                "Grouping cards… (2)",
                 "Community: 1 Broken, 0 Stray",
                 "Some links wait for MSFS to close. Close MSFS, then press F5.",
                 @"Library not found: D:\A",

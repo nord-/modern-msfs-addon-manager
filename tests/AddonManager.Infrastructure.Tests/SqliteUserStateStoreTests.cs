@@ -83,7 +83,6 @@ public sealed class SqliteUserStateStoreTests : IDisposable
             NextCardId = 9,
             Snapshot = [],
             PackagesRoot = @"C:\Packages",
-            ContentPassCompleted = true,
         };
         var card = Card(4);
         card.Codes = [Code("EGLL"), Code("ESGG")];
@@ -111,7 +110,6 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         Assert.NotNull(loaded.Snapshot);
         Assert.Empty(loaded.Snapshot!);
         Assert.Equal(@"C:\Packages", loaded.PackagesRoot);
-        Assert.True(loaded.ContentPassCompleted);
         var c = loaded.FindCard(4)!;
         Assert.Equal(["EGLL", "ESGG"], c.Codes.Select(x => x.Value));
         Assert.Equal(["ESGP"], c.RemovedCodes.Select(x => x.Value));

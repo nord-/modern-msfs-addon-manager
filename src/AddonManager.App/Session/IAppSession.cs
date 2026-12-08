@@ -27,6 +27,7 @@ public interface IAppSession
 
     Task CompleteFirstRunAsync(IReadOnlyList<LibraryRoot> libraries);
 
+    /// <summary>F5: runs a scan, or joins the run in progress. The view is Scanning, with the last board kept, until the run completes.</summary>
     Task RescanAsync(bool full);
 
     /// <summary>

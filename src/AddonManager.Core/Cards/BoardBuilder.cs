@@ -53,7 +53,7 @@ public static class BoardBuilder
         }
 
         var provisional = cards.Where(c => c.Id is null).ToList();
-        var banner = MakeBanner(state, input, summaries, provisional.Count, GroupingCount(state, input, provisional), notShown);
+        var banner = MakeBanner(state, input, summaries, provisional.Count, notShown);
         return new Board(WithBuiltIns(Ordered(cards), banner, facts), [.. notShown.OrderBy(n => n.Name.Value, Names)], banner)
         {
             GsxNotRecognised = ProfileCatalog.NotRecognised(state, input),
@@ -158,16 +158,7 @@ public static class BoardBuilder
         };
     }
 
-    /// <summary>
-    /// What "Grouping cards…" counts (spec 6.5): every provisional card until the first settled scan; after it only those whose Package is
-    /// still being written (<see cref="BoardInput.Unsettled"/>), so a later run's discovery board shows none.
-    /// </summary>
-    private static int GroupingCount(UserState state, BoardInput input, List<Card> provisional)
-        => state.ContentPassCompleted
-            ? provisional.Count(c => c.Packages.Any(p => p.Path.Length > 0 && input.Unsettled.Contains(PathNormalizer.Normalize(p.Path))))
-            : provisional.Count;
-
-    private static Banner MakeBanner(UserState state, BoardInput input, IReadOnlyDictionary<PackageName, PackageSummary> summaries, int provisionalCards, int grouping, List<NotShownPackage> notShown)
+    private static Banner MakeBanner(UserState state, BoardInput input, IReadOnlyDictionary<PackageName, PackageSummary> summaries, int provisionalCards, List<NotShownPackage> notShown)
     {
         List<ClassifiedEntry> Of(EntryClass entryClass)
             => [.. input.Community.Where(e => e.Class == entryClass).OrderBy(e => e.Entry.Name, Names)];
@@ -187,7 +178,6 @@ public static class BoardBuilder
         {
             // Plan 4, D3: only a machine that has stored profiles on cards can have lost the folder.
             GsxFolderMissing = !input.GsxFolderFound && state.Profiles.Any(p => p.Value.CardId is not null),
-            Grouping = grouping,
             OnButNotShown = [.. notShown.Where(n => state.IsOn(n.Name)).Select(n => n.Name).OrderBy(n => n.Value, Names)],
         };
     }

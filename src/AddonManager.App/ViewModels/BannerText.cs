@@ -16,8 +16,6 @@ public static class BannerText
         if (banner is null)
             return lines;
 
-        if (banner.Grouping > 0)
-            lines.Add($"Grouping cards… ({banner.Grouping})");
         if (banner.Broken.Count > 0 || banner.Stray.Count > 0)
             lines.Add($"Community: {banner.Broken.Count} Broken, {banner.Stray.Count} Stray");
         if (linksWaiting)

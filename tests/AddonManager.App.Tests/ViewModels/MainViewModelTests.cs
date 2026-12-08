@@ -166,7 +166,16 @@ public sealed class MainViewModelTests
         Show(new SessionView(SessionPhase.Failed, null, null, "Boom", CanRetry: true));
         Assert.True(vm.RescanCommand.CanExecute(null));
         Assert.True(vm.ShowRetryHint);
-        Assert.Equal("The app tries again when Community or a Library changes, or when you press F5.", vm.RetryHint);
+    }
+
+    [Fact]
+    public void The_retry_hint_names_f5()
+    {
+        var vm = Create();
+
+        Show(new SessionView(SessionPhase.Failed, null, null, "Boom", CanRetry: true));
+
+        Assert.Equal("Press F5 to try again.", vm.RetryHint);
     }
 
     [Fact]
@@ -416,20 +425,21 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
-    public async Task The_card_dialog_stays_open_and_shows_the_gate_text()
+    public async Task Scanning_closes_the_card_dialog()
     {
-        session.RenameMessage = AppSession.LibrariesUpdatingText;
         var vm = Create();
-        Show(Ready(Board(Card(1, "A", codes: ["ESSA"]))));
+        var board = Board(Card(1, "A", codes: ["ESSA"]));
+        Show(Ready(board));
         var dialog = Open(vm);
         dialog.NameFocused = true;
-        dialog.NameText = "Home";
+        dialog.NameText = "typed";
 
+        Show(new SessionView(SessionPhase.Scanning, board, null, null));
+        // The unloading name box loses focus after the dialog closed.
         await dialog.NameLostFocusAsync();
 
-        Assert.Same(dialog, vm.CardDialog);
-        Assert.Equal(AppSession.LibrariesUpdatingText, dialog.Message);
-        Assert.Empty(vm.BannerLines);
+        Assert.Null(vm.CardDialog);
+        Assert.Empty(session.Renamed);
     }
 
     [Fact]

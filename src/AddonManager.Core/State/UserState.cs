@@ -27,9 +27,6 @@ public sealed class UserState
     /// <summary>Stored cards; a Package is on at most one, and a card has at least one Package (rule R2).</summary>
     public List<CardRecord> Cards { get; set; } = [];
 
-    /// <summary>True once a completed content scan has been settled; plan 5 shows "Grouping cards…" until then.</summary>
-    public bool ContentPassCompleted { get; set; }
-
     /// <summary>The Packages root (the folder holding Community and Official) when the user picked it; null when it is found from <c>UserCfg.opt</c>.</summary>
     public string? PackagesRoot { get; set; }
 

@@ -8,8 +8,8 @@ using AddonManager.Core.State;
 namespace AddonManager.Infrastructure;
 
 /// <summary>
-/// Runs discovery and the content scan as one operation (spec 7.2-7.3). At most one run is in progress; calls that arrive meanwhile
-/// share one queued follow-up run. Never saves <see cref="UserState"/> and never touches Community.
+/// Runs discovery and the content scan as one operation (spec 7.2-7.3). At most one run is in progress; a call that arrives meanwhile
+/// joins it. Never saves <see cref="UserState"/> and never touches Community.
 /// </summary>
 public sealed class ScanService(IPackageContentReader reader, IScanCache cache, string communityPath, ISimManagedPackages simManaged, string? gsxFolder = null) : IDisposable
 {
@@ -17,14 +17,8 @@ public sealed class ScanService(IPackageContentReader reader, IScanCache cache, 
     /// <param name="CardedPaths">The memo paths of the Packages that are on a card.</param>
     private sealed record Snapshot(IReadOnlyList<LibraryRoot> Libraries, ContentSettings Settings, IReadOnlySet<PackageName> FixedSections, IReadOnlyList<string> CardedPaths);
 
-    private sealed class Request(bool full, Snapshot snapshot, ScanCallbacks callbacks)
+    private sealed record Request(bool Full, Snapshot Snapshot, ScanCallbacks Callbacks)
     {
-        public bool Full { get; set; } = full;
-
-        public Snapshot Snapshot { get; set; } = snapshot;
-
-        public ScanCallbacks Callbacks { get; set; } = callbacks;
-
         public TaskCompletionSource<ScanOutcome> Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
@@ -33,73 +27,57 @@ public sealed class ScanService(IPackageContentReader reader, IScanCache cache, 
     private readonly object gate = new();
     // Never disposed: a run may still read its token when Dispose is called, and without a timer there is nothing to release.
     private readonly CancellationTokenSource disposal = new();
-    private bool running;
     private bool disposed;
-    private Request? queued;
     private Request? current;
 
     /// <summary>
-    /// Starts a run, or joins the queued follow-up when one is in progress. The input is snapshotted before this returns, so the caller can keep changing
-    /// <paramref name="state"/>. <paramref name="cancellationToken"/> only ends this caller's wait; a run is cancelled by <see cref="Dispose"/> alone.
+    /// Starts a run, or joins the run in progress, whose input, mode and callbacks stay as they are. The input is snapshotted before this
+    /// returns, so the caller can keep changing <paramref name="state"/>. <paramref name="cancellationToken"/> only ends this caller's wait; a run
+    /// is cancelled by <see cref="Dispose"/> alone.
     /// </summary>
     public Task<ScanOutcome> RunAsync(UserState state, bool full, ScanCallbacks? callbacks = null, CancellationToken cancellationToken = default)
     {
-        var snapshot = new Snapshot(
-            [.. state.Libraries],
-            state.Content.Clone(),
-            state.Packages.Where(p => p.Value.Section is not null).Select(p => p.Key).ToHashSet(),
-            [.. state.Packages.Values.Where(p => p.CardId is not null && p.Memo is not null).Select(p => p.Memo!.Path)]);
-        var request = new Request(full, snapshot, callbacks ?? NoCallbacks);
         Task<ScanOutcome> task;
-
         lock (gate)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
 
-            if (!running)
+            if (current is null)
             {
-                running = true;
-                StartRun(request);
-                task = request.Completion.Task;
+                var snapshot = new Snapshot(
+                    [.. state.Libraries],
+                    state.Content.Clone(),
+                    state.Packages.Where(p => p.Value.Section is not null).Select(p => p.Key).ToHashSet(),
+                    [.. state.Packages.Values.Where(p => p.CardId is not null && p.Memo is not null).Select(p => p.Memo!.Path)]);
+                StartRun(new Request(full, snapshot, callbacks ?? NoCallbacks));
             }
-            else
-            {
-                // The newest state wins; a full scan requested by anyone is a full scan.
-                queued ??= request;
-                queued.Full |= full;
-                queued.Snapshot = snapshot;
-                queued.Callbacks = request.Callbacks;
-                task = queued.Completion.Task;
-            }
+
+            task = current!.Completion.Task;
         }
 
         return cancellationToken.CanBeCanceled ? task.WaitAsync(cancellationToken) : task;
     }
 
-    /// <summary>Cancels the run in progress and drops the queued one; both of their tasks end cancelled.</summary>
+    /// <summary>Cancels the run in progress; its task ends cancelled.</summary>
     public void Dispose()
     {
-        Request? dropped;
         Request? interrupted;
         lock (gate)
         {
             if (disposed)
                 return;
             disposed = true;
-            dropped = queued;
             interrupted = current;
-            queued = null;
         }
 
         disposal.Cancel();
-        dropped?.Completion.TrySetCanceled();
         // A run past its last cancellation check would otherwise still complete with a result; the later TrySetResult then fails silently.
         interrupted?.Completion.TrySetCanceled();
     }
 
     private void StartRun(Request request)
     {
-        current = request;      // every caller holds gate
+        current = request;      // the caller holds gate
         _ = Task.Run(() =>
         {
             ScanOutcome? outcome = null;
@@ -115,16 +93,7 @@ public sealed class ScanService(IPackageContentReader reader, IScanCache cache, 
 
             // Release the slot before completing, so a caller woken by this run can already start the next one.
             lock (gate)
-            {
-                running = false;
                 current = null;
-                if (queued is { } next && !disposed)
-                {
-                    queued = null;
-                    running = true;
-                    StartRun(next);
-                }
-            }
 
             Complete(request, outcome, failure);
         });

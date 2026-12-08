@@ -80,7 +80,6 @@ internal sealed class InMemoryUserStateStore : IUserStateStore
         Content = s.Content.Clone(),
         Cards = [.. s.Cards.Select(c => c.Clone())],
         NextCardId = s.NextCardId,
-        ContentPassCompleted = s.ContentPassCompleted,
         PackagesRoot = s.PackagesRoot,
     };
 

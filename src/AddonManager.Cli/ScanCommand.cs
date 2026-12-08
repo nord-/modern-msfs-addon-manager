@@ -11,7 +11,7 @@ using AddonManager.Sim2020.Content;
 
 namespace AddonManager.Cli;
 
-/// <summary>The result of one real scan: the outcome plus the settings it ran with.</summary>
+/// <summary>The result of one real scan: the outcome plus the user state it ran with.</summary>
 internal sealed record ScanRun(ScanOutcome Outcome, UserState State);
 
 /// <summary>Runs a content scan against the real machine. Writes only the scan cache (and the explicit --token-links file).</summary>
@@ -51,7 +51,7 @@ internal static class ScanCommand
         Report(run, output);
         if (tokenLinks is not null)
         {
-            var rows = TokenRows(run.Outcome.Content.Contents, run.State.Content);
+            var rows = TokenRows(run.Outcome.Content.Contents);
             WriteText(tokenLinks, string.Concat(rows.Select(r => $"{r.Package}\t{r.Code}\t{r.Source}\t?\r\n")));
             output.WriteLine($"Wrote {rows.Count} Token links to {tokenLinks}");
         }
@@ -128,15 +128,15 @@ internal static class ScanCommand
     }
 
     /// <summary>Distinct (Package name, code) Token links from <see cref="AirportLinker.TokenCandidates"/>, name before title, sorted by Package then code.</summary>
-    internal static IReadOnlyList<TokenRow> TokenRows(IReadOnlyList<PackageContent> contents, ContentSettings settings)
+    internal static IReadOnlyList<TokenRow> TokenRows(IReadOnlyList<PackageContent> contents)
     {
-        var known = AirportLinker.KnownCodes(contents, settings);
+        var known = AirportLinker.KnownCodes(contents);
         var rows = new Dictionary<(string Package, AirportCode Code), TokenRow>(new RowKeyComparer());
         foreach (var content in contents)
         {
             if (content.Source == PackageSource.SimManaged)
                 continue;
-            foreach (var candidate in AirportLinker.TokenCandidates(content, settings, known).Where(c => c.Linked))
+            foreach (var candidate in AirportLinker.TokenCandidates(content, known).Where(c => c.Linked))
             {
                 var key = (content.Name.Value, candidate.Code);
                 // Candidates list name tokens first, so the first one seen for a key has source "name" when there is one; across Duplicate copies keep "name" over "title".
@@ -168,8 +168,7 @@ internal static class ScanCommand
 
     private static void Report(ScanRun run, TextWriter o)
     {
-        var (outcome, state) = run;
-        var settings = state.Content;
+        var outcome = run.Outcome;
         var contents = outcome.Content.Contents;
         var analysis = outcome.Analysis;
         var airports = analysis.Airports;
@@ -200,7 +199,7 @@ internal static class ScanCommand
             o.WriteLine($"  {group.Key,-12} {group.Count()}");
         o.WriteLine();
 
-        var tokens = TokenRows(contents, settings);
+        var tokens = TokenRows(contents);
         o.WriteLine($"Token links: {tokens.Count}");
         foreach (var row in tokens)
             o.WriteLine($"  {row.Package}  {Label(row.Code, airports)}  \"{row.Code}\"");

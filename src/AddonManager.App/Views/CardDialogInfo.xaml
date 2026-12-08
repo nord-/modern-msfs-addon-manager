@@ -5,7 +5,6 @@
              xmlns:local="clr-namespace:AddonManager.App.Views">
     <UserControl.Resources>
         <local:PresentToVisibilityConverter x:Key="Present" />
-        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
         <!-- Each part collapses when it has nothing to show. -->
         <Style x:Key="CollapseWhenEmpty" TargetType="ItemsControl">
             <Style.Triggers>
@@ -37,16 +36,12 @@
             </ItemsControl.ItemTemplate>
         </ItemsControl>
 
-        <!-- Airports: the title, Replaces built-in, and the other cards at the same Airport as links. -->
+        <!-- Airports: the title and the other cards at the same Airport as links. -->
         <ItemsControl ItemsSource="{Binding Info.Airports}" Style="{StaticResource CollapseWhenEmpty}" Margin="0,0,0,8">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
                     <StackPanel Margin="0,0,0,6">
-                        <WrapPanel>
-                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Margin="0,0,12,0" />
-                            <TextBlock Text="Replaces built-in" Opacity="0.8"
-                                       Visibility="{Binding ReplacesBuiltIn, Converter={StaticResource BoolToVisibility}}" />
-                        </WrapPanel>
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
                         <ItemsControl ItemsSource="{Binding OtherCards}" Style="{StaticResource CollapseWhenEmpty}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -68,9 +63,5 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
-
-        <!-- Tags: one read-only line. -->
-        <TextBlock Text="{Binding Info.Tags}" Opacity="0.8" TextWrapping="Wrap" Margin="0,0,0,8"
-                   Visibility="{Binding Info.Tags, Converter={StaticResource Present}}" />
     </StackPanel>
 </UserControl>

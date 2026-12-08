@@ -76,13 +76,12 @@ internal sealed class InMemoryUserStateStore : IUserStateStore
         Packages = s.Packages.ToDictionary(kv => kv.Key, kv => kv.Value with { Memo = CopyMemo(kv.Value.Memo) }),
         Profiles = s.Profiles.ToDictionary(kv => kv.Key, kv => kv.Value with { Memo = CopyMemo(kv.Value.Memo) }),
         Snapshot = s.Snapshot?.ToList(),
-        Content = s.Content.Clone(),
         Cards = [.. s.Cards.Select(c => c.Clone())],
         NextCardId = s.NextCardId,
         PackagesRoot = s.PackagesRoot,
     };
 
     private static PackageMemo? CopyMemo(PackageMemo? memo) => memo is { } m
-        ? m with { Codes = [.. m.Codes], Containers = [.. m.Containers], Airports = [.. m.Airports], Tags = [.. m.Tags], TypeDesignators = [.. m.TypeDesignators] }
+        ? m with { Codes = [.. m.Codes], Containers = [.. m.Containers], Airports = [.. m.Airports], TypeDesignators = [.. m.TypeDesignators] }
         : null;
 }

@@ -87,7 +87,6 @@ public sealed class BoardScenarioTests
         Assert.Equal(card.Id, CardOf("sal1800-cessna-super-170b-OPTIONAL").Id);
         Assert.Equal(Category.Aircraft, card.Section);
         Assert.Equal(["C170"], card.TypeDesignators);
-        Assert.Contains("C170", card.Tags);
     }
 
     [Fact]
@@ -104,15 +103,6 @@ public sealed class BoardScenarioTests
         Assert.All(
             catalog.Values.Where(s => s.Containers.Any(c => crj.Containers.Contains(c, StringComparer.OrdinalIgnoreCase))),
             s => Assert.Equal(card.Id, board.CardOf(PackageKey.Folder(s.Name))?.Id));
-    }
-
-    [Fact]
-    public void Asset_packs_start_on_assets()
-    {
-        var card = CardOf("esd-modellib-eolib");
-
-        Assert.Equal(Category.Scenery, card.Section);
-        Assert.Equal(CardTab.Assets, card.Tab);
     }
 
     [Fact]
@@ -165,16 +155,6 @@ public sealed class BoardScenarioTests
     }
 
     [Fact]
-    public void The_asset_packs_are_exactly_the_eight_named()
-    {
-        var assets = Shared.On(Category.Scenery, CardTab.Assets).SelectMany(c => c.Packages).ToList();
-
-        Assert.Equal(
-            ["esd-modellib-eolib", "library1v14-cbj", "library2v14-cbj", "mikeaat-assetpack", "us-firedeptpack"],
-            assets.Select(p => p.Name.Value).Order(StringComparer.Ordinal));
-    }
-
-    [Fact]
     public void Human_library_animated_is_a_landscape()
         => Assert.Equal(CardTab.Landscapes, CardOf("human-library-animated").Tab);
 
@@ -222,19 +202,6 @@ public sealed class BoardScenarioTests
         => Assert.DoesNotContain(
             Shared.Cards,
             c => c.Packages.All(p => p.Source == PackageSource.SimManaged && p.Role == AircraftRole.Livery));
-
-    [Fact]
-    public void Orbx_packages_have_no_tags()
-    {
-        const string OrbxLibrary = @"C:\Sim\Orbx Library\msfs";
-        var orbx = Shared.Cards.SelectMany(c => c.Packages)
-            .Where(p => p.Path.StartsWith(OrbxLibrary, StringComparison.OrdinalIgnoreCase)
-                || p.Copies.Any(c => c.StartsWith(OrbxLibrary, StringComparison.OrdinalIgnoreCase)))
-            .ToList();
-
-        Assert.NotEmpty(orbx);
-        Assert.All(orbx, p => Assert.Empty(p.Tags));
-    }
 
     [Fact]
     public void With_sections_restricted_the_photo_textures_are_not_shown()

@@ -228,7 +228,7 @@ internal static class Boards
 
     public static CardPackage Package(string name) => new(
         PackageKind.Folder, new PackageName(name), name, @"C:\Lib\" + name, null, null, PackageSource.Library, Presence.Found, LockReason.None,
-        null, AircraftRole.None, [], [], [], true, true, null, [], false);
+        null, AircraftRole.None, [], [], true, true, null, false);
 
     public static Card Card(
         long? id,
@@ -253,7 +253,6 @@ internal static class Boards
             [],
             null,
             [.. (packages ?? [name]).Select(Package)],
-            [],
             designators ?? [],
             state,
             builtIns ?? [],

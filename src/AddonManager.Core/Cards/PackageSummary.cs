@@ -15,13 +15,6 @@ public enum Presence { Found, LibraryNotFound, NotFound, Unreadable }
 /// </summary>
 public enum LockReason { None, NameTaken, NotInRegisteredLibrary, GsxProfile }
 
-/// <summary>
-/// Whether a Package's BGL files place objects. <c>None</c>: no readable BGL section, or any unreadable BGL (encrypted scenery
-/// may place objects, so it starts in Landscapes). <c>Places</c>: has section 0x25 or 0x65. <c>PlacesNothing</c>: readable
-/// sections only, none of them placing.
-/// </summary>
-public enum BglPlacement { None, PlacesNothing, Places }
-
 /// <summary>Everything the board, placement and editor need to know about one Package (spec 6.1 to 6.4).</summary>
 /// <param name="Path">The active copy, or the last known path.</param>
 /// <param name="Codes">The Package's real Airport links as the card shows them (manual links added, removed ICAO codes gone), sorted.</param>
@@ -48,7 +41,6 @@ public sealed record PackageSummary(
     string? ContentType,
     string? Version,
     string? ThumbnailPath,
-    BglPlacement Bgl,
     IReadOnlyList<AirportCode> Codes,
     IReadOnlyList<AirportCode> OwnCodes,
     IReadOnlyList<string> Containers,
@@ -86,15 +78,11 @@ public sealed record PackageMemo(
     string? ContentType,
     string? Version,
     string? ThumbnailPath,
-    BglPlacement Bgl,
     List<AirportCode> Codes,
     List<string> Containers,
     AircraftRole Role,
     List<AirportRecord> Airports)
 {
-    /// <summary>The tags of the Package's folders in its Library, so a Not found Package keeps them.</summary>
-    public List<string> Tags { get; init; } = [];
-
     /// <summary>The ICAO type designators from its <c>aircraft.cfg</c> files, sorted.</summary>
     public List<string> TypeDesignators { get; init; } = [];
 
@@ -107,11 +95,9 @@ public sealed record PackageMemo(
            && ContentType == other.ContentType
            && Version == other.Version
            && ThumbnailPath == other.ThumbnailPath
-           && Bgl == other.Bgl
            && Codes.SequenceEqual(other.Codes)
            && Containers.SequenceEqual(other.Containers)
            && Role == other.Role
            && Airports.SequenceEqual(other.Airports)
-           && Tags.SequenceEqual(other.Tags)
            && TypeDesignators.SequenceEqual(other.TypeDesignators);
 }

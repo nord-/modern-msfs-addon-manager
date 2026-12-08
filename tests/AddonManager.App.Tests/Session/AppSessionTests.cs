@@ -816,7 +816,7 @@ public sealed class AppSessionTests : SessionHarness
             var content = inner.Read(target, marker);
             return content is null || Find(target.Name.Value) is not { } airport
                 ? content
-                : content with { HasBgl = true, BglSectionTypes = [0x03], Airports = [new AirportRecord(Code(airport.Code), airport.Name, new GeoPoint(52, 4))] };
+                : content with { HasBgl = true, Airports = [new AirportRecord(Code(airport.Code), airport.Name, new GeoPoint(52, 4))] };
         }
 
         private (string Package, string Code, string Name)? Find(string package)

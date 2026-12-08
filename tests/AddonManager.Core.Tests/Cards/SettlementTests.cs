@@ -25,7 +25,7 @@ public sealed class SettlementTests
         => new(paths.Select(p => PathNormalizer.Normalize(p)), StringComparer.OrdinalIgnoreCase);
 
     private static PackageMemo MemoAt(string path)
-        => new(path, PackageSource.Library, "Gone", "SCENERY", null, null, BglPlacement.Places, [], [], AircraftRole.None, []);
+        => new(path, PackageSource.Library, "Gone", "SCENERY", null, null, [], [], AircraftRole.None, []);
 
     [Fact]
     public void Settling_refuses_an_unfinished_scan()
@@ -195,11 +195,11 @@ public sealed class SettlementTests
     }
 
     [Fact]
-    public void Memos_record_tags_type_designators_and_airport_positions()
+    public void Memos_record_type_designators_and_airport_positions()
     {
         var w = NewWorld();
-        w.Add(Scenery("a", fullRecords: [Rec("EHAM", "Schiphol", 52.3, 4.76)]), folder: @"Europe\a");
-        w.Add(Build("b", "MISC"), folder: @"Europe\b");
+        w.Add(Scenery("a", fullRecords: [Rec("EHAM", "Schiphol", 52.3, 4.76)]));
+        w.Add(Build("b", "MISC"));
         w.Add(Aircraft("plane", [("Plane", null)]) with
         {
             AircraftConfigs = [new AircraftConfig("Plane", null, "A320"), new AircraftConfig("Plane2", null, "A20N"), new AircraftConfig("Plane3", null)],
@@ -208,7 +208,6 @@ public sealed class SettlementTests
         Settlement.Apply(w.State, w.Input(), World.Now);
 
         var scenery = Assert.IsType<PackageMemo>(w.State.Packages[Name("a")].Memo);
-        Assert.Equal(["Europe"], scenery.Tags);
         Assert.Equal(new AirportRecord(Code("EHAM"), "Schiphol", new GeoPoint(52.3, 4.76)), Assert.Single(scenery.Airports));
         Assert.Equal(["A20N", "A320"], Assert.IsType<PackageMemo>(w.State.Packages[Name("plane")].Memo).TypeDesignators);
         Assert.Empty(Assert.IsType<PackageMemo>(w.State.Packages[Name("b")].Memo).TypeDesignators);

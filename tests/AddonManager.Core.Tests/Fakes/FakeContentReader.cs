@@ -59,7 +59,7 @@ internal sealed class FakeContentReader : IPackageContentReader
             return null;
         return new PackageContent(
             target.Name, target.Path, target.Source, marker, target.Manifest,
-            false, [], UnreadableBgl, [], false, [], [], [], $"read-{reads}");
+            false, UnreadableBgl, [], false, [], [], [], $"read-{reads}");
     }
 
     private static string NameOf(string path) => Path.GetFileName(PathNormalizer.Normalize(path));

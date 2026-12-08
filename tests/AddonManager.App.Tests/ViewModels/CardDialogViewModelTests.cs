@@ -464,7 +464,7 @@ public sealed class CardDialogViewModelTests
     }
 
     private static IReadOnlyDictionary<AirportCode, Airport> Known(params (string Code, string? Name)[] airports)
-        => airports.ToDictionary(a => Code(a.Code), a => new Airport(Code(a.Code), a.Name, null, false, false));
+        => airports.ToDictionary(a => Code(a.Code), a => new Airport(Code(a.Code), a.Name, null, false));
 
     private static (FakeSession Session, CardDialogViewModel Vm) CodeDialog(params (string Code, string? Name)[] airports)
     {

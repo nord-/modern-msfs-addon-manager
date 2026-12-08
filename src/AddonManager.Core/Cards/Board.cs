@@ -51,7 +51,6 @@ public sealed record Card(
     IReadOnlyList<AirportCode> RemovedCodes,
     string? AirportName,
     IReadOnlyList<CardPackage> Packages,
-    IReadOnlyList<string> Tags,
     IReadOnlyList<string> TypeDesignators,
     CardState State,
     IReadOnlyList<BuiltInPart> BuiltIns,
@@ -82,11 +81,9 @@ public sealed record CardPackage(
     AircraftRole Role,
     IReadOnlyList<string> Copies,
     IReadOnlyList<AirportCode> Codes,
-    IReadOnlyList<string> Tags,
     bool On,
     bool CanSwitch,
     string? DisabledReason,
-    IReadOnlyList<AirportCode> ReplacesBuiltIn,
     bool Removable)
 {
     /// <summary>A <c>.off</c> GSX profile: shown as disabled, not counted (spec 8).</summary>

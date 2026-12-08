@@ -11,7 +11,7 @@ public sealed class CardInfoViewModelTests
 {
     private static readonly IReadOnlyDictionary<AirportCode, Airport> NoAirports = new Dictionary<AirportCode, Airport>();
 
-    private static Airport AirportNamed(string code, string? name) => new(Code(code), name, null, true, false);
+    private static Airport AirportNamed(string code, string? name) => new(Code(code), name, null, true);
 
     private static CardPackage WithCodes(string name, params string[] codes) => Package(name) with { Codes = [.. codes.Select(Code)] };
 
@@ -47,33 +47,29 @@ public sealed class CardInfoViewModelTests
     }
 
     [Fact]
-    public void Replaces_built_in_and_other_cards_at_the_same_airport()
+    public void Other_cards_at_the_same_airport_are_listed()
     {
-        var card = Card(1, "Schiphol", codes: ["EHAM", "EHRD"]) with { Packages = [Package("a") with { ReplacesBuiltIn = [Code("EHAM")] }] };
+        var card = Card(1, "Schiphol", codes: ["EHAM", "EHRD"]) with { Packages = [Package("a")] };
         var other = Card(2, "Other EHAM", codes: ["EHAM"], packages: ["other"]);
         var provisional = Card(null, "loose", codes: [], packages: ["loose"]) with { Packages = [WithCodes("loose", "EHAM")] };
 
         var vm = CardInfoViewModel.Build(card, Board(card, other, provisional), NoAirports);
 
         var eham = vm.Airports[0];
-        Assert.True(eham.ReplacesBuiltIn);
         Assert.Equal([new OtherCard("loose", CardRef.Of(provisional)), new OtherCard("Other EHAM", CardRef.Of(other))], eham.OtherCards);
-        Assert.False(vm.Airports[1].ReplacesBuiltIn);
         Assert.Empty(vm.Airports[1].OtherCards);
     }
 
     [Fact]
-    public void Tags_are_one_line_and_built_ins_are_listed()
+    public void Built_ins_are_listed()
     {
         BuiltInPart builtIn = new(new PackageName("asobo-airport-eham"), "Amsterdam Schiphol", Code("EHAM"), null, AircraftRole.None);
-        var card = Card(1, "Schiphol", builtIns: [builtIn]) with { Tags = ["Netherlands", "Payware"] };
+        var card = Card(1, "Schiphol", builtIns: [builtIn]);
         var plain = Card(2, "Plain");
 
         var vm = CardInfoViewModel.Build(card, Board(card, plain), NoAirports);
 
-        Assert.Equal("Netherlands, Payware", vm.Tags);
         Assert.Equal([new BuiltInRow("Amsterdam Schiphol", "asobo-airport-eham", null)], vm.BuiltIns);
-        Assert.Null(CardInfoViewModel.Build(plain, Board(card, plain), NoAirports).Tags);
     }
 
     [Fact]

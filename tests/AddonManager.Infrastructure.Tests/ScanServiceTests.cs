@@ -250,7 +250,7 @@ public sealed class ScanServiceTests : IDisposable
     }
 
     private static PackageMemo MemoAt(string path)
-        => new(path, PackageSource.Library, "x", null, null, null, BglPlacement.None, [], [], AircraftRole.None, []);
+        => new(path, PackageSource.Library, "x", null, null, null, [], [], AircraftRole.None, []);
 
     [Fact]
     public async Task A_call_after_the_run_finished_starts_a_new_run()
@@ -299,19 +299,13 @@ public sealed class ScanServiceTests : IDisposable
     [Fact]
     public async Task Changing_state_during_a_run_does_not_affect_it()
     {
-        // A pattern-excluded Package with airport records shows up in Excluded; removing the default pattern would hide it.
-        Package("lib", "neofly-x");
-        reader.Airports["neofly-x"] = [new AirportRecord(Code("EHAM"), "Schiphol", null)];
         reader.Gate = new SemaphoreSlim(0);
 
         var run = service.RunAsync(state, false);
-        state.Content.RemoveExclusionPattern("neofly-*");
-        state.Content.AddStopWord("X");
         state.Libraries.Clear();
         reader.Gate.Release(int.MaxValue);
         var outcome = await Bounded(run);
 
-        Assert.Contains("neofly-x", outcome.Analysis.Excluded.Select(c => c.Name.Value));
         Assert.Contains("p1", Names(outcome));
     }
 
@@ -376,20 +370,6 @@ public sealed class ScanServiceTests : IDisposable
         Assert.True(cachedAt > 0 && cachedAt < discoveredAt);
         Assert.True(cached!.Airports.ContainsKey(Code("EHAM")));
         Assert.Contains(cachedContents!, c => c.Name.Value == "ehamscen");
-    }
-
-    [Fact]
-    public async Task Cached_analysis_uses_the_snapshot_settings()
-    {
-        Package("lib", "neofly-x");
-        reader.Airports["neofly-x"] = [new AirportRecord(Code("EHAM"), "Schiphol", null)];
-        await Bounded(service.RunAsync(state, false));
-
-        ContentAnalysis? cached = null;
-        state.Content.RemoveExclusionPattern("neofly-*");
-        await Bounded(service.RunAsync(state, false, new ScanCallbacks(OnCached: (_, a) => cached = a)));
-
-        Assert.Empty(cached!.Excluded);
     }
 
     [Fact]

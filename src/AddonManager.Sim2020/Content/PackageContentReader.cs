@@ -65,7 +65,6 @@ public sealed class PackageContentReader(AirportNames airportNames) : IPackageCo
             marker,
             target.Manifest,
             files.Any(IsBgl),
-            bgls.SectionTypes,
             bgls.Unreadable,
             bgls.Airports,
             airplanes.IsAirTraffic,
@@ -110,9 +109,8 @@ public sealed class PackageContentReader(AirportNames airportNames) : IPackageCo
 
     private static bool IsBgl(string file) => file.EndsWith(".bgl", StringComparison.OrdinalIgnoreCase);
 
-    private (List<uint> SectionTypes, int Unreadable, List<AirportRecord> Airports) ReadBgls(string packagePath, List<string> files)
+    private (int Unreadable, List<AirportRecord> Airports) ReadBgls(string packagePath, List<string> files)
     {
-        var sectionTypes = new SortedSet<uint>();
         var airports = new List<AirportRecord>();
         var unreadable = 0;
         foreach (var file in files.Where(IsBgl))
@@ -134,11 +132,10 @@ public sealed class PackageContentReader(AirportNames airportNames) : IPackageCo
                 continue;
             }
 
-            sectionTypes.UnionWith(scan.SectionTypes);
             airports.AddRange(scan.Airports.Select(a => a with { Name = airportNames.Resolve(a.Name, a.Code) }));
         }
 
-        return ([.. sectionTypes], unreadable, airports);
+        return (unreadable, airports);
     }
 
     private static (bool IsAirTraffic, List<AircraftConfig> Configs, List<string> Folders, List<string> EncryptedFolders) ReadAirplanes(

@@ -101,8 +101,8 @@ internal static class CardsCommand
                 ? $"(several) {card.Name} {count}  {string.Join(", ", card.Codes)}"
                 : $"{card.Codes.FirstOrDefault().Value.PadRight(codeWidth)} {card.Name} {count}";
             var line = $"  {state} {head}".TrimEnd();
-            if (card.Tags.Count > 0)
-                line += $"  tags: {string.Join(", ", card.Tags)}";
+            if (card.TypeDesignators.Count > 0)
+                line += $"  types: {string.Join(", ", card.TypeDesignators)}";
             if (card.Gsx != GsxMark.None)
                 line += $"  GSX {MarkText(card.Gsx)}";
             if (card.BuiltIns.Count > 0)

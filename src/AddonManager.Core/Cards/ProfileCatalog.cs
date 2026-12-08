@@ -67,7 +67,7 @@ public static class ProfileCatalog
 
     /// <summary>The facts <see cref="CardPlacer.Place"/> stores for a Found profile, so the board can show it when it is gone.</summary>
     internal static PackageMemo MemoOf(PackageSummary profile)
-        => new(profile.Path, PackageSource.GsxFolder, profile.DisplayName, null, null, null, BglPlacement.None, [.. profile.OwnCodes], [], AircraftRole.None, []);
+        => new(profile.Path, PackageSource.GsxFolder, profile.DisplayName, null, null, null, [.. profile.OwnCodes], [], AircraftRole.None, []);
 
     /// <summary>
     /// The file names shown as "GSX files not recognised" (spec 8): files with no ICAO code in their name, profiles that are no Package, and
@@ -105,7 +105,6 @@ public static class ProfileCatalog
             null,
             null,
             null,
-            BglPlacement.None,
             codes,
             codes,
             [],

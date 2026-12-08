@@ -175,7 +175,7 @@ internal sealed class World
             ? contents.Where(c => c.Source == PackageSource.Community).Select(c => c.Path).Concat(presentOutside)
                 .Select(p => PathNormalizer.Normalize(p)).ToHashSet(StringComparer.OrdinalIgnoreCase)
             : null;
-        return new BoardInput(index, community, [.. contents], ContentAnalyzer.Analyze(contents, State.Content), scanComplete) { PresentOutsideLibraries = outside }
+        return new BoardInput(index, community, [.. contents], ContentAnalyzer.Analyze(contents), scanComplete) { PresentOutsideLibraries = outside }
             .WithGsx(Gsx())
             .Reanalyze(State);
     }

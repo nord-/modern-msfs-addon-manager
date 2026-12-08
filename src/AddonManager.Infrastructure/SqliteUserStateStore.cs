@@ -19,7 +19,6 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
 {
     private const string NextCardIdKey = "next_card_id";
     private const string PackagesRootKey = "packages_root";
-    private const string ContentKey = "content";
     private const string SnapshotAcceptedKey = "snapshot_accepted";
 
     // The scan cache's options plus enum names: a reordered enum must not change a stored memo, and an unknown name or a number is damage.
@@ -98,8 +97,6 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
         }
 
         state.PackagesRoot = settings.GetValueOrDefault(PackagesRootKey);
-        if (settings.TryGetValue(ContentKey, out var content))
-            state.Content = JsonSerializer.Deserialize<ContentSettings>(content, Json) ?? throw Damaged("The content settings are empty.");
 
         var stored = settings.TryGetValue(NextCardIdKey, out var next) ? long.Parse(next, NumberStyles.None, CultureInfo.InvariantCulture) : 0;
         state.NextCardId = Math.Max(Math.Max(stored, maxId + 1), 1);
@@ -250,7 +247,6 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
 
         Put(NextCardIdKey, state.NextCardId.ToString(CultureInfo.InvariantCulture));
         Put(PackagesRootKey, state.PackagesRoot);
-        Put(ContentKey, JsonSerializer.Serialize(state.Content, Json));
         Put(SnapshotAcceptedKey, state.Snapshot is null ? null : "1");
     }
 

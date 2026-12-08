@@ -202,23 +202,6 @@ public sealed class PackageCatalogTests
     }
 
     [Fact]
-    public void Bgl_placement_reads_the_section_types()
-    {
-        var w = WorldWithLibrary();
-        w.Add(Scenery("nothing") with { BglSectionTypes = [0x2B] });
-        w.Add(Scenery("places") with { BglSectionTypes = [0x25] });
-        w.Add(Scenery("empty") with { BglSectionTypes = [] });
-        w.Add(Scenery("unreadable") with { BglSectionTypes = [0x2B], UnreadableBglCount = 1 });
-
-        var packages = Packages(w);
-
-        Assert.Equal(BglPlacement.PlacesNothing, Of(packages, "nothing").Bgl);
-        Assert.Equal(BglPlacement.Places, Of(packages, "places").Bgl);
-        Assert.Equal(BglPlacement.None, Of(packages, "empty").Bgl);
-        Assert.Equal(BglPlacement.None, Of(packages, "unreadable").Bgl);
-    }
-
-    [Fact]
     public void Library_sections_come_from_the_current_state()
     {
         var w = WorldWithLibrary(Category.Scenery);
@@ -235,7 +218,7 @@ public sealed class PackageCatalogTests
     public void A_package_on_a_card_without_content_keeps_its_memo_facts()
     {
         var w = WorldWithLibrary();
-        w.Add(Scenery("eham-x", ["EHAM"]) with { BglSectionTypes = [0x25] });
+        w.Add(Scenery("eham-x", ["EHAM"]));
         w.Add(Aircraft("ac-x", [("a320", null)]));
         Place(w, "eham-x", "ac-x");
         Remember(w);
@@ -247,7 +230,6 @@ public sealed class PackageCatalogTests
         Assert.Equal(Presence.Found, scenery.Presence);
         Assert.False(scenery.HasContent);
         Assert.Equal(Category.Scenery, scenery.Section);
-        Assert.Equal(BglPlacement.Places, scenery.Bgl);
         Assert.Equal([Code("EHAM")], scenery.Codes);
 
         var aircraft = Of(packages, "ac-x");
@@ -312,7 +294,7 @@ public sealed class PackageCatalogTests
     }
 
     private static PackageMemo MemoAt(string path)
-        => new(path, PackageSource.Library, "Gone", "SCENERY", null, null, BglPlacement.Places, [Code("EHAM")], [], AircraftRole.None, []);
+        => new(path, PackageSource.Library, "Gone", "SCENERY", null, null, [Code("EHAM")], [], AircraftRole.None, []);
 
     [Fact]
     public void A_package_is_unreadable_when_either_its_stored_copy_or_its_memo_path_lies_in_an_unreadable_folder()

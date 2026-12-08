@@ -8,7 +8,7 @@ public class ContentScenarioTests
 {
     private static readonly IReadOnlyList<PackageContent> Contents = ContentFixtureLoader.Load("rickard-content");
 
-    private static readonly ContentAnalysis A = ContentAnalyzer.Analyze(Contents, new ContentSettings());
+    private static readonly ContentAnalysis A = ContentAnalyzer.Analyze(Contents);
 
     private static AirportCode Code(string text) => Content.ContentBuilder.Code(text);
 

@@ -317,12 +317,12 @@ public sealed class CardEditorTests
     {
         var w = AirportsWorld();
         var card = CardOf(w, "eham-x");
-        card.Tab = CardTab.Assets;
+        card.Tab = CardTab.Landscapes;
         var (editor, store) = NewEditor();
 
         editor.MoveToSection(w.State, w.Input(), card.Id, Category.Scenery);
 
-        Assert.Equal(CardTab.Assets, card.Tab);
+        Assert.Equal(CardTab.Landscapes, card.Tab);
         Assert.Equal([Code("EHAM")], card.Codes);
         Assert.Equal(0, store.SaveCount);
     }
@@ -394,11 +394,11 @@ public sealed class CardEditorTests
         var card = CardOf(w, "eham-x");
         var (editor, store) = NewEditor();
 
-        editor.MoveToTab(w.State, card.Id, CardTab.Assets);
+        editor.MoveToTab(w.State, card.Id, CardTab.Landscapes);
         Assert.Throws<ArgumentException>(() => editor.MoveToTab(w.State, card.Id, CardTab.Aircraft));
-        Assert.Throws<ArgumentException>(() => editor.MoveToTab(w.State, 99, CardTab.Assets));
+        Assert.Throws<ArgumentException>(() => editor.MoveToTab(w.State, 99, CardTab.Landscapes));
 
-        Assert.Equal(CardTab.Assets, card.Tab);
+        Assert.Equal(CardTab.Landscapes, card.Tab);
         Assert.Equal(1, store.SaveCount);
     }
 
@@ -408,7 +408,7 @@ public sealed class CardEditorTests
         var w = NewWorld();
         w.Add(Scenery("eham-a", ["EHAM"]));
         w.Add(Scenery("eham-b", ["EHAM"]));
-        var source = w.Group(Category.Scenery, CardTab.Assets, "eham-a", "eham-b");
+        var source = w.Group(Category.Scenery, CardTab.Landscapes, "eham-a", "eham-b");
         var (editor, store) = NewEditor();
 
         var id = editor.Split(w.State, source.Id, Key("eham-b"));

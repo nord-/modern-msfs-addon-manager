@@ -19,7 +19,6 @@ public sealed class SqliteScanCacheTests : IDisposable
             new ChangeMarker(123, 456, 789, 1011),
             new Manifest(title, "Acme", "SCENERY", "1.2.3", ["dep-one", "dep-two"]),
             true,
-            [1u, 3u, 42u],
             2,
             [
                 new AirportRecord(Code("ESGG"), "Landvetter", new GeoPoint(57.66, 12.28)),

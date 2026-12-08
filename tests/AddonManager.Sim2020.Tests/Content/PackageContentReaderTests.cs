@@ -92,24 +92,14 @@ public sealed class PackageContentReaderTests : IDisposable
     private PackageContent Read(string pkg) => _reader.Read(Target(pkg), _reader.ReadMarker(pkg)!)!;
 
     [Fact]
-    public void Reads_airports_sections_and_thumbnail()
+    public void Reads_airports_and_thumbnail()
     {
         var pkg = Package("eham-pkg", ("scenery\\eham.bgl", Bgl("eham-bbd")), ("ContentInfo\\x-y\\Thumbnail.jpg", [1]));
         var c = _reader.Read(Target(pkg), _reader.ReadMarker(pkg)!)!;
         Assert.True(c.HasBgl);
         Assert.Contains(c.Airports, a => a.Code.Value == "EHAM");
-        Assert.Contains(0x03u, c.BglSectionTypes);
         Assert.EndsWith(@"ContentInfo\x-y\Thumbnail.jpg", c.ThumbnailPath);
         Assert.True(File.Exists(c.ThumbnailPath));
-    }
-
-    [Fact]
-    public void Section_types_are_merged_sorted_and_distinct()
-    {
-        var one = new BglBuilder().Section(0x65).Subsection(BglBuilder.Record(0x01, [0])).Section(0x03).Subsection().Build();
-        var two = new BglBuilder().Section(0x03).Subsection().Section(0x20).Subsection(BglBuilder.Record(0x01, [0])).Build();
-        var c = Read(Package("p", ("a.bgl", one), ("b.bgl", two)));
-        Assert.Equal([0x03u, 0x20u, 0x65u], c.BglSectionTypes);
     }
 
     [Fact]

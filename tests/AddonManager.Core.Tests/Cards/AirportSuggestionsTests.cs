@@ -8,11 +8,11 @@ public sealed class AirportSuggestionsTests
 {
     private static Dictionary<AirportCode, Airport> Airports() => new[]
     {
-        new Airport(Code("ESSA"), "Stockholm Arlanda", null, true, false),
-        new Airport(Code("EHAM"), "Amsterdam Schiphol", null, true, false),
-        new Airport(Code("EHAA"), "Arlanda lookalike", null, true, false),
-        new Airport(Code("LFPG"), "Paris Charles de Gaulle", null, true, false),
-        new Airport(Code("ARL"), null, null, true, false),
+        new Airport(Code("ESSA"), "Stockholm Arlanda", null, true),
+        new Airport(Code("EHAM"), "Amsterdam Schiphol", null, true),
+        new Airport(Code("EHAA"), "Arlanda lookalike", null, true),
+        new Airport(Code("LFPG"), "Paris Charles de Gaulle", null, true),
+        new Airport(Code("ARL"), null, null, true),
     }.ToDictionary(a => a.Code);
 
     [Fact]

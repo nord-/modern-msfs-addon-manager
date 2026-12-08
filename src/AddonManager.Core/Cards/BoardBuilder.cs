@@ -16,9 +16,6 @@ public static class BoardBuilder
         var profiles = ProfileCatalog.Build(state, input);
         var facts = new Facts(state, input, summaries, profiles);
 
-        // Not found and Library-not-found Packages count too, so a folder's tag doesn't flicker while one of its Packages is on an unplugged drive.
-        var tagIndex = PackageCatalog.TagIndexOf(state, input, summaries);
-
         var cards = new List<Card>();
 
         foreach (var record in state.Cards)
@@ -26,7 +23,7 @@ public static class BoardBuilder
             var packages = PackagesOf(state.PackagesOn(record.Id), summaries, profiles);
             if (packages.Count > 0)
             {
-                cards.Add(MakeCard(record, packages, CardLayout.Compute(record, packages, input.Analysis, record.Section), tagIndex, facts));
+                cards.Add(MakeCard(record, packages, CardLayout.Compute(record, packages, input.Analysis, record.Section), facts));
             }
         }
 
@@ -36,14 +33,14 @@ public static class BoardBuilder
             var section = summary.FixedSection ?? summary.ManifestSection;
             if (summary.IsEligible(section))
             {
-                cards.Add(MakeCard(null, [summary], CardLayout.Compute(null, [summary], input.Analysis, section), tagIndex, facts));
+                cards.Add(MakeCard(null, [summary], CardLayout.Compute(null, [summary], input.Analysis, section), facts));
             }
         }
 
         // A profile on no card waits as a provisional card on Scenery → Landscapes (spec 6.5).
         foreach (var profile in profiles.Where(p => p.Presence == Presence.Found && state.CardOf(p.Key) is null))
         {
-            cards.Add(MakeCard(null, [profile], CardLayout.Compute(null, [profile], input.Analysis, Category.Scenery), tagIndex, facts));
+            cards.Add(MakeCard(null, [profile], CardLayout.Compute(null, [profile], input.Analysis, Category.Scenery), facts));
         }
 
         var provisional = cards.Where(c => c.Id is null).ToList();
@@ -60,7 +57,7 @@ public static class BoardBuilder
             .ThenBy(p => p.Kind)
             .ThenBy(p => p.Path, Names)];
 
-    private static Card MakeCard(CardRecord? record, List<PackageSummary> packages, CardLayout layout, TagIndex tagIndex, Facts facts)
+    private static Card MakeCard(CardRecord? record, List<PackageSummary> packages, CardLayout layout, Facts facts)
     {
         var cardPackages = packages.Select(p => new CardPackage(
             p.Kind,
@@ -76,14 +73,12 @@ public static class BoardBuilder
             p.Role,
             p.Copies,
             p.Codes,
-            facts.FolderTagsOf(p, tagIndex),
             facts.IsOn(p),
             p.Presence == Presence.Found && p.Lock == LockReason.None,
             DisabledReason(p, facts),
-            facts.Replaces(p),
             p.Presence == Presence.NotFound || p.Lock == LockReason.NotInRegisteredLibrary) { Disabled = p.Disabled, ThumbnailPath = p.ThumbnailPath, Airports = p.Airports, Creator = p.Creator }).ToList();
 
-        // Type designators are the aircraft's own tags (spec 6.4): they join the folder tags on Aircraft cards only.
+        // Type designators are shown on Aircraft cards only (spec 6.4).
         IReadOnlyList<string> designators = layout.Section == Category.Aircraft
             ? [.. packages.SelectMany(p => p.TypeDesignators).Distinct(Names).Order(Names)]
             : [];
@@ -99,7 +94,6 @@ public static class BoardBuilder
             layout.RemovedCodes,
             layout.AirportName,
             cardPackages,
-            [.. cardPackages.SelectMany(p => p.Tags).Concat(designators).Distinct(Names).Order(Names)],
             designators,
             StateOf(cardPackages),
             [],
@@ -229,11 +223,10 @@ public static class BoardBuilder
             .ThenBy(c => c.ProvisionalPackage?.Name.Value ?? "", Names)
             .ThenBy(c => c.ProvisionalPackage?.Kind ?? PackageKind.Folder)];
 
-    /// <summary>What card state, replacement and warnings are read from, gathered once per build.</summary>
+    /// <summary>What card state and warnings are read from, gathered once per build.</summary>
     private sealed class Facts
     {
         private readonly IReadOnlyDictionary<PackageName, PackageSummary> summaries;
-        private readonly ILookup<string, AirportCode> replaces;
         private readonly IReadOnlyList<PackageSummary> gsxProfiles;
         private readonly Dictionary<string, PackageContent> contentsByPath = new(Names);
 
@@ -247,8 +240,6 @@ public static class BoardBuilder
             {
                 contentsByPath.TryAdd(PathNormalizer.Normalize(content.Path), content);
             }
-
-            replaces = input.Analysis.ReplacesBuiltIn.ToLookup(r => PathNormalizer.Normalize(r.Package.Path), r => r.Code, Names);
         }
 
         public UserState State { get; }
@@ -268,22 +259,8 @@ public static class BoardBuilder
         /// <summary>The Containers of a card's Package, from its summary (the memo's for a Not found Package).</summary>
         public IReadOnlyList<string> ContainersOf(CardPackage p) => p.Kind == PackageKind.Folder && summaries.TryGetValue(p.Name, out var s) ? s.Containers : [];
 
-        /// <summary>The tags of a Package's Library folders: read now when it is found, else the memo's (spec 6.4), so a Package that can't be seen keeps them.</summary>
-        public IReadOnlyList<string> FolderTagsOf(PackageSummary p, TagIndex tagIndex)
-        {
-            if (p.Source != PackageSource.Library)
-            {
-                return [];
-            }
-
-            return p.Presence != Presence.Found && State.Packages.GetValueOrDefault(p.Name)?.Memo is { } memo ? [.. memo.Tags] : tagIndex.TagsOf(p.Path);
-        }
-
-        public IReadOnlyList<AirportCode> Replaces(PackageSummary p)
-            => p.Path.Length == 0 ? [] : [.. replaces[PathNormalizer.Normalize(p.Path)].Distinct().OrderBy(c => c.Value, StringComparer.Ordinal)];
-
         public IEnumerable<AirportLink> SimManagedLinks()
-            => AirportCatalog.RealLinks(Input.Analysis.AirportLinks, State.Content).SelectMany(g => g).Where(l => l.Package.Source == PackageSource.SimManaged);
+            => AirportCatalog.RealLinks(Input.Analysis.AirportLinks).SelectMany(g => g).Where(l => l.Package.Source == PackageSource.SimManaged);
 
         /// <summary>The GSX facts of each ICAO code of a card, in the card's order; none for a card without ICAO codes.</summary>
         public IReadOnlyList<GsxAirport> GsxAirportsOf(IReadOnlyList<AirportCode> codes, IReadOnlyList<PackageSummary> packages)

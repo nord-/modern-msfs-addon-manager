@@ -181,25 +181,15 @@ public sealed class BoardLayoutTests
     }
 
     [Fact]
-    public void A_scenery_card_that_places_nothing_starts_on_assets()
-    {
-        var w = NewWorld();
-        w.Add(Scenery("lib-assets") with { BglSectionTypes = [0x2B, 0x30] });
-
-        Assert.Equal(CardTab.Assets, Assert.Single(Wall(w).Cards).Tab);
-    }
-
-    [Fact]
     public void A_scenery_card_with_no_or_unreadable_bgl_starts_on_landscapes()
     {
         var w = NewWorld();
-        w.Add(Scenery("no-sections") with { BglSectionTypes = [] });
-        w.Add(Scenery("unreadable") with { BglSectionTypes = [0x2B], UnreadableBglCount = 1 });
-        w.Add(Scenery("places") with { BglSectionTypes = [0x25] });
+        w.Add(Scenery("readable"));
+        w.Add(Scenery("unreadable") with { UnreadableBglCount = 1 });
 
         var board = Wall(w);
 
-        Assert.Equal(3, board.Cards.Count);
+        Assert.Equal(2, board.Cards.Count);
         Assert.All(board.Cards, c => Assert.Equal((Category.Scenery, CardTab.Landscapes), (c.Section, c.Tab)));
     }
 
@@ -232,7 +222,7 @@ public sealed class BoardLayoutTests
         Assert.Equal((Category.Other, CardTab.Other), (card.Section, card.Tab));
     }
 
-    // ---- name, codes, image, tags, order ----
+    // ---- name, codes, image, order ----
 
     [Fact]
     public void A_card_is_named_after_its_first_package_unless_the_user_named_it()
@@ -304,37 +294,6 @@ public sealed class BoardLayoutTests
     }
 
     [Fact]
-    public void Tags_are_the_union_of_package_tags()
-    {
-        var w = NewWorld();
-        w.Add(Scenery("a1"), @"Europe\a1");
-        w.Add(Scenery("a2"), @"Europe\a2");
-        w.Add(Scenery("b1"), @"Asia\b1");
-        w.Add(Scenery("b2"), @"Asia\b2");
-        w.Group(Category.Scenery, CardTab.Landscapes, "a1", "b1");
-
-        var card = CardOf(Wall(w, place: false), "a1");
-
-        Assert.Equal(["Asia", "Europe"], card.Tags);
-        Assert.Equal(["Europe"], card.Packages.Single(p => p.Name.Value == "a1").Tags);
-    }
-
-    [Fact]
-    public void A_folder_keeps_its_tag_while_one_of_its_two_packages_is_not_found()
-    {
-        var w = NewWorld();
-        w.Add(Scenery("p1"), @"Europe\p1");
-        w.Add(Scenery("p2"), @"Europe\p2");
-        Wall(w);
-
-        w.Without("p2");
-        var board = BoardBuilder.Build(w.State, w.Input());
-
-        Assert.Equal(["Europe"], CardOf(board, "p1").Tags);
-        Assert.Equal(["Europe"], CardOf(board, "p2").Tags);
-    }
-
-    [Fact]
     public void Airports_by_first_icao_code_and_landscapes_by_name_in_any_input_order()
     {
         var w = NewWorld();
@@ -342,8 +301,8 @@ public sealed class BoardLayoutTests
         w.Add(Scenery("eham-x", ["EHAM"]));
         w.Add(Scenery("zulu-demo", ["FEFA", "FEGL"]));
         w.Add(Scenery("alpha-demo", ["FEFA", "FEGK"]));
-        w.Add(Scenery("b-land") with { BglSectionTypes = [] });
-        w.Add(Scenery("a-land") with { BglSectionTypes = [] });
+        w.Add(Scenery("b-land"));
+        w.Add(Scenery("a-land"));
 
         var board = Wall(w);
         var again = BoardBuilder.Build(w.State, w.Input());
@@ -397,7 +356,7 @@ public sealed class BoardLayoutTests
         Assert.Null(board.CardOf(new PackageKey(PackageKind.GsxProfile, new PackageName("eham-x"))));
     }
 
-    // ---- what a card shows (name, image, tags, order, marker) ----
+    // ---- what a card shows (name, image, order, marker) ----
 
     private static PackageContent Titled(PackageContent content, string title)
         => content with { Manifest = new Manifest(title, null, content.Manifest.ContentType, null, []) };
@@ -505,15 +464,13 @@ public sealed class BoardLayoutTests
         var board = Wall(w);
         var card = CardOf(board, "c152");
 
-        Assert.Equal(["C152", "C172", "Cessna"], card.Tags);
         Assert.Equal(["C152", "C172"], card.TypeDesignators);
-        Assert.Equal(["Europe"], CardOf(board, "eham-x").Tags);
         Assert.Empty(CardOf(board, "eham-x").TypeDesignators);
 
-        // A Not found Package keeps its designators and tags from its memo.
+        // A Not found Package keeps its designators from its memo.
         w.Without("c172");
         var after = CardOf(BoardBuilder.Build(w.State, w.Input()), "c152");
-        Assert.Equal(["C152", "C172", "Cessna"], after.Tags);
+        Assert.Equal(["C152", "C172"], after.TypeDesignators);
     }
 
     [Fact]

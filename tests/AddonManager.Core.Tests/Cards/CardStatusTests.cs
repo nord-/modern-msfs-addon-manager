@@ -104,7 +104,7 @@ public sealed class CardStatusTests
         Assert.Equal(CardState.Off, CardOf(board, "x").State);
     }
 
-    // ---- built-in parts and Replaces built-in ----
+    // ---- built-in parts ----
 
     [Fact]
     public void A_sim_managed_airport_attaches_to_the_card_anchored_to_its_code()
@@ -235,20 +235,6 @@ public sealed class CardStatusTests
         var board = Wall(w);
 
         Assert.Empty(board.Cards);
-    }
-
-    [Fact]
-    public void A_package_replacing_built_in_lists_the_code()
-    {
-        var w = NewWorld();
-        w.SimManaged(Scenery("asobo-airport-eham", ["EHAM"]));
-        w.Add(Scenery("eham-x", ["EHAM"]));
-        w.Add(Scenery("ehrd-x", ["EHRD"]));
-
-        var board = Wall(w);
-
-        Assert.Equal([Code("EHAM")], PackageOf(board, "eham-x").ReplacesBuiltIn);
-        Assert.Empty(PackageOf(board, "ehrd-x").ReplacesBuiltIn);
     }
 
     // ---- warnings and banner ----
@@ -523,7 +509,7 @@ public sealed class CardStatusTests
         var path = @"C:\Sim\Addons\Locked\x";
         w.State.Packages[Name("x")] = new PackageState(true, path)
         {
-            Memo = new PackageMemo(path, PackageSource.Library, "X", "SCENERY", null, null, BglPlacement.Places, [Code("EHAM")], [], AircraftRole.None, []),
+            Memo = new PackageMemo(path, PackageSource.Library, "X", "SCENERY", null, null, [Code("EHAM")], [], AircraftRole.None, []),
         };
         w.Inaccessible(@"C:\Sim\Addons\Locked");
 

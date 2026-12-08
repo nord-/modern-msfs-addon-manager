@@ -18,9 +18,6 @@ public sealed class UserState
     /// <summary>The last accepted Community snapshot; <c>null</c> means never reconciled (first run).</summary>
     public List<SnapshotEntry>? Snapshot { get; set; }
 
-    /// <summary>Content-scan settings (plan 2).</summary>
-    public ContentSettings Content { get; set; } = new();
-
     /// <summary>Stored cards; a Package is on at most one, and a card has at least one Package (rule R2).</summary>
     public List<CardRecord> Cards { get; set; } = [];
 
@@ -101,7 +98,6 @@ public sealed class UserState
         if (package.Kind == PackageKind.Folder)
         {
             Packages.Remove(package.Name);
-            Content.Forget(package.Name);
         }
         else
         {

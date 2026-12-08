@@ -66,14 +66,14 @@ public sealed record BoardInput(
     }
 
     public static BoardInput WithoutContent(PackageIndex index, IReadOnlyList<ClassifiedEntry> community)
-        => new(index, community, [], ContentAnalyzer.Analyze([], new ContentSettings()), false);
+        => new(index, community, [], ContentAnalyzer.Analyze([]), false);
 
-    /// <summary>The same contents analysed with the content settings and the current cards, so the board always reflects them (<see cref="CardLinks"/>).</summary>
+    /// <summary>The same contents analysed with the current cards, so the board always reflects them (<see cref="CardLinks"/>).</summary>
     public BoardInput Reanalyze(UserState state)
         => this with
         {
-            Analysis = ContentAnalyzer.Analyze(Contents, state.Content, CardLinks.Overrides(state), CardLinks.Remembered(state, Contents)),
-            OwnLinks = [.. AirportCatalog.RealLinks(AirportLinker.Link(Contents, state.Content, AirportLinkOverrides.None), state.Content).SelectMany(g => g)],
+            Analysis = ContentAnalyzer.Analyze(Contents, CardLinks.Overrides(state), CardLinks.Remembered(state, Contents)),
+            OwnLinks = [.. AirportCatalog.RealLinks(AirportLinker.Link(Contents, AirportLinkOverrides.None)).SelectMany(g => g)],
             Reanalyzed = true,
         };
 }

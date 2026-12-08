@@ -25,12 +25,6 @@ public static class PackageCatalog
         return result;
     }
 
-    /// <summary>The tags of every Library folder above the Packages, counting Packages that are Not found or on an unreachable Library too, so a tag doesn't flicker.</summary>
-    public static TagIndex TagIndexOf(UserState state, BoardInput input, IReadOnlyDictionary<PackageName, PackageSummary> packages)
-        => TagIndex.Build(
-            state.Libraries,
-            input.Index.AllCopies.Select(c => c.Path).Concat(packages.Values.Where(s => s.Source == PackageSource.Library).Select(s => s.Path)));
-
     /// <summary>
     /// Stores a memo for every Found Package with content that was read completely (rule R3: not Failed).
     /// Returns true when any memo was added or differs; the caller saves.
@@ -38,7 +32,6 @@ public static class PackageCatalog
     public static bool Remember(UserState state, IReadOnlyDictionary<PackageName, PackageSummary> packages, BoardInput input)
     {
         var changed = false;
-        var tagIndex = TagIndexOf(state, input, packages);
         foreach (var (name, s) in packages)
         {
             if (s.Presence != Presence.Found || !s.HasContent || !input.IsSettled(s.Path))
@@ -46,9 +39,8 @@ public static class PackageCatalog
                 continue;
             }
 
-            var memo = new PackageMemo(s.Path, s.Source, s.DisplayName, s.ContentType, s.Version, s.ThumbnailPath, s.Bgl, [.. s.OwnCodes], [.. s.Containers], s.Role, [.. s.Airports])
+            var memo = new PackageMemo(s.Path, s.Source, s.DisplayName, s.ContentType, s.Version, s.ThumbnailPath, [.. s.OwnCodes], [.. s.Containers], s.Role, [.. s.Airports])
             {
-                Tags = s.Source == PackageSource.Library ? [.. tagIndex.TagsOf(s.Path)] : [],
                 TypeDesignators = [.. s.TypeDesignators],
             };
             var current = state.Packages.GetValueOrDefault(name);
@@ -64,8 +56,6 @@ public static class PackageCatalog
 
     private sealed class Context
     {
-        private static readonly uint[] PlacingSections = [0x25, 0x65];
-
         private readonly UserState state;
         private readonly BoardInput input;
         private readonly Dictionary<string, PackageContent> contentByPath = new(StringComparer.OrdinalIgnoreCase);
@@ -92,7 +82,7 @@ public static class PackageCatalog
                 entries.TryAdd(entry.Name, entry);
             }
 
-            foreach (var group in AirportCatalog.RealLinks(input.Analysis.AirportLinks, state.Content).SelectMany(g => g)
+            foreach (var group in AirportCatalog.RealLinks(input.Analysis.AirportLinks).SelectMany(g => g)
                          .GroupBy(l => PathNormalizer.Normalize(l.Package.Path), StringComparer.OrdinalIgnoreCase))
             {
                 codesByPath[group.Key] = [.. group.Select(l => l.Code).Distinct().OrderBy(c => c.Value, StringComparer.Ordinal)];
@@ -238,7 +228,6 @@ public static class PackageCatalog
                 manifest?.ContentType ?? remembered?.ContentType,
                 manifest?.PackageVersion ?? remembered?.Version,
                 content is not null ? content.ThumbnailPath : remembered?.ThumbnailPath,
-                content is not null ? BglOf(content) : remembered?.Bgl ?? BglPlacement.None,
                 codes,
                 ownCodes,
                 content is not null ? input.Analysis.Aircraft.ContainersOf(content) : remembered?.Containers ?? [],
@@ -268,15 +257,5 @@ public static class PackageCatalog
 
         private static IReadOnlyList<string> DesignatorsOf(PackageContent content)
             => [.. content.AircraftConfigs.Select(a => a.TypeDesignator).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)];
-
-        private static BglPlacement BglOf(PackageContent content)
-        {
-            if (content.UnreadableBglCount > 0 || content.BglSectionTypes.Count == 0)
-            {
-                return BglPlacement.None;
-            }
-
-            return content.BglSectionTypes.Any(PlacingSections.Contains) ? BglPlacement.Places : BglPlacement.PlacesNothing;
-        }
     }
 }

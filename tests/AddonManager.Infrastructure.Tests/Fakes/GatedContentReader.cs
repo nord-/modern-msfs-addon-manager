@@ -81,7 +81,7 @@ internal sealed class GatedContentReader : IPackageContentReader
         var hasBgl = HasBglResult.GetValueOrDefault(name) ?? true;
         return new PackageContent(
             target.Name, target.Path, target.Source, marker, target.Manifest,
-            hasBgl, [], 0, airports, false, [], [], [], null);
+            hasBgl, 0, airports, false, [], [], [], null);
     }
 
     private static string NameOf(string pathOrName)

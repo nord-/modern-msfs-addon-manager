@@ -47,8 +47,8 @@ public sealed class MainViewModelTests
             Card(1, "A", codes: ["ESSA"]), Card(2, "B", codes: ["ESSB"]), Card(3, "C", tab: CardTab.Landscapes),
             Card(4, "Jet", Category.Aircraft, CardTab.Instruments))));
 
-        Assert.Equal(["Airports (2)", "Landscapes (1)", "Assets (0)"], vm.Tabs.Select(t => t.Header));
-        Assert.Equal(["Airports (2)", "Landscapes (1)", "Assets (0)"], vm.Tabs.Select(t => t.ToString()));
+        Assert.Equal(["Airports (2)", "Landscapes (1)"], vm.Tabs.Select(t => t.Header));
+        Assert.Equal(["Airports (2)", "Landscapes (1)"], vm.Tabs.Select(t => t.ToString()));
         Assert.Equal(CardTab.Airports, vm.SelectedTab?.Tab);
         Assert.True(vm.SelectedTab!.IsSelected);
 

@@ -382,13 +382,11 @@ public class SyncCoordinatorTests
     {
         var (bB, _, indexB) = StartedWithForeignLink();
         state.Packages[PB] = new PackageState(false, bB.Path);
-        state.Content.OptedIn.Add(PB);
 
         coordinator.RegisterLibrary(state, LibB);
         coordinator.Start(state, indexB);
 
         Assert.Equal(new PackageState(true, bB.Path), state.Packages[PB]);
-        Assert.Contains(PB, state.Content.OptedIn);
     }
 
     [Fact]
@@ -661,7 +659,7 @@ public class SyncCoordinatorTests
         state.Packages[Pkg] = state.Packages[Pkg] with
         {
             CardId = card.Id,
-            Memo = new PackageMemo(pkg.Path, PackageSource.Library, "Pkg", "SCENERY", null, null, BglPlacement.Places, [], [], AircraftRole.None, []),
+            Memo = new PackageMemo(pkg.Path, PackageSource.Library, "Pkg", "SCENERY", null, null, [], [], AircraftRole.None, []),
         };
 
         // The Package's folder is gone and another tool removed its link; the board built from cached data shows it as Not found.

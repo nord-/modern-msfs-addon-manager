@@ -15,7 +15,7 @@ public sealed class ScanService(IPackageContentReader reader, IScanCache cache, 
 {
     /// <param name="FixedSections">The names of Packages whose menu section is fixed; every other Package is read again on each run.</param>
     /// <param name="CardedPaths">The memo paths of the Packages that are on a card.</param>
-    private sealed record Snapshot(IReadOnlyList<LibraryRoot> Libraries, ContentSettings Settings, IReadOnlySet<PackageName> FixedSections, IReadOnlyList<string> CardedPaths);
+    private sealed record Snapshot(IReadOnlyList<LibraryRoot> Libraries, IReadOnlySet<PackageName> FixedSections, IReadOnlyList<string> CardedPaths);
 
     private sealed record Request(bool Full, Snapshot Snapshot, ScanCallbacks Callbacks)
     {
@@ -46,7 +46,6 @@ public sealed class ScanService(IPackageContentReader reader, IScanCache cache, 
             {
                 var snapshot = new Snapshot(
                     [.. state.Libraries],
-                    state.Content.Clone(),
                     state.Packages.Where(p => p.Value.Section is not null).Select(p => p.Key).ToHashSet(),
                     [.. state.Packages.Values.Where(p => p.CardId is not null && p.Memo is not null).Select(p => p.Memo!.Path)]);
                 StartRun(new Request(full, snapshot, callbacks ?? NoCallbacks));
@@ -118,13 +117,13 @@ public sealed class ScanService(IPackageContentReader reader, IScanCache cache, 
     private ScanOutcome Run(Request request, CancellationToken cancellationToken)
     {
         var watch = Stopwatch.StartNew();
-        var (libraries, settings, fixedSections, cardedPaths) = request.Snapshot;
+        var (libraries, fixedSections, cardedPaths) = request.Snapshot;
         var callbacks = request.Callbacks;
 
         // The only cache read of the run: startup results, provisional categories and the scan all use these rows.
         var cached = cache.LoadAll();
         if (callbacks.OnCached is { } onCached)
-            onCached(cached, ContentAnalyzer.Analyze(cached, settings));
+            onCached(cached, ContentAnalyzer.Analyze(cached));
         cancellationToken.ThrowIfCancellationRequested();
 
         var discovered = LibraryScanner.Discover(libraries);
@@ -143,7 +142,7 @@ public sealed class ScanService(IPackageContentReader reader, IScanCache cache, 
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var scanner = new ContentScanner(reader, cache);
         var content = scanner.Scan(targets, cached, [.. discovered.Unreachable.Select(l => l.Path)], request.Full, forceRead, callbacks.Progress, cancellationToken);
-        var analysis = ContentAnalyzer.Analyze(content.Contents, settings);
+        var analysis = ContentAnalyzer.Analyze(content.Contents);
 
         // Read last, so a profile copied while the run was scanning is seen by the next run's board and not lost between two reads (plan 4, D2).
         var gsx = gsxFolder is null ? GsxFolderContent.Missing : GsxFolderReader.Read(gsxFolder);

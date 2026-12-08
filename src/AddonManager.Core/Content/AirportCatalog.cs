@@ -2,11 +2,9 @@ using AddonManager.Core.Packages;
 
 namespace AddonManager.Core.Content;
 
-public sealed record Airport(AirportCode Code, string? Name, GeoPoint? Position, bool HasRealScenery, bool HasBuiltIn);
+public sealed record Airport(AirportCode Code, string? Name, GeoPoint? Position, bool HasRealScenery);
 
-public sealed record BuiltInReplacement(PackageContent Package, AirportCode Code);
-
-/// <summary>Builds the Airports and finds Packages that replace built-in scenery (spec 6.5, content rules C4 and C7).</summary>
+/// <summary>Builds the Airports (spec 6.5, content rules C4 and C7).</summary>
 public static class AirportCatalog
 {
     private static readonly PairEquality PairComparer = new();
@@ -14,16 +12,15 @@ public static class AirportCatalog
     public static IReadOnlyDictionary<AirportCode, Airport> Build(
         IReadOnlyList<PackageContent> contents,
         IReadOnlyList<AirportLink> links,
-        ContentSettings settings,
         IReadOnlyList<AirportRecord>? remembered = null)
     {
-        var real = RealLinks(links, settings);
+        var real = RealLinks(links);
         var linkedPairs = links.Select(l => (l.Package.Path, l.Code)).ToHashSet(PairComparer);
 
         var records = new List<(AirportRecord Record, PackageContent Package, bool Linked)>();
         foreach (var content in contents)
         {
-            if (AirportLinker.IsExcludedByPattern(content, settings))
+            if (AirportLinker.IsExcludedByPattern(content))
             {
                 continue;
             }
@@ -42,7 +39,7 @@ public static class AirportCatalog
             .ThenBy(r => r.Package.Path, StringComparer.OrdinalIgnoreCase)
             .ToLookup(r => r.Record.Code);
 
-        var codes = new HashSet<AirportCode>(AirportLinker.KnownCodes(contents, settings, remembered));
+        var codes = new HashSet<AirportCode>(AirportLinker.KnownCodes(contents, remembered));
         codes.UnionWith(links.Select(l => l.Code));
 
         // A remembered record speaks only for what no content record gives: name and position each fall back to it on their own (spec 11).
@@ -63,67 +60,16 @@ public static class AirportCatalog
                 }
             }
 
-            var codeLinks = real[code].ToList();
-            result[code] = new Airport(
-                code,
-                name,
-                position,
-                codeLinks.Count > 0,
-                codeLinks.Any(l => l.Package.Source == PackageSource.SimManaged));
+            result[code] = new Airport(code, name, position, real[code].Any());
         }
 
         return result;
     }
 
-    public static IReadOnlyList<BuiltInReplacement> ReplacesBuiltIn(
-        IReadOnlyList<PackageContent> contents,
-        IReadOnlyList<AirportLink> links,
-        IReadOnlyDictionary<AirportCode, Airport> airports,
-        ContentSettings settings)
-    {
-        var realLinks = RealLinks(links, settings).SelectMany(g => g).ToList();
-        var found = new Dictionary<(string Path, AirportCode Code), PackageContent>(PairComparer);
-
-        foreach (var link in realLinks)
-        {
-            if (link.Package.Source != PackageSource.SimManaged && airports.TryGetValue(link.Code, out var airport) && airport.HasBuiltIn)
-            {
-                found[(link.Package.Path, link.Code)] = link.Package;
-            }
-        }
-
-        var simCodes = realLinks
-            .Where(l => l.Package.Source == PackageSource.SimManaged)
-            .ToLookup(l => l.Package.Name.Value, l => l.Code, StringComparer.OrdinalIgnoreCase);
-
-        foreach (var content in contents)
-        {
-            if (content.Source == PackageSource.SimManaged || AirportLinker.IsExcluded(content, settings))
-            {
-                continue;
-            }
-
-            foreach (var dependency in content.Manifest.Dependencies)
-            {
-                foreach (var code in simCodes[dependency])
-                {
-                    found[(content.Path, code)] = content;
-                }
-            }
-        }
-
-        return found
-            .Select(kv => new BuiltInReplacement(kv.Value, kv.Key.Code))
-            .OrderBy(r => r.Package.Name.Value, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(r => r.Package.Path, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(r => r.Code.Value, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-    }
-
     /// <summary>Links from Packages that aren't excluded (C4), plus Manual links.</summary>
-    public static ILookup<AirportCode, AirportLink> RealLinks(IReadOnlyList<AirportLink> links, ContentSettings settings)
+    public static ILookup<AirportCode, AirportLink> RealLinks(IReadOnlyList<AirportLink> links)
         => links
-            .Where(l => l.Reason == AirportLinkReason.Manual || !AirportLinker.IsExcluded(l.Package, settings))
+            .Where(l => l.Reason == AirportLinkReason.Manual || !AirportLinker.IsExcluded(l.Package))
             .ToLookup(l => l.Code);
 
     private static bool IsUsableName(string? name)

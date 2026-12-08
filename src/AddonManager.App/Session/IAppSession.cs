@@ -38,7 +38,7 @@ public interface IAppSession
 
     /// <summary>
     /// Registers a folder for a menu section after the first run: the list is saved at once and a run follows, which adopts the folder. Returns the
-    /// message to show (a refusal or a failed save), or <c>null</c> when it was saved or nothing changed. Throws <see cref="InvalidOperationException"/> outside the Ready phase.
+    /// message to show (a refusal or a failed save), or <c>null</c> when it was saved or nothing changed. Outside the Ready phase it does nothing and returns <c>null</c>.
     /// </summary>
     Task<string?> AddLibraryAsync(string path, Category section);
 

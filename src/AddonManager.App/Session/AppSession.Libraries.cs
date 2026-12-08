@@ -30,9 +30,8 @@ public sealed partial class AppSession
 
     public Task<string?> AddLibraryAsync(string path, Category section) => Task.Run(() =>
     {
-        if (disposed)
+        if (disposed || !IsReady)
             return null;
-        RequireReady();
         // A folder that is already listed is ignored even when its drive or share is down, so the readability check is not made for it.
         if (Current.Libraries.Any(l => PathNormalizer.AreEqual(l.Path, path) && l.IsRegisteredFor(section)))
             return null;
@@ -55,9 +54,8 @@ public sealed partial class AppSession
         bool changed;
         lock (gate)
         {
-            if (disposed)
+            if (disposed || !IsReady)
                 return null;
-            RequireReady();
 
             var state = State;
             var before = state.Libraries.ToList();
@@ -85,10 +83,9 @@ public sealed partial class AppSession
         return null;
     }
 
-    /// <summary>Settings is only reachable in Ready, so another phase is a programming error. Caller holds the lock, or reads the phase once.</summary>
-    private void RequireReady()
-    {
-        if (Current.Phase != SessionPhase.Ready)
-            throw new InvalidOperationException("Libraries can only be changed when the app is ready.");
-    }
+    /// <summary>
+    /// Settings is only shown in Ready, but a click can still arrive after a change started a scan and before the window hides Settings: such
+    /// a change does nothing. Caller holds the lock, or reads the phase once.
+    /// </summary>
+    private bool IsReady => Current.Phase == SessionPhase.Ready;
 }

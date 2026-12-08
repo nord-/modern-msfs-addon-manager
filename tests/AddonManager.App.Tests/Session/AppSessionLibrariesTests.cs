@@ -115,6 +115,26 @@ public sealed class AppSessionLibrariesTests : SessionHarness
     }
 
     [Fact]
+    public async Task A_second_change_during_the_scan_does_nothing_and_starts_no_second_run()
+    {
+        var lib = machine.AddLibrary();
+        var lib2 = machine.AddLibrary("Lib2");
+        var lib3 = machine.AddLibrary("Lib3");
+        var session = await ReadyAsync(NewSession(gateCache: true), Section(lib));
+        gatedCache!.Close();
+        var start = Views().Count;
+        Assert.Null(await Bounded(session.AddLibraryAsync(lib2, Category.Other)));
+
+        Assert.Null(await Bounded(session.AddLibraryAsync(lib3, Category.Other)));
+        Assert.Null(await Bounded(session.RemoveLibraryAsync(lib, Category.Other)));
+
+        gatedCache.Open();
+        await Until(() => session.Current.Phase == SessionPhase.Ready);
+        Assert.True(Holds(Reload().Libraries, lib, lib2));
+        Assert.Equal(1, RunsSince(start));
+    }
+
+    [Fact]
     public async Task Add_of_a_known_folder_to_a_second_section_keeps_its_position_and_gives_the_newly_eligible_packages_cards()
     {
         var lib = machine.AddLibrary();
@@ -510,13 +530,14 @@ public sealed class AppSessionLibrariesTests : SessionHarness
     }
 
     [Fact]
-    public async Task Add_and_remove_throw_outside_ready_and_do_nothing_when_disposed()
+    public async Task Add_and_remove_do_nothing_outside_ready_and_when_disposed()
     {
         var session = NewSession();
         await Bounded(session.StartAsync());
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => session.AddLibraryAsync(machine.AddLibrary(), Category.Other));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => session.RemoveLibraryAsync(machine.AddLibrary(), Category.Other));
+        Assert.Null(await Bounded(session.AddLibraryAsync(machine.AddLibrary(), Category.Other)));
+        Assert.Null(await Bounded(session.RemoveLibraryAsync(machine.AddLibrary(), Category.Other)));
+        Assert.Empty(session.State.Libraries);
 
         session.Dispose();
         Assert.Null(await Bounded(session.AddLibraryAsync(machine.AddLibrary(), Category.Other)));

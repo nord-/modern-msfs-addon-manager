@@ -1,6 +1,5 @@
 using AddonManager.App.Session;
 using AddonManager.Core.Cards;
-using AddonManager.Core.Community;
 using AddonManager.Core.Content;
 using AddonManager.Core.Packages;
 using AddonManager.Core.State;
@@ -20,21 +19,11 @@ internal sealed class FirstRunFakeSession : IAppSession
 
     public string DatabaseFile => "";
 
-    public List<CommunityEntryInfo> Community { get; } = [];
-
-    public int ReadCommunityCalls { get; private set; }
-
     public string? RootRefusal { get; set; }
 
     public List<string> RootsTried { get; } = [];
 
     public IReadOnlyList<LibraryRoot>? Completed { get; private set; }
-
-    public IReadOnlyList<CommunityEntryInfo> ReadCommunity()
-    {
-        ReadCommunityCalls++;
-        return Community;
-    }
 
     public bool TryUsePackagesRoot(string root, out string? refusal)
     {

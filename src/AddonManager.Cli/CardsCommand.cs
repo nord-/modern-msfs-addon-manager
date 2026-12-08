@@ -1,6 +1,5 @@
 using AddonManager.Core.Cards;
 using AddonManager.Core.Content;
-using AddonManager.Core.FirstRun;
 using AddonManager.Core.Gsx;
 using AddonManager.Core.Packages;
 using AddonManager.Core.Sync;
@@ -53,8 +52,6 @@ internal static class CardsCommand
         output.WriteLine("Libraries:");
         foreach (var library in state.Libraries)
             output.WriteLine($"  {library.Path} [{string.Join(", ", library.Sections)}]");
-        var coverage = LinkCoverage.Measure([.. discovery.Community.Select(e => e.Entry)], state.Libraries);
-        output.WriteLine($"Links covered: {coverage.Covered} of {coverage.Counted}");
 
         // The scan has completed (rule A5). Everything below changes the in-memory state only; it is never saved.
         // Following Community in memory draws the same lights as the app does on the same userdata.db.

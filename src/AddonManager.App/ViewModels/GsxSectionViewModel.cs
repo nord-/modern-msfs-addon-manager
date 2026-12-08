@@ -6,6 +6,9 @@ using AddonManager.Core.Packages;
 
 namespace AddonManager.App.ViewModels;
 
+/// <summary>Another card the dialog can switch to.</summary>
+public sealed record OtherCard(string Name, CardRef Ref);
+
 /// <summary>
 /// One GSX profile row of the card dialog (spec 6). <c>Key</c> is set only for the card's own profile Packages; <c>OnCard</c> names the card
 /// an active profile sits on when it is not this card.
@@ -15,8 +18,6 @@ public sealed record GsxProfileRow(string Name, PackageKey? Key, bool Dimmed, st
 {
     /// <summary>"by {creator}", or <c>null</c> when the creator is unknown.</summary>
     public string? By => string.IsNullOrWhiteSpace(Creator) ? null : $"by {Creator.Trim()}";
-
-    string IRemovableRow.FolderName => Name;
 }
 
 /// <summary>The line for an ICAO code with no active profile.</summary>

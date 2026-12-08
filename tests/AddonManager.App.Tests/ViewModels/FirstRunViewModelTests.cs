@@ -1,6 +1,5 @@
 using AddonManager.App.Session;
 using AddonManager.App.ViewModels;
-using AddonManager.Core.Community;
 using AddonManager.Core.Content;
 
 namespace AddonManager.App.Tests.ViewModels;
@@ -12,60 +11,6 @@ public sealed class FirstRunViewModelTests
 
     private FirstRunViewModel Create(Action<Action>? post = null)
         => new(session, post ?? (a => a()), () => picked);
-
-    private static CommunityEntryInfo Junction(string name, string target)
-        => new(name, EntryKind.Junction, target, true, true);
-
-    [Fact]
-    public async Task Adding_a_folder_updates_the_coverage()
-    {
-        session.Community.Add(Junction("a", @"D:\Addons\a"));
-        session.Community.Add(Junction("b", @"E:\Other\b"));
-        session.Community.Add(new CommunityEntryInfo("orbx", EntryKind.Junction, @"D:\Addons\x", false, false));
-        var vm = Create();
-        Assert.Equal("0 of 2 links covered", vm.Coverage);
-
-        picked = @"D:\Addons";
-        await vm.AddSceneryCommand.ExecuteAsync(null);
-
-        Assert.Equal("1 of 2 links covered", vm.Coverage);
-        Assert.Equal(["orbx"], vm.NotCounted);
-        Assert.True(vm.HasNotCounted);
-        Assert.Equal([@"D:\Addons"], vm.Scenery);
-    }
-
-    [Fact]
-    public async Task Links_under_no_library_are_listed_with_their_target_until_covered()
-    {
-        session.Community.Add(Junction("a", @"D:\Addons\a"));
-        session.Community.Add(Junction("neofly", @"C:\Spel\Neofly\addons\n"));
-        var vm = Create();
-
-        Assert.Equal(["a (D:\\Addons\\a)", @"neofly (C:\Spel\Neofly\addons\n)"], vm.NotCovered);
-        Assert.True(vm.HasNotCovered);
-
-        picked = @"D:\Addons";
-        await vm.AddSceneryCommand.ExecuteAsync(null);
-
-        Assert.Equal([@"neofly (C:\Spel\Neofly\addons\n)"], vm.NotCovered);
-
-        picked = @"C:\Spel\Neofly";
-        await vm.AddOtherCommand.ExecuteAsync(null);
-
-        Assert.Empty(vm.NotCovered);
-        Assert.False(vm.HasNotCovered);
-        Assert.Equal("Not covered (no Library holds them)", CoverageText.NotCoveredTitle);
-    }
-
-    [Fact]
-    public void Without_foreign_links_there_is_no_not_counted_list()
-    {
-        session.Community.Add(Junction("a", @"D:\Addons\a"));
-        var vm = Create();
-
-        Assert.Empty(vm.NotCounted);
-        Assert.False(vm.HasNotCounted);
-    }
 
     [Fact]
     public async Task The_same_folder_in_two_sections_is_one_library()
@@ -254,21 +199,6 @@ public sealed class FirstRunViewModelTests
 
         session.Publish(new SessionView(SessionPhase.FirstRun, null, null, null));
         Assert.Single(queue);
-    }
-
-    [Fact]
-    public void Coverage_appears_once_the_root_is_picked()
-    {
-        session.Current = new(SessionPhase.NeedsPackagesRoot, null, null, null);
-        var vm = Create();
-
-        Assert.Null(vm.Coverage);
-        Assert.Equal(0, session.ReadCommunityCalls);
-
-        session.Publish(new SessionView(SessionPhase.FirstRun, null, null, null));
-
-        Assert.Equal("0 of 0 links covered", vm.Coverage);
-        Assert.Equal(1, session.ReadCommunityCalls);
     }
 
     [Fact]

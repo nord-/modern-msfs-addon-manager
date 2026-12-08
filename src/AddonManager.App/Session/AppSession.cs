@@ -24,7 +24,6 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
     private readonly UserState emptyState = new();
     private AppServices? services;
     private SessionView view = new(SessionPhase.Starting, null, null, null);
-    private IReadOnlyList<CommunityEntryInfo>? community;
     private string? pickedRoot;
     private DiscoveryOutcome? latestDiscovery;
     private BoardInput? latestInput;
@@ -35,8 +34,6 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
     private ContentAnalysis? cachedAnalysis;
     private IReadOnlyDictionary<AirportCode, Airport> airports = new Dictionary<AirportCode, Airport>();
     private IReadOnlyList<LibraryRoot> librariesView = [];
-    private IReadOnlyList<CommunityEntryInfo>? lastCommunity;
-    private CoverageReport? coverageView;
     private bool unsaved;
     private volatile bool disposed;
 
@@ -54,26 +51,6 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
     public IReadOnlyDictionary<AirportCode, Airport> Airports => Volatile.Read(ref airports);
 
     public Task StartAsync() => Task.Run(StartCoreAsync);
-
-    public IReadOnlyList<CommunityEntryInfo> ReadCommunity()
-    {
-        lock (gate)
-        {
-            if (community is not null)
-                return community;
-            if (services?.Paths is null)
-                return [];
-
-            try
-            {
-                return community = services.ReadCommunity();
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                return [];
-            }
-        }
-    }
 
     public bool TryUsePackagesRoot(string root, out string? refusal)
     {
@@ -245,7 +222,6 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
         var current = services!;
         if (current.Scans is null || current.Paths != paths)
             current.UseSim(paths, gsxFolder);
-        community = null;
     }
 
     /// <summary>
@@ -315,8 +291,6 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
                 return;
 
             latestDiscovery = discovery;
-            // Taken before Start: the board built at the completion reads Community again and overwrites these, so the coverage reflects Start's repairs.
-            RefreshCoverage(discovery.Community.Select(c => c.Entry).ToList());
 
             var state = State;
             var links = services!.Links!;
@@ -417,9 +391,7 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
     {
         try
         {
-            var entries = services!.ReadCommunity();
-            RefreshCoverage(entries);
-            return input with { Community = CommunityClassifier.Classify(entries, input.Index) };
+            return input with { Community = CommunityClassifier.Classify(services!.ReadCommunity(), input.Index) };
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -438,23 +410,10 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
         return BoardBuilder.Build(State, reanalyzed);
     }
 
-    /// <summary>Measures the coverage of the Community entries the session last read over the current Libraries. Caller holds the lock.</summary>
-    private void RefreshCoverage(IReadOnlyList<CommunityEntryInfo>? entries = null)
-    {
-        lastCommunity = entries ?? lastCommunity;
-        var measured = lastCommunity is null ? null : LinkCoverage.Measure(lastCommunity, librariesView);
-        // The report's lists compare by reference: keep the old instance for an equal measure, so unchanged coverage neither publishes nor rebuilds the Settings lists.
-        coverageView = measured is not null && coverageView is { } old && SameCoverage(old, measured) ? old : measured;
-    }
+    /// <summary>The view with the session's current Libraries, the one place they are put on a view. Caller holds the lock.</summary>
+    private SessionView Stamp(SessionView next) => next with { Libraries = librariesView };
 
-    private static bool SameCoverage(CoverageReport a, CoverageReport b)
-        => a.Covered == b.Covered && a.Counted == b.Counted
-           && a.NotCovered.SequenceEqual(b.NotCovered) && a.NotCounted.SequenceEqual(b.NotCounted);
-
-    /// <summary>The view with the session's current Libraries and coverage, the one place both are put on a view. Caller holds the lock.</summary>
-    private SessionView Stamp(SessionView next) => next with { Libraries = librariesView, Coverage = coverageView };
-
-    /// <summary>Publishes a view; every view carries the session's current Libraries and coverage. Caller holds the lock.</summary>
+    /// <summary>Publishes a view; every view carries the session's current Libraries. Caller holds the lock.</summary>
     private SessionView Publish(SessionView next)
     {
         next = Stamp(next);

@@ -18,7 +18,6 @@
             <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,12,0,0">
                 <StackPanel>
                     <local:CardDialogPackages />
-                    <local:CardDialogInfo />
                     <local:CardDialogGsx />
                 </StackPanel>
             </ScrollViewer>

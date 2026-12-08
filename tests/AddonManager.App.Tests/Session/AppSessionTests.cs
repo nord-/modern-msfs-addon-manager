@@ -103,7 +103,6 @@ public sealed class AppSessionTests : SessionHarness
         Assert.Equal(SessionPhase.FirstRun, session.Current.Phase);
         Assert.Null(session.Current.Board);
         Assert.Equal(listing, machine.ListCommunity());
-        Assert.Single(session.ReadCommunity());
     }
 
     [Fact]
@@ -114,7 +113,7 @@ public sealed class AppSessionTests : SessionHarness
         await Bounded(session.StartAsync());
 
         Assert.Equal(SessionPhase.NeedsPackagesRoot, session.Current.Phase);
-        Assert.Empty(session.ReadCommunity());
+        Assert.Null(session.Paths);
     }
 
     [Fact]
@@ -143,7 +142,7 @@ public sealed class AppSessionTests : SessionHarness
         Assert.True(session.TryUsePackagesRoot(machine.PackagesRoot, out var refusal));
         Assert.Null(refusal);
         Assert.Equal(SessionPhase.FirstRun, session.Current.Phase);
-        Assert.Single(session.ReadCommunity());
+        Assert.NotNull(session.Paths);
 
         await Bounded(session.CompleteFirstRunAsync(Libraries(lib)));
 

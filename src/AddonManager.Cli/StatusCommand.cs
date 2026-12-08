@@ -1,5 +1,4 @@
 using AddonManager.Core.Community;
-using AddonManager.Core.FirstRun;
 using AddonManager.Core.Packages;
 using AddonManager.Core.Sync;
 using AddonManager.Infrastructure;
@@ -73,16 +72,6 @@ internal static class StatusCommand
             foreach (var library in libraries)
                 output.WriteLine($"  {library.Path}  [{string.Join(", ", library.Sections)}]");
         }
-        output.WriteLine();
-
-        var coverage = LinkCoverage.Measure(entries, libraries);
-        output.WriteLine($"Links covered: {coverage.Covered} of {coverage.Counted}");
-        output.WriteLine($"Not covered: {coverage.NotCovered.Count}");
-        foreach (var entry in coverage.NotCovered)
-            output.WriteLine($"  {entry.Name} ({entry.Target})");
-        output.WriteLine($"Not counted (made by other tools): {coverage.NotCounted.Count}");
-        foreach (var entry in coverage.NotCounted)
-            output.WriteLine($"  {entry.Name}");
         output.WriteLine();
 
         var discovery = LibraryScanner.Discover(libraries);

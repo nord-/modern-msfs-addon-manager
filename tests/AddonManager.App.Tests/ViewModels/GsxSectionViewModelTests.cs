@@ -34,7 +34,7 @@ public sealed class GsxSectionViewModelTests
         Assert.Null(rows[0].OnCard);
         Assert.Null(rows[1].Key);
         Assert.Equal(new OtherCard("Other EHAM", CardRef.Of(other)), rows[1].OnCard);
-        Assert.Equal("EHAM-abc", ((IRemovableRow)rows[1]).FolderName);
+        Assert.Equal("EHAM-abc", rows[1].Name);
     }
 
     [Fact]

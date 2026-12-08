@@ -1,5 +1,4 @@
 using AddonManager.Core.Cards;
-using AddonManager.Core.Community;
 using AddonManager.Core.Content;
 using AddonManager.Core.Packages;
 using AddonManager.Core.State;
@@ -19,9 +18,6 @@ public interface IAppSession
     SimPaths? Paths { get; }
 
     string DatabaseFile { get; }
-
-    /// <summary>Community as it is now, read once; empty before the install is known or when it cannot be read.</summary>
-    IReadOnlyList<CommunityEntryInfo> ReadCommunity();
 
     bool TryUsePackagesRoot(string root, out string? refusal);
 

@@ -560,54 +560,6 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         Assert.True(Pack(second.Current, "b").On);
     }
 
-    [Fact]
-    public async Task The_coverage_follows_the_libraries_after_an_add_and_a_remove()
-    {
-        var lib = machine.AddLibrary();
-        var lib2 = machine.AddLibrary("Lib2");
-        machine.AddPackage("a");
-        machine.AddPackage("b", "Lib2");
-        machine.Link("b", "Lib2");
-        var session = await ReadyAsync(NewSession(), Section(lib));
-        Assert.Equal((0, 1), (session.Current.Coverage!.Covered, session.Current.Coverage.Counted));
-
-        await RunAfterAsync(session, () => session.AddLibraryAsync(lib2, Category.Other));
-        Assert.Equal((1, 1), (session.Current.Coverage!.Covered, session.Current.Coverage.Counted));
-
-        await RunAfterAsync(session, () => session.RemoveLibraryAsync(lib2, Category.Other));
-        Assert.Equal((0, 1), (session.Current.Coverage!.Covered, session.Current.Coverage.Counted));
-    }
-
-    [Fact]
-    public async Task The_coverage_follows_a_card_switch_the_app_makes()
-    {
-        var lib = machine.AddLibrary();
-        machine.AddPackage("a");
-        var session = await ReadyAsync(NewSession(), Section(lib));
-        Assert.Equal(0, session.Current.Coverage!.Counted);
-
-        Assert.Null(await Bounded(session.SwitchCardAsync(CardRef.Of(CardOf(session.Current, "a")))));
-
-        Assert.Equal(1, session.Current.Coverage!.Counted);
-        Assert.Equal(1, session.Current.Coverage.Covered);
-    }
-
-    [Fact]
-    public async Task A_community_change_by_another_tool_shows_in_the_coverage_only_at_the_next_discovery()
-    {
-        var lib = machine.AddLibrary();
-        machine.AddPackage("a");
-        var session = await ReadyAsync(NewSession(), Section(lib));
-        var before = session.Current.Coverage;
-        Assert.Equal(0, before!.Counted);
-
-        machine.Link("a");
-
-        Assert.Same(before, session.Current.Coverage);
-        await Bounded(session.RescanAsync(false));
-        Assert.Equal(1, session.Current.Coverage!.Counted);
-    }
-
     private static AirportCode Code(string value) => AirportCode.TryParse(value, out var code) ? code : throw new ArgumentException(value);
 
     private static PackageName PackageName(string name) => new(name);

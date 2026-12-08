@@ -41,8 +41,6 @@ internal sealed class FakeSession : IAppSession
 
     public List<bool> Rescans { get; } = [];
 
-    public IReadOnlyList<CommunityEntryInfo> ReadCommunity() => [];
-
     public bool TryUsePackagesRoot(string root, out string? refusal)
     {
         refusal = null;

@@ -34,26 +34,24 @@ public sealed class CardDialogViewModelTests
     private static CardDialogViewModel Dialog(
         FakeSession session,
         Card card,
-        Func<string, string, bool>? confirm = null,
         DialogServices? services = null,
         Action<string>? notice = null,
         Action? changeStarting = null)
-        => Dialog(session, BoardOf(card), card, confirm, services, notice, changeStarting);
+        => Dialog(session, BoardOf(card), card, services, notice, changeStarting);
 
     private static CardDialogViewModel Dialog(
         FakeSession session,
         Board board,
         Card card,
-        Func<string, string, bool>? confirm = null,
         DialogServices? services = null,
         Action<string>? notice = null,
         Action? changeStarting = null)
-        => new(session, board, CardRef.Of(card), services ?? Services(confirm), notice ?? (_ => { }), changeStarting ?? (() => { }));
+        => new(session, board, CardRef.Of(card), services ?? Services(), notice ?? (_ => { }), changeStarting ?? (() => { }));
 
     [Fact]
     public void Rows_show_the_package_facts_and_the_reason()
     {
-        var dup = With("dup", copies: [@"C:\A\dup", @"C:\B\dup"]) with { Version = "1.2", Library = new LibraryRoot(@"C:\Lib", LibraryRoot.AllSections) };
+        var dup = With("dup", copies: [@"C:\A\dup", @"C:\B\dup"]) with { Version = "1.2" };
         var gone = With("gone", on: false, canSwitch: false, reason: "Not found", removable: true);
         var vm = Dialog(new FakeSession(), CardOf(1, "Schiphol", dup, gone));
 
@@ -62,13 +60,11 @@ public sealed class CardDialogViewModelTests
         Assert.Equal(@"C:\Lib\dup", first.Path);
         Assert.Equal("dup", first.FolderName);
         Assert.Equal(new CreditLine(null, "v1.2"), first.Credit);
-        Assert.Equal(@"C:\Lib", first.Library);
         Assert.Equal(@"C:\Lib\dup", first.ActiveCopy);
         Assert.Null(first.Reason);
         Assert.False(first.CanRemove);
         var second = vm.Rows[1];
         Assert.Null(second.ActiveCopy);
-        Assert.Null(second.Library);
         Assert.Equal("Not found", second.Reason);
         Assert.True(second.CanRemove);
     }
@@ -211,41 +207,40 @@ public sealed class CardDialogViewModelTests
     }
 
     [Fact]
-    public async Task Remove_asks_first_and_does_nothing_on_no()
+    public async Task Remove_forgets_at_once_without_a_question()
     {
         var session = new FakeSession();
-        var asked = new List<(string Caption, string Text)>();
-        var vm = Dialog(session, CardOf(1, "A", With("gone", on: false, canSwitch: false, removable: true)), (caption, text) =>
+        var asked = 0;
+        var vm = Dialog(session, CardOf(1, "A", With("gone", on: false, canSwitch: false, removable: true)), services: Services(confirm: (_, _) =>
         {
-            asked.Add((caption, text));
+            asked++;
             return false;
-        });
+        }));
 
         await vm.RemoveCommand.ExecuteAsync(vm.Rows[0]);
 
-        Assert.Equal([("Remove", "Remove gone and forget it?")], asked);
-        Assert.Empty(session.Removed);
-
-        var yes = Dialog(session, CardOf(1, "A", With("gone", on: false, canSwitch: false, removable: true)));
-        await yes.RemoveCommand.ExecuteAsync(yes.Rows[0]);
+        Assert.Equal(0, asked);
         var removed = Assert.Single(session.Removed);
         Assert.Equal(PackageKey.Folder(new PackageName("gone")), removed.Package);
+    }
+
+    [Fact]
+    public void Built_in_rows_follow_the_package_rows()
+    {
+        BuiltInPart builtIn = new(new PackageName("microsoft-airport-essa"), "Kiruna", Code("ESNQ"), null, AircraftRole.None) { Creator = "Microsoft", Version = "1.2.3" };
+        var vm = Dialog(new FakeSession(), Card(1, "Kiruna", builtIns: [builtIn]));
+
+        Assert.Equal(new BuiltInRow("Kiruna", "microsoft-airport-essa", new CreditLine("Microsoft", " · v1.2.3")), Assert.Single(vm.BuiltIns));
     }
 
     [Fact]
     public async Task Remove_does_nothing_for_a_row_without_a_key()
     {
         var session = new FakeSession();
-        var asked = 0;
-        var vm = Dialog(session, CardOf(1, "A", With("a")), (_, _) =>
-        {
-            asked++;
-            return true;
-        });
+        var vm = Dialog(session, CardOf(1, "A", With("a")));
 
         await vm.RemoveCommand.ExecuteAsync(new GsxProfileRow("EHAM-other", null, false, null, null, true));
 
-        Assert.Equal(0, asked);
         Assert.Empty(session.Removed);
     }
 
@@ -439,11 +434,8 @@ public sealed class CardDialogViewModelTests
 
         Assert.Equal([0, 1, 2, 3, 4, 5], clears);
 
-        // A commit with unchanged text and a declined Remove send nothing, so they keep the notice.
+        // A commit with unchanged text sends nothing, so it keeps the notice.
         await vm.CommitNameAsync();
-        var declined = Dialog(session, CardOf(1, "A", With("gone", on: false, canSwitch: false, removable: true)), (_, _) => false,
-            changeStarting: () => clears.Add(-1));
-        await declined.RemoveCommand.ExecuteAsync(declined.Rows[0]);
         Assert.Equal(6, clears.Count);
     }
 
@@ -695,17 +687,6 @@ public sealed class CardDialogViewModelTests
         await vm.SetImageCommand.ExecuteAsync(null);
 
         Assert.Equal([(new CardRef(1, null), (string?)@"C:\Lib\a\thumb.jpg"), (new CardRef(1, null), null)], session.ImagesSet);
-    }
-
-    [Fact]
-    public void A_chosen_file_is_listed_first_by_its_file_name_and_a_chosen_thumbnail_is_not_listed_twice()
-    {
-        var thumb = With("a") with { ThumbnailPath = @"C:\Lib\a\thumb.jpg" };
-        var chosen = Dialog(new FakeSession(), CardOf(1, "A", thumb) with { ImagePath = @"D:\Pictures\eham.png" });
-        var picked = Dialog(new FakeSession(), CardOf(1, "A", thumb) with { ImagePath = @"c:\lib\a\THUMB.jpg" });
-
-        Assert.Equal([("eham.png", @"D:\Pictures\eham.png"), ("a", @"C:\Lib\a\thumb.jpg")], chosen.ImageChoices.Select(c => (c.DisplayName, c.Path)));
-        Assert.Equal(["a"], picked.ImageChoices.Select(c => c.DisplayName));
     }
 
     [Fact]

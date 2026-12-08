@@ -71,10 +71,7 @@ public sealed partial class AppSession
 
             changed = !LibraryRoots.SameList(before, state.Libraries);
             if (changed)
-            {
                 librariesView = [.. state.Libraries];
-                RefreshCoverage();
-            }
         }
 
         // The run's Scanning view carries the new list.

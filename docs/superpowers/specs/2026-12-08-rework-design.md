@@ -15,7 +15,7 @@ The numbers in brackets (rule 12) are the rule numbers in issue #35. Appendix A 
 
 ## 2. Screens
 
-The approved mockups are local files in the main checkout (git-ignored, Swedish notes): `D:\private-projects\msfs-manager\.superpowers\brainstorm\724640-1796741982\content\` `first-run.html`, `card-wall-v2.html`, `dialog-v3.html`, `settings.html`, `duplicates.html` (variant A). Appendix B lists where a later answer in the session overrides a mockup. The look is BOB Dispatcher's, as built in plan 5e [R #25]: dark, rounded, no Material.
+The approved mockups are local files in the main checkout (git-ignored, Swedish notes): `D:\private-projects\msfs-manager\.superpowers\brainstorm\724640-1796741982\content\` `first-run.html`, `card-wall-v2.html`, `dialog-v3.html`, `settings.html`, `duplicates.html` (variant A), `aircraft-wall.html` (Aircraft and Other; type code variant a, built-in livery variant b). Appendix B lists where a later answer in the session overrides a mockup. The look is BOB Dispatcher's, as built in plan 5e [R #25]: dark, rounded, no Material.
 
 ### 2.1 Packages root (only when MSFS is not found)
 
@@ -45,7 +45,7 @@ First run is a start with no Libraries [rule 99, simpler].
 - Order: cards with a code by their (first) code, then cards without a code by name [K ok, rule 117].
 - A card shows, top to bottom:
   - the image;
-  - the title: the code, muted, followed by the name [R rule 124]; a card without a code shows only its name;
+  - the title: the code, muted, followed by the name [R rule 124]; a card without a code shows only its name. On Scenery cards the code is the ICAO code; on Aircraft cards it is the type designator, the first when the card has several [R 2026-12-08];
   - the Package name as a subtitle when two cards on the tab have the same title [R rule 56];
   - creator and version, each shown alone when the other is missing [R rule 121];
   - "⚠ Duplicates" in yellow when the card holds two or more copies of one Package (3.3) [R 2026-12-08];
@@ -128,8 +128,10 @@ Read from `UserCfg.opt` (`InstalledPackagesPath`); when that fails, picked by th
 
 ### 4.2 Aircraft
 
-- One card per Container [R rule 51, rule 36 simpler]. Every other Aircraft Package gets a card of its own, which the user drags onto the aircraft; a livery pack therefore starts on its own card.
-- `icao_type_designator` is read from `aircraft.cfg` [R rule 51]. Where it is shown is an open question (9).
+- One card per Container [R rule 51, rule 36 simpler]. A Package with `content_type` `INSTRUMENTS` is an Aircraft Package and gets a card of its own.
+- A livery for a built-in aircraft (its `base_container` names a built-in Container) goes to one card per built-in aircraft, which holds every such livery and the built-in part. The card takes its title, creator and version from the built-in aircraft and its image from a livery; its switch turns all its liveries on or off [R 2026-12-08, R rule 52].
+- Every other Aircraft Package, such as a livery pack for an add-on aircraft, gets a card of its own, which the user drags onto the aircraft [rule 36, simpler].
+- `icao_type_designator` is read from `aircraft.cfg` and shown muted before the card's name, the first when the card has several [R rule 51, R 2026-12-08].
 
 ### 4.3 Other
 
@@ -177,10 +179,9 @@ One card per Package.
 - No formal performance targets [rule 103, simpler].
 - The CLI keeps its commands (`status`, `scan`, `cards`, `export-content`) and uses the same Core rules as the app; it reads Community the way the app does, since nothing about Community is stored [rule 106, simpler; see Appendix A].
 
-## 9. Open question
+## 9. Open questions
 
-1. **Type designator [R rule 51].** Rickard, 2026-10-29: "vi ska fortfarande läsa ur icao_type_designator, men flygplanen grupperas på container." It was shown as a tag, and tags (rule 35) and the muted line with type designators (rule 114) are gone. Where is it shown: on the Aircraft card, in the dialog's Package row, or nowhere for now?
-2. **Built-in aircraft [R rule 52].** Rule 52 shows a built-in part when the user has an add-on for it, also a livery or a mod of a built-in aircraft. With one card per Container (rule 36, simpler) the app no longer follows a livery to its base, so built-in aircraft never get a card. Is built-in content shown for Scenery only?
+None. The two questions found while writing this spec (where the type designator is shown, and built-in aircraft) were answered on 2026-12-08 with the Aircraft mockup (4.2).
 
 ## 10. What is removed
 
@@ -191,7 +192,7 @@ Code, tests, storage and text for:
 - Pending changes (rule 75), the Community snapshot and the self-check (63, 64), the eight entry classes (59), Offline, External and Fixed cards (60), the holder line for taken names (62).
 - Link coverage (66), the Duplicate package and Livery without aircraft warnings (67, 68), the Community list and the Broken/Stray banner (69).
 - The copy ranking by Library order and its exceptions (4, 5), the Library-not-found state (6), the Unreadable state (7), the section lock (12), the quiet period and the pause (13, 18).
-- The asset pack test, the Assets, Instruments and Aircraft/Other tabs, the stored tab (29, 33, 34), tags (35), the aircraft model of vendors, Mods, locked bases and liveries via `base_container` (36, 57).
+- The asset pack test, the Assets, Instruments and Aircraft/Other tabs, the stored tab (29, 33, 34), tags (35), the aircraft model of vendors, Mods and locked bases, and liveries via `base_container` except to a built-in aircraft (36, 57).
 - Removed codes (24), touched cards (25, 26), pinned names (27, 28), grouping within a scan first (32), the stored Package order (42), the image menu's chosen-file-first rule (43), Remove's question (40), Replaces built-in (38).
 - Shipped, `.off` and `.py` profiles (81–83), "GSX files not recognised" (84), "GSX folder missing" (85), "Two GSX profiles" (86), map-marker-only cards for unknown codes (89).
 - The traffic light (111), the banner line types other than errors and "MSFS is running" (112), the summary line (113), the muted and warnings lines (114), the dialog's info part (115).
@@ -253,7 +254,7 @@ Outcome: **keep** (decided by Rickard before, still holds), **yes** (approved 20
 | 33 | Three tabs per section | replaced: Airports, Landscapes / Other in Scenery only | R 2026-12-08 |
 | 34 | Asset pack test | no | R 2026-12-08 |
 | 35 | Tags from folder names | no (tags later, own step) | R 2026-12-08 |
-| 36 | Aircraft model | simpler: one card per Container | R 2026-12-08 |
+| 36 | Aircraft model | simpler: one card per Container; liveries follow `base_container` only to a built-in aircraft (52) | R 2026-12-08 |
 | 37 | Built-in parts on cards | yes | R 2026-12-08 |
 | 38 | Replaces built-in | no | R 2026-12-08 (dialog) |
 | 39 | Card state | derived (5) | from 90, 118–120 |
@@ -268,8 +269,8 @@ Outcome: **keep** (decided by Rickard before, still holds), **yes** (approved 20
 | 48 | Merge only by drag and drop | keep | R before #35 |
 | 49 | Oldest card with all codes | keep | R before #35 |
 | 50 | Not found with Remove | keep | R before #35 |
-| 51 | Aircraft by Container, designator read | keep; display open (9.1) | R 2026-10-29 |
-| 52 | Built-in shown when the user has an add-on | keep; aircraft open (9.2) | R before #35 |
+| 51 | Aircraft by Container, designator read | keep; designator muted before the name | R 2026-10-29, R 2026-12-08 |
+| 52 | Built-in shown when the user has an add-on | keep; Scenery by code, Aircraft via liveries of a built-in aircraft, one card per built-in aircraft | R before #35, R 2026-12-08 |
 | 53 | Merge asks first | keep | R before #35 |
 | 54 | A move never asks | keep | R before #35 |
 | 55 | Moved to Scenery gets codes | keep | R before #35 |
@@ -344,6 +345,8 @@ Outcome: **keep** (decided by Rickard before, still holds), **yes** (approved 20
 | 124 | Code muted, then the name | keep | R before #35 |
 
 ## Appendix B. Where a later answer overrides a mockup
+
+- `aircraft-wall.html`: several liveries for one built-in aircraft share one card (4.2), which the mockup draws with one livery.
 
 - `card-wall-v2.html` and `duplicates.html`: the card's warning reads "⚠ Duplicates", not "Two copies of …" [R 2026-12-08].
 - `dialog-v3.html`: the copy rows "In use" and "Use this copy" and the line "Only one can be on." are added (3.3); they are drawn in `duplicates.html` variant A.

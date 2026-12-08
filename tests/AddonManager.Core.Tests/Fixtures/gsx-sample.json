@@ -27,20 +27,14 @@
       "aircraft": [],
       "airplaneFolders": [],
       "encryptedAirplaneFolders": [],
-      "hasThumbnail": false,
-      "gsxFiles": [
-        "GSX-Profile-EPKK\\epkk-x.ini",
-        "GSX-Profile-EPKK\\epkk-x.py"
-      ]
+      "hasThumbnail": false
     }
   ],
   "gsxFolder": {
     "found": true,
     "files": [
       "gsx.cfg",
-      "essa-orbx.py",
       "LPMA.ini",
-      "lpma.off",
       "YALR1.ini"
     ]
   }

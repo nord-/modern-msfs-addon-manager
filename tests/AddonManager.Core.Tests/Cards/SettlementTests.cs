@@ -25,7 +25,7 @@ public sealed class SettlementTests
         => new(paths.Select(p => PathNormalizer.Normalize(p)), StringComparer.OrdinalIgnoreCase);
 
     private static PackageMemo MemoAt(string path)
-        => new(path, PackageSource.Library, "Gone", "SCENERY", null, null, BglPlacement.Places, [], [], AircraftRole.None, []);
+        => new(path, PackageSource.Library, "Gone", "SCENERY", null, null, [], [], AircraftRole.None, []);
 
     [Fact]
     public void Settling_refuses_an_unfinished_scan()
@@ -69,21 +69,6 @@ public sealed class SettlementTests
     }
 
     [Fact]
-    public void An_unsettled_package_gets_no_section_and_no_card()
-    {
-        var w = NewWorld();
-        w.Add(Scenery("a", ["EHAM"]));
-        w.Add(Scenery("b"));
-        var input = w.Input() with { Unsettled = Paths(Path.Combine(Addons, "a")) };
-
-        Settlement.Apply(w.State, input, World.Now);
-
-        Assert.False(w.State.Packages.ContainsKey(Name("a")));
-        Assert.Null(w.State.CardOf(Key("a")));
-        Assert.NotNull(w.State.CardOf(Key("b")));
-    }
-
-    [Fact]
     public void A_package_with_a_read_error_stays_provisional()
     {
         var w = NewWorld();
@@ -106,7 +91,7 @@ public sealed class SettlementTests
     }
 
     [Fact]
-    public void A_not_shown_package_read_with_an_error_gets_no_card_when_its_section_is_registered()
+    public void A_package_without_a_card_read_with_an_error_gets_no_card_when_its_section_is_registered()
     {
         var w = NewWorld(Category.Scenery);
         w.Add(Scenery("a", ["EHAM"]));
@@ -130,8 +115,7 @@ public sealed class SettlementTests
 
         Assert.Null(w.State.CardOf(Key("a")));
         Assert.NotNull(w.State.CardOf(Key("misc")));
-        var row = Assert.Single(BoardBuilder.Build(w.State, w.Input()).NotShown);
-        Assert.Equal((Name("a"), Category.Scenery, true), (row.Name, row.Section, row.CanShowIn));
+        Assert.DoesNotContain(BoardBuilder.Build(w.State, w.Input()).Cards, c => c.Packages.Any(p => p.Name == Name("a")));
     }
 
     [Fact]
@@ -145,19 +129,6 @@ public sealed class SettlementTests
         Settlement.Apply(w.State, w.Input(), World.Now);
 
         Assert.NotNull(w.State.CardOf(Key("dup")));
-    }
-
-    [Fact]
-    public void Fixed_and_external_packages_always_get_cards()
-    {
-        var w = NewWorld(Category.Other);
-        w.Fixed(Scenery("fx", ["EHAM"]));
-        w.External(Scenery("ex", ["EGLL"]), @"D:\Elsewhere\ex");
-
-        Settlement.Apply(w.State, w.Input(), World.Now);
-
-        Assert.NotNull(w.State.CardOf(Key("fx")));
-        Assert.NotNull(w.State.CardOf(Key("ex")));
     }
 
     [Fact]
@@ -224,11 +195,11 @@ public sealed class SettlementTests
     }
 
     [Fact]
-    public void Memos_record_tags_type_designators_and_airport_positions()
+    public void Memos_record_type_designators_and_airport_positions()
     {
         var w = NewWorld();
-        w.Add(Scenery("a", fullRecords: [Rec("EHAM", "Schiphol", 52.3, 4.76)]), folder: @"Europe\a");
-        w.Add(Build("b", "MISC"), folder: @"Europe\b");
+        w.Add(Scenery("a", fullRecords: [Rec("EHAM", "Schiphol", 52.3, 4.76)]));
+        w.Add(Build("b", "MISC"));
         w.Add(Aircraft("plane", [("Plane", null)]) with
         {
             AircraftConfigs = [new AircraftConfig("Plane", null, "A320"), new AircraftConfig("Plane2", null, "A20N"), new AircraftConfig("Plane3", null)],
@@ -237,21 +208,8 @@ public sealed class SettlementTests
         Settlement.Apply(w.State, w.Input(), World.Now);
 
         var scenery = Assert.IsType<PackageMemo>(w.State.Packages[Name("a")].Memo);
-        Assert.Equal(["Europe"], scenery.Tags);
         Assert.Equal(new AirportRecord(Code("EHAM"), "Schiphol", new GeoPoint(52.3, 4.76)), Assert.Single(scenery.Airports));
         Assert.Equal(["A20N", "A320"], Assert.IsType<PackageMemo>(w.State.Packages[Name("plane")].Memo).TypeDesignators);
         Assert.Empty(Assert.IsType<PackageMemo>(w.State.Packages[Name("b")].Memo).TypeDesignators);
-    }
-
-    [Fact]
-    public void The_first_content_pass_marker_is_set()
-    {
-        var w = NewWorld();
-        Assert.False(w.State.ContentPassCompleted);
-
-        Assert.True(Settlement.Apply(w.State, w.Input(), World.Now));
-
-        Assert.True(w.State.ContentPassCompleted);
-        Assert.False(Settlement.Apply(w.State, w.Input(), World.Now));
     }
 }

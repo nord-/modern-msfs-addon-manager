@@ -252,7 +252,6 @@ public sealed class GsxProfileTests
         var board = Wall(w);
 
         Assert.Empty(board.Cards);
-        Assert.Empty(board.NotShown);
         Assert.Empty(w.State.Profiles);
     }
 
@@ -265,7 +264,6 @@ public sealed class GsxProfileTests
         var board = Wall(w);
 
         Assert.Empty(board.Cards);
-        Assert.Empty(board.NotShown);
         Assert.Empty(w.State.Cards);
         Assert.Empty(w.State.Profiles);
 
@@ -341,14 +339,14 @@ public sealed class GsxProfileTests
     public void Settlement_places_profiles()
     {
         var w = NewWorld();
-        w.Profile("lpma", "LPMA", disabled: true);
+        w.Profile("lpma", "LPMA");
 
         Assert.True(Settlement.Apply(w.State, w.Input(), World.Now));
 
         var state = w.State.Profiles[new PackageName("lpma")];
         Assert.Equal(Category.Scenery, state.Section);
         Assert.NotNull(state.CardId);
-        Assert.Equal((@"C:\GSX\lpma.off", PackageSource.GsxFolder), (state.Memo!.Path, state.Memo.Source));
+        Assert.Equal((@"C:\GSX\lpma.ini", PackageSource.GsxFolder), (state.Memo!.Path, state.Memo.Source));
         Assert.Equal([Code("LPMA")], state.Memo.Codes);
         Assert.Equal("lpma", state.Memo.DisplayName);
         Assert.False(Settlement.Apply(w.State, w.Input(), World.Now));
@@ -368,20 +366,6 @@ public sealed class GsxProfileTests
         var profileCard = board.Cards.Single(c => c.ProvisionalPackage == Profile("lpma"));
         Assert.Equal((Category.Scenery, CardTab.Landscapes, "LPMA"), (profileCard.Section, profileCard.Tab, profileCard.Name));
         Assert.Empty(w.State.Cards);
-        Assert.Empty(board.NotShown);
-    }
-
-    [Fact]
-    public void A_disabled_profile_is_shown_as_disabled()
-    {
-        var w = NewWorld();
-        w.Profile("lpma", "LPMA", disabled: true);
-        w.Profile("lppt", "LPPT");
-
-        var board = Wall(w);
-
-        Assert.True(ProfileRow(board, "lpma").Disabled);
-        Assert.False(ProfileRow(board, "lppt").Disabled);
     }
 
     [Fact]
@@ -390,8 +374,6 @@ public sealed class GsxProfileTests
         var state = new UserState();
         var name = new PackageName("lpma");
         state.SetOn(name, true);
-        state.Pending.Add(name);
-        state.Content.OptedIn.Add(name);
         var card = state.NewCard(Category.Scenery, CardTab.Airports, [], World.Now);
         state.SetCard(Profile("lpma"), card.Id);
         state.SetCard(Folder("lpma"), card.Id);
@@ -400,47 +382,8 @@ public sealed class GsxProfileTests
 
         Assert.Empty(state.Profiles);
         Assert.True(state.IsOn(name));
-        Assert.Contains(name, state.Pending);
-        Assert.Contains(name, state.Content.OptedIn);
         Assert.Equal([Folder("lpma")], state.PackagesOn(card.Id));
         Assert.Single(state.Cards);
-    }
-
-    [Fact]
-    public void Gsx_files_not_recognised_are_listed()
-    {
-        var w = NewWorld();
-        w.Unrecognised("YALR1.ini");
-        w.Profile("gsx", "GSX");
-        w.Script("abc.py", "ABC");
-
-        var board = Wall(w);
-
-        Assert.Equal(["abc.py", "gsx.ini", "YALR1.ini"], board.GsxNotRecognised);
-    }
-
-    [Fact]
-    public void A_known_three_character_profile_is_not_listed_as_not_recognised()
-    {
-        var w = NewWorld();
-        w.SimManaged(Scenery("asobo-airport-gsx", fullRecords: [Rec("GSX", "Gsx Field")]));
-        w.Profile("gsx", "GSX");
-        w.Script("gsx-x.py", "GSX");
-
-        Assert.Empty(Wall(w).GsxNotRecognised);
-    }
-
-    [Fact]
-    public void A_script_alone_makes_no_card()
-    {
-        var w = NewWorld();
-        w.Script("lpma-x.py", "LPMA");
-
-        var board = Wall(w);
-
-        Assert.Empty(board.Cards);
-        Assert.Empty(w.State.Cards);
-        Assert.Empty(board.GsxNotRecognised);
     }
 
     [Fact]

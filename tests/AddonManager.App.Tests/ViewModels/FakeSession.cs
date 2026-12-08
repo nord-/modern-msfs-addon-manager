@@ -41,8 +41,6 @@ internal sealed class FakeSession : IAppSession
 
     public List<bool> Rescans { get; } = [];
 
-    public IReadOnlyList<CommunityEntryInfo> ReadCommunity() => [];
-
     public bool TryUsePackagesRoot(string root, out string? refusal)
     {
         refusal = null;
@@ -228,7 +226,7 @@ internal static class Boards
 
     public static CardPackage Package(string name) => new(
         PackageKind.Folder, new PackageName(name), name, @"C:\Lib\" + name, null, null, PackageSource.Library, Presence.Found, LockReason.None,
-        null, AircraftRole.None, [], [], [], true, true, null, [], false);
+        null, AircraftRole.None, [], [], true, true, null, false);
 
     public static Card Card(
         long? id,
@@ -238,7 +236,6 @@ internal static class Boards
         string[]? codes = null,
         string? image = null,
         CardState state = CardState.On,
-        bool pending = false,
         string[]? packages = null,
         string[]? designators = null,
         IReadOnlyList<BuiltInPart>? builtIns = null,
@@ -254,21 +251,16 @@ internal static class Boards
             [],
             null,
             [.. (packages ?? [name]).Select(Package)],
-            [],
             designators ?? [],
             state,
-            pending,
             builtIns ?? [],
             warnings ?? []);
 
-    public static Banner EmptyBanner { get; } = new([], [], 0, 0, [], []);
+    public static Banner EmptyBanner { get; } = new(0, [], []);
 
-    public static Board Board(params Card[] cards) => new(cards, [], EmptyBanner);
+    public static Board Board(params Card[] cards) => new(cards, EmptyBanner);
 
-    public static Board Board(Banner banner, params Card[] cards) => new(cards, [], banner);
+    public static Board Board(Banner banner, params Card[] cards) => new(cards, banner);
 
     public static SessionView Ready(Board board, ScanProgress? progress = null, string? error = null) => new(SessionPhase.Ready, board, progress, error);
-
-    public static ClassifiedEntry Entry(string name, EntryClass entryClass)
-        => new(new CommunityEntryInfo(name, EntryKind.Directory, null, false, false), entryClass, null);
 }

@@ -8,7 +8,7 @@ namespace AddonManager.Core.Cards;
 /// <summary>Gathers everything known about each Package into a <see cref="PackageSummary"/> (spec 6.1 to 6.4, rules A1 and A6).</summary>
 public static class PackageCatalog
 {
-    /// <summary>The Package under a name, from the index, Fixed and External entries, and what was last seen; a pure function of its arguments.</summary>
+    /// <summary>The Package under a name, from the index and what was last seen; a pure function of its arguments.</summary>
     public static IReadOnlyDictionary<PackageName, PackageSummary> Build(UserState state, BoardInput input)
     {
         var context = new Context(state, input);
@@ -25,20 +25,13 @@ public static class PackageCatalog
         return result;
     }
 
-    /// <summary>The tags of every Library folder above the Packages, counting Packages that are Not found or on an unreachable Library too, so a tag doesn't flicker.</summary>
-    public static TagIndex TagIndexOf(UserState state, BoardInput input, IReadOnlyDictionary<PackageName, PackageSummary> packages)
-        => TagIndex.Build(
-            state.Libraries,
-            input.Index.AllCopies.Select(c => c.Path).Concat(packages.Values.Where(s => s.Source == PackageSource.Library).Select(s => s.Path)));
-
     /// <summary>
-    /// Stores a memo for every Found Package with content that was read completely and while quiet (rule R3: not Unsettled, not Failed).
+    /// Stores a memo for every Found Package with content that was read completely (rule R3: not Failed).
     /// Returns true when any memo was added or differs; the caller saves.
     /// </summary>
     public static bool Remember(UserState state, IReadOnlyDictionary<PackageName, PackageSummary> packages, BoardInput input)
     {
         var changed = false;
-        var tagIndex = TagIndexOf(state, input, packages);
         foreach (var (name, s) in packages)
         {
             if (s.Presence != Presence.Found || !s.HasContent || !input.IsSettled(s.Path))
@@ -46,9 +39,8 @@ public static class PackageCatalog
                 continue;
             }
 
-            var memo = new PackageMemo(s.Path, s.Source, s.DisplayName, s.ContentType, s.Version, s.ThumbnailPath, s.Bgl, [.. s.OwnCodes], [.. s.Containers], s.Role, [.. s.Airports])
+            var memo = new PackageMemo(s.Path, s.Source, s.DisplayName, s.ContentType, s.Version, s.ThumbnailPath, [.. s.OwnCodes], [.. s.Containers], s.Role, [.. s.Airports])
             {
-                Tags = s.Source == PackageSource.Library ? [.. tagIndex.TagsOf(s.Path)] : [],
                 TypeDesignators = [.. s.TypeDesignators],
             };
             var current = state.Packages.GetValueOrDefault(name);
@@ -64,8 +56,6 @@ public static class PackageCatalog
 
     private sealed class Context
     {
-        private static readonly uint[] PlacingSections = [0x25, 0x65];
-
         private readonly UserState state;
         private readonly BoardInput input;
         private readonly Dictionary<string, PackageContent> contentByPath = new(StringComparer.OrdinalIgnoreCase);
@@ -92,7 +82,7 @@ public static class PackageCatalog
                 entries.TryAdd(entry.Name, entry);
             }
 
-            foreach (var group in AirportCatalog.RealLinks(input.Analysis.AirportLinks, state.Content).SelectMany(g => g)
+            foreach (var group in AirportCatalog.RealLinks(input.Analysis.AirportLinks).SelectMany(g => g)
                          .GroupBy(l => PathNormalizer.Normalize(l.Package.Path), StringComparer.OrdinalIgnoreCase))
             {
                 codesByPath[group.Key] = [.. group.Select(l => l.Code).Distinct().OrderBy(c => c.Value, StringComparer.Ordinal)];
@@ -107,7 +97,6 @@ public static class PackageCatalog
         public IEnumerable<PackageName> Names()
         {
             var names = new HashSet<PackageName>(input.Index.Names);
-            names.UnionWith(entries.Values.Where(e => e.Class is EntryClass.Fixed or EntryClass.External).Select(e => e.Name));
             // A carded Package keeps its row even when a Sim-managed package shares its name (it is Not found on its card, spec 6.1).
             names.UnionWith(state.Packages.Where(p => p.Value.Memo is not null && (p.Value.CardId is not null || !simManaged.Contains(p.Key))).Select(p => p.Key));
             return names;
@@ -119,15 +108,6 @@ public static class PackageCatalog
             var package = state.Packages.GetValueOrDefault(name);
             var memo = package?.Memo;
             var copyPaths = input.Index.CopiesOf(name).Select(c => c.Path).Order(StringComparer.OrdinalIgnoreCase).ToList();
-
-            if (entry?.Class is EntryClass.Fixed or EntryClass.External)
-            {
-                var content = entry.Class == EntryClass.External
-                    ? Content(entry.Entry.Target)
-                    : input.Contents.FirstOrDefault(c => c.Name == name && c.Source == PackageSource.Community);
-                var path = entry.Class == EntryClass.External ? entry.Entry.Target : content?.Path;
-                return Make(name, path ?? memo?.Path ?? entry.Entry.Path ?? "", PackageSource.Community, Presence.Found, LockReason.HeldByEntry, entry, content, null, memo, copyPaths);
-            }
 
             var taken = entry?.Class is EntryClass.Ignored or EntryClass.Stray;
             var takenLock = taken ? LockReason.NameTaken : LockReason.None;
@@ -248,7 +228,6 @@ public static class PackageCatalog
                 manifest?.ContentType ?? remembered?.ContentType,
                 manifest?.PackageVersion ?? remembered?.Version,
                 content is not null ? content.ThumbnailPath : remembered?.ThumbnailPath,
-                content is not null ? BglOf(content) : remembered?.Bgl ?? BglPlacement.None,
                 codes,
                 ownCodes,
                 content is not null ? input.Analysis.Aircraft.ContainersOf(content) : remembered?.Containers ?? [],
@@ -278,15 +257,5 @@ public static class PackageCatalog
 
         private static IReadOnlyList<string> DesignatorsOf(PackageContent content)
             => [.. content.AircraftConfigs.Select(a => a.TypeDesignator).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)];
-
-        private static BglPlacement BglOf(PackageContent content)
-        {
-            if (content.UnreadableBglCount > 0 || content.BglSectionTypes.Count == 0)
-            {
-                return BglPlacement.None;
-            }
-
-            return content.BglSectionTypes.Any(PlacingSections.Contains) ? BglPlacement.Places : BglPlacement.PlacesNothing;
-        }
     }
 }

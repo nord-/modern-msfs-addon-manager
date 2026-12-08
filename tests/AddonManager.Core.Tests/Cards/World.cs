@@ -21,8 +21,6 @@ internal sealed class World
     private readonly List<string> inaccessible = [];
     private readonly List<string> presentOutside = [];
     private readonly List<GsxProfile> profiles = [];
-    private readonly List<GsxScript> scripts = [];
-    private readonly List<string> unrecognised = [];
 
     /// <summary>The time every test card is created at.</summary>
     public static readonly DateTimeOffset Now = new(2026, 10, 30, 12, 0, 0, TimeSpan.Zero);
@@ -76,29 +74,11 @@ internal sealed class World
     /// <summary>A junction named <paramref name="name"/> to any target; it is classified like a real one.</summary>
     public void LinkTo(string name, string target) => entries.Add(new CommunityEntryInfo(name, EntryKind.Junction, target, true, true));
 
-    /// <summary>A junction named <paramref name="name"/> whose target is gone; with a copy of that name in a Library it is Stale.</summary>
-    public void Dangling(string name, string target) => entries.Add(new CommunityEntryInfo(name, EntryKind.Junction, target, false, false));
-
-    public void External(PackageContent content, string target)
-    {
-        contents.Add(content with { Path = target, Source = PackageSource.Community });
-        entries.Add(new CommunityEntryInfo(content.Name.Value, EntryKind.Junction, target, true, true));
-    }
-
-    public void Fixed(PackageContent content)
-    {
-        contents.Add(content with { Path = @"C:\Sim\Community\" + content.Name.Value, Source = PackageSource.Community });
-        entries.Add(new CommunityEntryInfo(content.Name.Value, EntryKind.Directory, null, false, true));
-    }
-
     public void SimManaged(PackageContent content)
         => contents.Add(content with { Path = @"C:\Sim\Official\" + content.Name.Value, Source = PackageSource.SimManaged });
 
     public void Ignored(string name)
         => entries.Add(new CommunityEntryInfo(name, EntryKind.Directory, null, false, false));
-
-    public void Stray(string name)
-        => entries.Add(new CommunityEntryInfo(name, EntryKind.File, null, false, false));
 
     /// <summary>The Package's folder can't be read: its copy stays, but the scan produced no content for it.</summary>
     public void WithoutContent(string name) => contents.RemoveAll(c => c.Name == new PackageName(name));
@@ -116,9 +96,6 @@ internal sealed class World
     /// <summary>Discovery could not read the folder: it goes to the index's inaccessible folders.</summary>
     public void Inaccessible(string folder) => inaccessible.Add(folder);
 
-    /// <summary>The Community entry of a Package disappears (another tool removed the link); its target, if any, stays on disk.</summary>
-    public void RemoveEntry(string name) => entries.RemoveAll(e => e.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
-
     /// <summary>A folder outside every registered Library still exists on disk, as a completed run found when it looked for the Packages last seen there.</summary>
     public void Present(string path) => presentOutside.Add(path);
 
@@ -128,24 +105,13 @@ internal sealed class World
     /// <summary>Whether the GSX folder exists; false gives <c>BoardInput.GsxFolderFound</c> false.</summary>
     public bool GsxFolderFound { get; set; } = true;
 
-    /// <summary>A GSX profile file in the GSX folder; <paramref name="disabled"/> makes it a <c>.off</c> file, <paramref name="offVariant"/> adds a <c>.off</c> next to the <c>.ini</c>.</summary>
-    public void Profile(string name, string code, bool disabled = false, bool offVariant = false, string? creator = null)
-        => profiles.Add(new GsxProfile(new PackageName(name), Code(code), $@"C:\GSX\{name}.{(disabled ? "off" : "ini")}", disabled)
-        {
-            OffVariantPath = offVariant ? $@"C:\GSX\{name}.off" : null,
-            Creator = creator,
-        });
+    /// <summary>A GSX profile file in the GSX folder.</summary>
+    public void Profile(string name, string code, string? creator = null)
+        => profiles.Add(new GsxProfile(new PackageName(name), Code(code), $@"C:\GSX\{name}.ini") { Creator = creator });
 
     /// <summary>A profile file whose name yields no ICAO code.</summary>
     public void ProfileWithoutCode(string name)
-        => profiles.Add(new GsxProfile(new PackageName(name), default, $@"C:\GSX\{name}.ini", false));
-
-    /// <summary>A <c>.py</c> file in the GSX folder.</summary>
-    public void Script(string fileName, string code)
-        => scripts.Add(new GsxScript(Code(code), $@"C:\GSX\{fileName}"));
-
-    /// <summary>An <c>.ini</c>, <c>.off</c> or <c>.py</c> file in the GSX folder whose name yields no ICAO code.</summary>
-    public void Unrecognised(string fileName) => unrecognised.Add(fileName);
+        => profiles.Add(new GsxProfile(new PackageName(name), default, $@"C:\GSX\{name}.ini"));
 
     /// <summary>The profile file was deleted.</summary>
     public void WithoutProfile(string name) => profiles.RemoveAll(p => p.Name == new PackageName(name));
@@ -196,19 +162,11 @@ internal sealed class World
             ? contents.Where(c => c.Source == PackageSource.Community).Select(c => c.Path).Concat(presentOutside)
                 .Select(p => PathNormalizer.Normalize(p)).ToHashSet(StringComparer.OrdinalIgnoreCase)
             : null;
-        return new BoardInput(index, community, [.. contents], ContentAnalyzer.Analyze(contents, State.Content), scanComplete) { PresentOutsideLibraries = outside }
+        return new BoardInput(index, community, [.. contents], ContentAnalyzer.Analyze(contents), scanComplete) { PresentOutsideLibraries = outside }
             .WithGsx(Gsx())
             .Reanalyze(State);
     }
 
     /// <summary>The GSX folder as one read of it would give it, so tests take the production path through <c>WithGsx</c>.</summary>
-    private GsxFolderContent Gsx()
-    {
-        var names = profiles.SelectMany(p => new[] { p.Path, p.OffVariantPath })
-            .Concat(scripts.Select(s => s.Path))
-            .OfType<string>()
-            .Select(Path.GetFileName)
-            .Concat(unrecognised);
-        return new GsxFolderContent(GsxFolderFound, [.. profiles], [.. scripts], [.. unrecognised]) { FileNames = new HashSet<string>(names!, StringComparer.OrdinalIgnoreCase) };
-    }
+    private GsxFolderContent Gsx() => new(GsxFolderFound, [.. profiles]);
 }

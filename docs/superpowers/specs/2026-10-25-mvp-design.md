@@ -1,5 +1,7 @@
 # Modern MSFS Addon Manager — MVP design
 
+> **Replaced as the source of truth** by the rework spec [2026-12-08-rework-design.md](2026-12-08-rework-design.md) (issue #35, 2026-12-08). Where they differ, the rework spec wins; this spec is kept for its history.
+
 Date: 2026-10-25, revised 2026-10-28 after the UI design session (menus, tabs, cards, tags) and 2026-10-29 for the card model (cards and Packages, Libraries per menu section, Not found, one SQLite file). Status: draft, revised after a builder check and two independent reviews; the card model went through five review rounds on 2026-10-29.
 
 ## Changed by the 5c spec (2026-11-10)

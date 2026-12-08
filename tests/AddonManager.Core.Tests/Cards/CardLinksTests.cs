@@ -22,7 +22,7 @@ public sealed class CardLinksTests
             .ToArray();
 
     private static PackageMemo Memo(params AirportRecord[] airports)
-        => new(@"C:\Sim\Addons\gone", PackageSource.Library, "Gone", "SCENERY", null, null, BglPlacement.Places, [], [], AircraftRole.None, [.. airports]);
+        => new(@"C:\Sim\Addons\gone", PackageSource.Library, "Gone", "SCENERY", null, null, [], [], AircraftRole.None, [.. airports]);
 
     [Fact]
     public void Packages_on_a_scenery_card_are_linked_to_every_icao_code_of_the_card()

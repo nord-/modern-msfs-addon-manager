@@ -64,9 +64,6 @@ internal sealed class GatedContentReader : IPackageContentReader
         }
     }
 
-    /// <summary>Always quiet.</summary>
-    public DateTimeOffset? NewestWrite(string packagePath) => DateTimeOffset.UnixEpoch;
-
     public bool? HasBgl(string packagePath)
     {
         var name = NameOf(packagePath);
@@ -84,7 +81,7 @@ internal sealed class GatedContentReader : IPackageContentReader
         var hasBgl = HasBglResult.GetValueOrDefault(name) ?? true;
         return new PackageContent(
             target.Name, target.Path, target.Source, marker, target.Manifest,
-            hasBgl, [], 0, airports, false, [], [], [], null);
+            hasBgl, 0, airports, false, [], [], [], null);
     }
 
     private static string NameOf(string pathOrName)

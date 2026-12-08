@@ -1,8 +1,6 @@
 using AddonManager.App.Session;
 using AddonManager.App.ViewModels;
-using AddonManager.Core.Community;
 using AddonManager.Core.Content;
-using AddonManager.Core.FirstRun;
 using AddonManager.Core.Packages;
 using AddonManager.Sim2020;
 using static AddonManager.App.Tests.ViewModels.Boards;
@@ -17,8 +15,8 @@ public sealed class SettingsViewModelTests
     private SettingsViewModel Create(Action<Action>? post = null)
         => new(session, post ?? (a => a()), () => picked);
 
-    private static SessionView Ready(IReadOnlyList<LibraryRoot> libraries, CoverageReport? coverage = null, Core.Cards.Board? board = null)
-        => new(SessionPhase.Ready, board ?? Board(), null, null) { Libraries = libraries, Coverage = coverage };
+    private static SessionView Ready(IReadOnlyList<LibraryRoot> libraries, Core.Cards.Board? board = null)
+        => new(SessionPhase.Ready, board ?? Board(), null, null) { Libraries = libraries };
 
     private void Show(SessionView view)
     {
@@ -110,23 +108,6 @@ public sealed class SettingsViewModelTests
         await vm.RemoveOtherCommand.ExecuteAsync(@"D:\O");
 
         Assert.Equal([(@"D:\S", Category.Scenery), (@"D:\A", Category.Aircraft), (@"D:\O", Category.Other)], session.LibrariesRemoved);
-    }
-
-    [Fact]
-    public void The_coverage_text_follows_the_view()
-    {
-        var vm = Create();
-        Assert.Null(vm.Coverage);
-
-        Show(Ready([], new CoverageReport(1, 2,
-            [new CommunityEntryInfo("n", EntryKind.Junction, @"C:\Neofly", true, true)],
-            [new CommunityEntryInfo("orbx", EntryKind.Junction, @"D:\x", false, false)])));
-
-        Assert.Equal("1 of 2 links covered", vm.Coverage);
-        Assert.Equal([@"n (C:\Neofly)"], vm.NotCovered);
-        Assert.True(vm.HasNotCovered);
-        Assert.Equal(["orbx"], vm.NotCounted);
-        Assert.True(vm.HasNotCounted);
     }
 
     [Fact]

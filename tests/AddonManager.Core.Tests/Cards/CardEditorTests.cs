@@ -317,12 +317,12 @@ public sealed class CardEditorTests
     {
         var w = AirportsWorld();
         var card = CardOf(w, "eham-x");
-        card.Tab = CardTab.Assets;
+        card.Tab = CardTab.Landscapes;
         var (editor, store) = NewEditor();
 
         editor.MoveToSection(w.State, w.Input(), card.Id, Category.Scenery);
 
-        Assert.Equal(CardTab.Assets, card.Tab);
+        Assert.Equal(CardTab.Landscapes, card.Tab);
         Assert.Equal([Code("EHAM")], card.Codes);
         Assert.Equal(0, store.SaveCount);
     }
@@ -394,11 +394,11 @@ public sealed class CardEditorTests
         var card = CardOf(w, "eham-x");
         var (editor, store) = NewEditor();
 
-        editor.MoveToTab(w.State, card.Id, CardTab.Assets);
+        editor.MoveToTab(w.State, card.Id, CardTab.Landscapes);
         Assert.Throws<ArgumentException>(() => editor.MoveToTab(w.State, card.Id, CardTab.Aircraft));
-        Assert.Throws<ArgumentException>(() => editor.MoveToTab(w.State, 99, CardTab.Assets));
+        Assert.Throws<ArgumentException>(() => editor.MoveToTab(w.State, 99, CardTab.Landscapes));
 
-        Assert.Equal(CardTab.Assets, card.Tab);
+        Assert.Equal(CardTab.Landscapes, card.Tab);
         Assert.Equal(1, store.SaveCount);
     }
 
@@ -408,7 +408,7 @@ public sealed class CardEditorTests
         var w = NewWorld();
         w.Add(Scenery("eham-a", ["EHAM"]));
         w.Add(Scenery("eham-b", ["EHAM"]));
-        var source = w.Group(Category.Scenery, CardTab.Assets, "eham-a", "eham-b");
+        var source = w.Group(Category.Scenery, CardTab.Landscapes, "eham-a", "eham-b");
         var (editor, store) = NewEditor();
 
         var id = editor.Split(w.State, source.Id, Key("eham-b"));
@@ -457,69 +457,6 @@ public sealed class CardEditorTests
         Assert.Null(card.ImagePath);
         Assert.Equal(4, store.SaveCount);
         Assert.Throws<ArgumentException>(() => editor.Rename(w.State, 99, "x"));
-    }
-
-    [Fact]
-    public void Showing_a_not_shown_package_in_scenery_gives_it_a_card_like_a_new_one()
-    {
-        var w = NewWorld(Category.Other);
-        w.Add(Scenery("eham-x", ["EHAM"]));
-        w.Add(Scenery("photo-x"));
-        w.Place();
-        Assert.Empty(w.State.Cards);
-        var input = w.Input();
-        Assert.All(BoardBuilder.Build(w.State, input).NotShown, n => Assert.True(n.CanShowIn));
-        var (editor, store) = NewEditor();
-
-        var airport = editor.ShowIn(w.State, input, new PackageName("eham-x"), Category.Scenery);
-        var landscape = editor.ShowIn(w.State, input, new PackageName("photo-x"), Category.Scenery);
-
-        var eham = CardOf(w, "eham-x");
-        Assert.Equal(airport, eham.Id);
-        Assert.Equal((Category.Scenery, CardTab.Airports), (eham.Section, eham.Tab));
-        Assert.Equal([Code("EHAM")], eham.Codes);
-        var photo = CardOf(w, "photo-x");
-        Assert.Equal(landscape, photo.Id);
-        Assert.Equal((Category.Scenery, CardTab.Landscapes), (photo.Section, photo.Tab));
-        Assert.Empty(photo.Codes);
-        Assert.Equal(2, store.SaveCount);
-        Assert.Empty(BoardBuilder.Build(w.State, w.Input()).NotShown);
-    }
-
-    [Fact]
-    public void Showing_in_another_section_gives_a_card_in_that_section_without_icao_codes()
-    {
-        var w = NewWorld(Category.Other);
-        w.Add(Scenery("eham-x", ["EHAM"]));
-        w.Place();
-        var (editor, _) = NewEditor();
-
-        editor.ShowIn(w.State, w.Input(), new PackageName("eham-x"), Category.Other);
-
-        var card = CardOf(w, "eham-x");
-        Assert.Equal((Category.Other, CardTab.Other), (card.Section, card.Tab));
-        Assert.Empty(card.Codes);
-    }
-
-    [Fact]
-    public void Showing_is_refused_unless_the_package_is_not_shown_with_a_fixed_section()
-    {
-        var w = NewWorld(Category.Other);
-        w.Add(Scenery("eham-x", ["EHAM"]));
-        w.Add(Scenery("essa-x", ["ESSA"]));
-        var (editor, store) = NewEditor();
-
-        // The section is not fixed yet.
-        Assert.Throws<InvalidOperationException>(() => editor.ShowIn(w.State, w.Input(), new PackageName("eham-x"), Category.Scenery));
-
-        w.Place();
-        editor.ShowIn(w.State, w.Input(), new PackageName("eham-x"), Category.Scenery);
-
-        // It has a card now, and an unknown Package has none to show.
-        Assert.Throws<InvalidOperationException>(() => editor.ShowIn(w.State, w.Input(), new PackageName("eham-x"), Category.Scenery));
-        Assert.Throws<InvalidOperationException>(() => editor.ShowIn(w.State, w.Input(), new PackageName("nope"), Category.Scenery));
-        Assert.Equal(1, store.SaveCount);
-        Assert.Single(w.State.Cards);
     }
 
     private static World TwoSceneryCards()

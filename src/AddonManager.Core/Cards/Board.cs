@@ -9,12 +9,9 @@ namespace AddonManager.Core.Cards;
 /// The derived card wall (spec 6.4, 10). <c>Cards</c> are every stored card with a Package that can be seen, plus a provisional card
 /// for each Package that is on no card yet.
 /// </summary>
-public sealed record Board(IReadOnlyList<Card> Cards, IReadOnlyList<NotShownPackage> NotShown, Banner Banner)
+public sealed record Board(IReadOnlyList<Card> Cards, Banner Banner)
 {
     private static readonly StringComparer Names = StringComparer.OrdinalIgnoreCase;
-
-    /// <summary>File names in the GSX folder that are not Packages and are not shown on a card, sorted (spec 8: "GSX files not recognised").</summary>
-    public IReadOnlyList<string> GsxNotRecognised { get; init; } = [];
 
     /// <summary>The cards of a section and tab, in display order.</summary>
     public IEnumerable<Card> On(Category section, CardTab tab) => Cards.Where(c => c.Section == section && c.Tab == tab);
@@ -51,10 +48,8 @@ public sealed record Card(
     IReadOnlyList<AirportCode> RemovedCodes,
     string? AirportName,
     IReadOnlyList<CardPackage> Packages,
-    IReadOnlyList<string> Tags,
     IReadOnlyList<string> TypeDesignators,
     CardState State,
-    bool Pending,
     IReadOnlyList<BuiltInPart> BuiltIns,
     IReadOnlyList<CardWarning> Warnings)
 {
@@ -83,16 +78,11 @@ public sealed record CardPackage(
     AircraftRole Role,
     IReadOnlyList<string> Copies,
     IReadOnlyList<AirportCode> Codes,
-    IReadOnlyList<string> Tags,
     bool On,
     bool CanSwitch,
     string? DisabledReason,
-    IReadOnlyList<AirportCode> ReplacesBuiltIn,
     bool Removable)
 {
-    /// <summary>A <c>.off</c> GSX profile: shown as disabled, not counted (spec 8).</summary>
-    public bool Disabled { get; init; }
-
     /// <summary>The manifest's creator; null when not read.</summary>
     public string? Creator { get; init; }
 
@@ -102,6 +92,3 @@ public sealed record CardPackage(
     /// <summary>The records (name and position) of the Airports among <see cref="Codes"/>, also when not found.</summary>
     public IReadOnlyList<AirportRecord> Airports { get; init; } = [];
 }
-
-/// <summary>A Package on no card that is not shown: no Library registered for its section holds it (spec 6.1). <c>CanShowIn</c> is true once its section is fixed.</summary>
-public sealed record NotShownPackage(PackageName Name, string DisplayName, LibraryRoot? Library, Category Section, bool CanShowIn);

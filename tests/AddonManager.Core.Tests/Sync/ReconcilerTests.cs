@@ -35,13 +35,10 @@ public class ReconcilerTests
 
     private void Accept(params CommunityEntryInfo[] entries) => state.Snapshot = SnapshotEntry.From(entries);
 
-    private IReadOnlyList<SyncRow> Diff(params CommunityEntryInfo[] current) => Reconciler.Diff(state, Classify(current), index, new HashSet<PackageName>(), new HashSet<PackageName>());
+    private IReadOnlyList<SyncRow> Diff(params CommunityEntryInfo[] current) => Reconciler.Diff(state, Classify(current), index, new HashSet<PackageName>());
 
     private IReadOnlyList<SyncRow> DiffNotFound(PackageName notFound, params CommunityEntryInfo[] current)
-        => Reconciler.Diff(state, Classify(current), index, new HashSet<PackageName> { notFound }, new HashSet<PackageName>());
-
-    private IReadOnlyList<SyncRow> DiffNotShown(PackageName notShown, params CommunityEntryInfo[] current)
-        => Reconciler.Diff(state, Classify(current), index, new HashSet<PackageName>(), new HashSet<PackageName> { notShown });
+        => Reconciler.Diff(state, Classify(current), index, new HashSet<PackageName> { notFound });
 
     [Fact]
     public void First_run_produces_no_rows()
@@ -181,14 +178,6 @@ public class ReconcilerTests
     }
 
     [Fact]
-    public void Pending_packages_are_silent()
-    {
-        state.Pending.Add(A);
-
-        Assert.Empty(Diff(J(a)));
-    }
-
-    [Fact]
     public void Moved_package_that_is_off_gives_a_moved_row_to_the_new_location()
     {
         state.SetOn(M, false);
@@ -201,15 +190,6 @@ public class ReconcilerTests
     }
 
     [Fact]
-    public void A_not_shown_moved_package_that_is_off_gives_no_row()
-    {
-        state.SetOn(M, false);
-        Accept(MovedLink);
-
-        Assert.Empty(DiffNotShown(M, MovedLink));
-    }
-
-    [Fact]
     public void A_moved_package_that_is_on_gives_no_row_but_a_repair()
     {
         state.SetOn(M, true);
@@ -217,15 +197,6 @@ public class ReconcilerTests
 
         Assert.Empty(Diff(MovedLink));
         Assert.Equal([M], Reconciler.StaleRepairs(state, Classify(MovedLink), index).Keys);
-    }
-
-    [Fact]
-    public void A_pending_package_is_not_repaired()
-    {
-        state.SetOn(M, true);
-        state.Pending.Add(M);
-
-        Assert.Empty(Reconciler.StaleRepairs(state, Classify(MovedLink), index));
     }
 
     [Fact]
@@ -351,33 +322,6 @@ public class ReconcilerTests
 
         Assert.Empty(relink);
         Assert.False(state.IsOn(Vanished));
-    }
-
-    [Fact]
-    public void A_link_that_appeared_for_a_not_shown_package_turns_it_on_with_that_copy()
-    {
-        var row = Assert.Single(DiffNotShown(A, J(a)));
-
-        Assert.Equal(SyncReason.LinkAppeared, row.Reason);
-
-        var relink = Reconciler.KeepCommunity(state, [row]);
-
-        Assert.Empty(relink);
-        Assert.True(state.IsOn(A));
-        Assert.Equal(a.Path, state.Packages[A].ActiveCopyPath);
-    }
-
-    [Fact]
-    public void A_not_shown_packages_link_re_pointed_to_a_real_duplicate_stores_that_copy()
-    {
-        state.SetOn(X, true, xOwn.Path);
-        Accept(J(xOwn));
-
-        var row = Assert.Single(DiffNotShown(X, J(xNeofly)));
-        Reconciler.KeepCommunity(state, [row]);
-
-        Assert.Equal(SyncReason.LinkRetargeted, row.Reason);
-        Assert.Equal(xNeofly.Path, state.Packages[X].ActiveCopyPath);
     }
 
     [Fact]

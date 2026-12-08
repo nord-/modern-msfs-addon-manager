@@ -1,5 +1,4 @@
 using AddonManager.Core.Cards;
-using AddonManager.Core.Community;
 using AddonManager.Core.Content;
 using AddonManager.Core.Packages;
 using AddonManager.Core.State;
@@ -20,13 +19,11 @@ public interface IAppSession
 
     string DatabaseFile { get; }
 
-    /// <summary>Community as it is now, read once; empty before the install is known or when it cannot be read.</summary>
-    IReadOnlyList<CommunityEntryInfo> ReadCommunity();
-
     bool TryUsePackagesRoot(string root, out string? refusal);
 
     Task CompleteFirstRunAsync(IReadOnlyList<LibraryRoot> libraries);
 
+    /// <summary>F5: runs a scan, or joins the run in progress. The view is Scanning, with the last board kept, until the run completes.</summary>
     Task RescanAsync(bool full);
 
     /// <summary>
@@ -37,7 +34,7 @@ public interface IAppSession
 
     /// <summary>
     /// Registers a folder for a menu section after the first run: the list is saved at once and a run follows, which adopts the folder. Returns the
-    /// message to show (a refusal or a failed save), or <c>null</c> when it was saved or nothing changed. Throws <see cref="InvalidOperationException"/> outside the Ready phase.
+    /// message to show (a refusal or a failed save), or <c>null</c> when it was saved or nothing changed. Outside the Ready phase it does nothing and returns <c>null</c>.
     /// </summary>
     Task<string?> AddLibraryAsync(string path, Category section);
 

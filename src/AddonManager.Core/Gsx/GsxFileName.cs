@@ -2,44 +2,21 @@ using AddonManager.Core.Content;
 
 namespace AddonManager.Core.Gsx;
 
-/// <summary>What a file in a GSX profile folder is, by its extension (spec 8).</summary>
-public enum GsxFileKind
-{
-    Profile,
-    Disabled,
-    Script,
-}
-
-/// <summary>The file-name rule of spec 8: which GSX file a name is and which Airport code it yields.</summary>
+/// <summary>The file-name rule of spec 8: whether a file is a GSX profile and which Airport code it yields.</summary>
 public static class GsxFileName
 {
     private const int MinCodeLength = 3;
     private const int MaxCodeLength = 4;
 
     /// <summary>
-    /// Returns false for any extension other than <c>.ini</c>, <c>.off</c> and <c>.py</c>. For those it returns true and sets
-    /// <paramref name="code"/> to the leading 3 or 4 letters/digits when they are followed by <c>-</c>, <c>_</c>, <c>.</c> or the end
-    /// of the name, else to <c>default</c>.
+    /// Returns false for any extension other than <c>.ini</c>. For an <c>.ini</c> it returns true and sets <paramref name="code"/> to the
+    /// leading 3 or 4 letters/digits when they are followed by <c>-</c>, <c>_</c>, <c>.</c> or the end of the name, else to <c>default</c>.
     /// </summary>
-    public static bool TryParse(string fileName, out GsxFileKind kind, out AirportCode code)
+    public static bool TryParse(string fileName, out AirportCode code)
     {
         code = default;
-        var extension = Path.GetExtension(fileName);
-        if (extension.Equals(".ini", StringComparison.OrdinalIgnoreCase))
+        if (!Path.GetExtension(fileName).Equals(".ini", StringComparison.OrdinalIgnoreCase))
         {
-            kind = GsxFileKind.Profile;
-        }
-        else if (extension.Equals(".off", StringComparison.OrdinalIgnoreCase))
-        {
-            kind = GsxFileKind.Disabled;
-        }
-        else if (extension.Equals(".py", StringComparison.OrdinalIgnoreCase))
-        {
-            kind = GsxFileKind.Script;
-        }
-        else
-        {
-            kind = default;
             return false;
         }
 

@@ -69,7 +69,6 @@ internal static class ExportContentCommand
                     c.Manifest.PackageVersion,
                     c.Manifest.Dependencies,
                     c.HasBgl,
-                    c.BglSectionTypes,
                     c.UnreadableBglCount,
                     isExcluded && full.Count == 0 ? null : full.Select(a => new FixtureAirport(a.Code.Value, a.Name, a.Position?.Latitude, a.Position?.Longitude)).ToList(),
                     codes.Count > 0 ? codes : null,
@@ -77,13 +76,12 @@ internal static class ExportContentCommand
                     c.AircraftConfigs,
                     c.AirplaneFolders,
                     c.EncryptedAirplaneFolders,
-                    c.ThumbnailPath is not null,
-                    c.GsxFiles.Count > 0 ? c.GsxFiles : null);
+                    c.ThumbnailPath is not null);
             })
             .ToList();
 
-        // File names only, never the GSX folder's path.
-        var gsxFolder = new FixtureGsxFolder(gsx.Found, [.. gsx.FileNames.Order(StringComparer.OrdinalIgnoreCase)]);
+        // The profiles' file names only, never the GSX folder's path.
+        var gsxFolder = new FixtureGsxFolder(gsx.Found, [.. gsx.Profiles.Select(p => Path.GetFileName(p.Path)).Order(StringComparer.OrdinalIgnoreCase)]);
         return new Fixture(exported.ToString("yyyy-MM-dd"), packages, gsxFolder);
     }
 
@@ -108,7 +106,6 @@ internal static class ExportContentCommand
         string? PackageVersion,
         IReadOnlyList<string> Dependencies,
         bool HasBgl,
-        IReadOnlyList<uint> BglSectionTypes,
         int UnreadableBgl,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<FixtureAirport>? Airports,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Codes,
@@ -116,6 +113,5 @@ internal static class ExportContentCommand
         IReadOnlyList<AircraftConfig> Aircraft,
         IReadOnlyList<string> AirplaneFolders,
         IReadOnlyList<string> EncryptedAirplaneFolders,
-        bool HasThumbnail,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? GsxFiles);
+        bool HasThumbnail);
 }

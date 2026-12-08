@@ -12,13 +12,11 @@ using AddonManager.Sim2020;
 namespace AddonManager.App.Session;
 
 /// <summary>
-/// The WPF-free heart of the app: startup, first run, scans, adopting Community at every discovery and watching (plans 5a and 5b). One lock guards the state, the
-/// phase, the current view and the watcher reference. It is held while a run is requested and while its discovery and completion are
-/// handled, never while a watcher is disposed or <see cref="Changed"/> is raised. The UI thread never takes it while a run can hold it:
-/// <see cref="RescanAsync"/> and <see cref="CompleteFirstRunAsync"/> move to the thread pool first. A discovery whose Library list is not
-/// the saved one (a run already going when the list changed) is discarded, and so is the completion of a run whose list changed meanwhile.
-/// After a change of the list every card change is refused (<see cref="LibrariesUpdatingText"/>) until a discovery of exactly the saved list
-/// has run <c>Start</c> and its board has been published.
+/// The WPF-free heart of the app: startup, first run, scans and adopting Community at every discovery (plans 5a and 5b). A scan runs at
+/// startup, on F5 and after a change of the Library list, and nothing else starts one; a request while a run is in progress joins that run.
+/// A run publishes Scanning when it starts and the wall (Ready) only when it completes. One lock guards the state, the phase and the current
+/// view. It is held while a run is requested and while its discovery and completion are handled, never while <see cref="Changed"/> is raised.
+/// The UI thread never takes it while a run can hold it: <see cref="RescanAsync"/> and <see cref="CompleteFirstRunAsync"/> move to the thread pool first.
 /// </summary>
 public sealed partial class AppSession(Func<AppServices> openServices, Func<SimPaths?> locate, string gsxFolder) : IAppSession, IDisposable
 {
@@ -26,25 +24,18 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
     private readonly UserState emptyState = new();
     private AppServices? services;
     private SessionView view = new(SessionPhase.Starting, null, null, null);
-    private IContentWatcher? watcher;
-    private IReadOnlyList<CommunityEntryInfo>? community;
     private string? pickedRoot;
     private DiscoveryOutcome? latestDiscovery;
     private BoardInput? latestInput;
     private string? repairError;
-    private ScanOutcome? lastHandled;
-    private Task<ScanOutcome>? latestTask;
+    private bool linksWaiting;
+    private Task? run;
     private IReadOnlyList<PackageContent> cachedContents = [];
     private ContentAnalysis? cachedAnalysis;
     private IReadOnlyDictionary<AirportCode, Airport> airports = new Dictionary<AirportCode, Airport>();
     private IReadOnlyList<LibraryRoot> librariesView = [];
-    private IReadOnlyList<CommunityEntryInfo>? lastCommunity;
-    private CoverageReport? coverageView;
     private bool unsaved;
-    private bool librariesChanging;
     private volatile bool disposed;
-    private int handledOutcomes;
-    private int requestedRuns;
 
     public event Action<SessionView>? Changed;
 
@@ -59,33 +50,7 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
     /// <summary>Read without the lock, so the UI thread never waits on a run: the Airports of the analysis behind the latest board.</summary>
     public IReadOnlyDictionary<AirportCode, Airport> Airports => Volatile.Read(ref airports);
 
-    /// <summary>How many completed runs were settled; a test checks that merged callers settle one run once.</summary>
-    internal int HandledOutcomes => Volatile.Read(ref handledOutcomes);
-
-    /// <summary>How many run requests reached the scan service; a test waits on it until merged callers have all joined.</summary>
-    internal int RequestedRuns => Volatile.Read(ref requestedRuns);
-
     public Task StartAsync() => Task.Run(StartCoreAsync);
-
-    public IReadOnlyList<CommunityEntryInfo> ReadCommunity()
-    {
-        lock (gate)
-        {
-            if (community is not null)
-                return community;
-            if (services?.Paths is null)
-                return [];
-
-            try
-            {
-                return community = services.ReadCommunity();
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                return [];
-            }
-        }
-    }
 
     public bool TryUsePackagesRoot(string root, out string? refusal)
     {
@@ -156,19 +121,15 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
 
     public void Dispose()
     {
-        IContentWatcher? oldWatcher;
         AppServices? oldServices;
         lock (gate)
         {
             if (disposed)
                 return;
             disposed = true;
-            oldWatcher = watcher;
-            watcher = null;
             oldServices = services;
         }
 
-        oldWatcher?.Dispose();
         oldServices?.Dispose();
     }
 
@@ -261,34 +222,51 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
         var current = services!;
         if (current.Scans is null || current.Paths != paths)
             current.UseSim(paths, gsxFolder);
-        community = null;
     }
 
-    /// <summary>Starts a run and settles it. Never throws.</summary>
-    private async Task RunAsync(bool full)
+    /// <summary>
+    /// Starts a run and settles it, or returns the run in progress, which the request joins. Publishes Scanning with the last board kept, so a
+    /// failed run goes back to it. Never throws.
+    /// </summary>
+    private Task RunAsync(bool full)
     {
-        Task<ScanOutcome>? task = null;
-        try
+        SessionView? raise;
+        Task started;
+        lock (gate)
         {
-            SessionView? raise = null;
-            lock (gate)
-            {
-                if (disposed || services?.Scans is not { } scans || !CanRun)
-                    return;
+            if (run is { } inProgress)
+                return inProgress;
+            if (disposed || services?.Scans is not { } scans || !CanRun)
+                return Task.CompletedTask;
 
-                if (view.Phase == SessionPhase.Failed)
-                    raise = Publish(new SessionView(SessionPhase.Scanning, null, null, null));
-                task = latestTask = scans.RunAsync(State, full, new ScanCallbacks(OnCached, OnDiscovered, new ProgressSink(this)));
-                Interlocked.Increment(ref requestedRuns);
+            raise = Publish(view with { Phase = SessionPhase.Scanning, Progress = null, Error = null, CanRetry = false });
+            Task<ScanOutcome> scan;
+            try
+            {
+                scan = scans.RunAsync(State, full, new ScanCallbacks(OnCached, OnDiscovered, new ProgressSink(this)));
+            }
+            catch (Exception e)
+            {
+                scan = Task.FromException<ScanOutcome>(e);
             }
 
-            Raise(raise);
-            var outcome = await task.ConfigureAwait(false);
-            Complete(outcome);
+            started = run = SettleAsync(scan);
+        }
+
+        Raise(raise);
+        return started;
+    }
+
+    /// <summary>Settles a run once it ends; always yields first, so it never runs under the lock its request holds.</summary>
+    private async Task SettleAsync(Task<ScanOutcome> scan)
+    {
+        try
+        {
+            Complete(await scan.ConfigureAwait(ConfigureAwaitOptions.ForceYielding));
         }
         catch (Exception e)
         {
-            Fail(e, task);
+            Fail(e);
         }
     }
 
@@ -304,26 +282,22 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
         }
     }
 
+    /// <summary>Adopts Community and repairs links with a board from the cache; publishes nothing, since the wall waits for the run's completion.</summary>
     private void OnDiscovered(DiscoveryOutcome discovery)
     {
-        SessionView? raise = null;
         lock (gate)
         {
-            // A run that began before the list changed: its Start would repair links into a folder that was just removed. The run the change requested follows.
-            if (disposed || !LibraryRoots.SameList(discovery.Index.Libraries, State.Libraries))
+            if (disposed)
                 return;
 
             latestDiscovery = discovery;
-            // Taken before Start: the board built after Start's repairs reads Community again and overwrites these, so the coverage reflects them.
-            RefreshCoverage(discovery.Community.Select(c => c.Entry).ToList());
-            // Changes during a long first scan must be seen, and a run that fails right after still needs a watcher to retry it.
-            watcher ??= NewWatcher(discovery);
 
             var state = State;
             var links = services!.Links!;
-            var input = latestInput = discovery.ToBoardInput(cachedContents, cachedAnalysis!, GsxFolderReader.Read(gsxFolder));
+            // Only a completed run sets the input card changes build on: a run that fails after its discovery leaves the last complete one.
+            var input = discovery.ToBoardInput(cachedContents, cachedAnalysis!, GsxFolderReader.Read(gsxFolder));
 
-            // Community is adopted at every discovery, the first run's too, and that needs a board even when the wall is not shown yet (D4).
+            // Community is adopted at every discovery, the first run's too, and that needs a board before the wall is shown (D4).
             StartupOutcome started;
             try
             {
@@ -336,90 +310,44 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
                 throw;
             }
 
-            // Start changed the state (adoption) and Community (repairs), so the board is built again from Community as it is now.
-            var board = BuildBoard(input);
+            linksWaiting = started.RepairsWaiting;
             repairError = started.Repaired is { Failed.Count: > 0 } repaired ? Describe(repaired.Failed) : null;
-
-            var next = view with { LinksWaiting = started.RepairsWaiting, Error = repairError };
-            var shown = StartupRules.ShowsWallAtDiscovery(state, cachedContents.Count);
-            if (shown)
-                next = next with { Phase = SessionPhase.Ready, Board = board, CanRetry = false };
-            // Stamped before the comparison, so a discovery that changed only the coverage is still published.
-            if (!Equals(Stamp(next), view))
-                raise = Publish(next);
-            // The board now describes the saved list, so card changes are allowed again.
-            if (shown)
-                librariesChanging = false;
         }
-
-        Raise(raise);
     }
 
     private void Complete(ScanOutcome outcome)
     {
         SessionView? raise;
-        IContentWatcher? replaced;
-        IContentWatcher current;
         lock (gate)
         {
-            // An older run's completion can arrive after a newer run's discovery, and callers merged into one run all await the same outcome.
-            if (disposed || !ReferenceEquals(outcome.Discovery, latestDiscovery) || ReferenceEquals(outcome, lastHandled))
+            if (disposed)
                 return;
 
-            // The list changed after this run's discovery; the run that change requested settles and publishes instead.
-            if (!LibraryRoots.SameList(outcome.Discovery.Index.Libraries, State.Libraries))
-                return;
-
-            lastHandled = outcome;
-            Interlocked.Increment(ref handledOutcomes);
+            run = null;
             var state = State;
             var input = latestInput = outcome.ToBoardInput();
             SaveStep(() => Settlement.Apply(state, Reanalyzed(input), DateTimeOffset.UtcNow));
-            // The waiting line and the repair error outlive the run's completion.
-            raise = Publish(new SessionView(SessionPhase.Ready, BuildBoard(input), null, repairError, LinksWaiting: view.LinksWaiting));
-            librariesChanging = false;
-
-            replaced = watcher;
-            current = watcher = NewWatcher(outcome.Discovery);
-            if (outcome.Content.SettleAt is { } settleAt)
-                current.ScheduleRescan(settleAt);
-        }
-
-        // A watcher's Dispose waits for a raise in flight, so it is never disposed under the lock.
-        // Once disposed it can no longer change; an event it had not raised yet would otherwise be lost, and the new watcher started after it.
-        if (replaced is not null)
-        {
-            replaced.Dispose();
-            if (replaced.HasPending)
-            {
-                // A later completion may already have replaced the captured watcher, so the live one is asked; it never raises synchronously.
-                lock (gate)
-                {
-                    if (!disposed)
-                        watcher?.ScheduleRescan(DateTimeOffset.UtcNow);
-                }
-            }
+            // The waiting line and the repair error come from the run's discovery.
+            raise = Publish(new SessionView(SessionPhase.Ready, BuildBoard(input), null, repairError, LinksWaiting: linksWaiting));
         }
 
         Raise(raise);
     }
 
-    private void Fail(Exception e, Task<ScanOutcome>? task)
+    private void Fail(Exception e)
     {
         SessionView? raise;
         lock (gate)
         {
-            // After Dispose a cancelled run or a disposed database is expected; a failure of an older run says nothing about the newer one.
-            if (disposed || (task is not null && !ReferenceEquals(task, latestTask)))
+            // After Dispose a cancelled run or a disposed database is expected.
+            if (disposed)
                 return;
 
+            run = null;
             var error = e is UserDataException ? e.Message : $"The scan failed: {e.Message}";
-            // A run that failed before its discovery has no watcher yet, and the retry hint promises one.
-            if (watcher is null && services?.Scans is not null)
-                watcher = NewWatcher(null);
             raise = Publish(view.Board is null
-                ? new SessionView(SessionPhase.Failed, null, null, error, CanRetry: true, LinksWaiting: view.LinksWaiting)
-                : new SessionView(SessionPhase.Ready, view.Board, null, error, LinksWaiting: view.LinksWaiting));
+                ? new SessionView(SessionPhase.Failed, null, null, error, CanRetry: true, LinksWaiting: linksWaiting)
+                : new SessionView(SessionPhase.Ready, view.Board, null, error, LinksWaiting: linksWaiting));
         }
 
         Raise(raise);
@@ -464,9 +392,7 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
     {
         try
         {
-            var entries = services!.ReadCommunity();
-            RefreshCoverage(entries);
-            return input with { Community = CommunityClassifier.Classify(entries, input.Index) };
+            return input with { Community = CommunityClassifier.Classify(services!.ReadCommunity(), input.Index) };
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -485,32 +411,10 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
         return BoardBuilder.Build(State, reanalyzed);
     }
 
-    private IContentWatcher NewWatcher(DiscoveryOutcome? discovery)
-    {
-        var created = services!.CreateWatcher([.. State.Libraries.Select(l => l.Path).Where(p => discovery is null || !discovery.Index.IsUnreachable(p))]);
-        // Never takes the session lock: the watcher's thread may be in a raise while the session disposes it.
-        created.RescanNeeded += () => _ = Task.Run(() => RunAsync(false));
-        created.Start();
-        return created;
-    }
+    /// <summary>The view with the session's current Libraries, the one place they are put on a view. Caller holds the lock.</summary>
+    private SessionView Stamp(SessionView next) => next with { Libraries = librariesView };
 
-    /// <summary>Measures the coverage of the Community entries the session last read over the current Libraries. Caller holds the lock.</summary>
-    private void RefreshCoverage(IReadOnlyList<CommunityEntryInfo>? entries = null)
-    {
-        lastCommunity = entries ?? lastCommunity;
-        var measured = lastCommunity is null ? null : LinkCoverage.Measure(lastCommunity, librariesView);
-        // The report's lists compare by reference: keep the old instance for an equal measure, so unchanged coverage neither publishes nor rebuilds the Settings lists.
-        coverageView = measured is not null && coverageView is { } old && SameCoverage(old, measured) ? old : measured;
-    }
-
-    private static bool SameCoverage(CoverageReport a, CoverageReport b)
-        => a.Covered == b.Covered && a.Counted == b.Counted
-           && a.NotCovered.SequenceEqual(b.NotCovered) && a.NotCounted.SequenceEqual(b.NotCounted);
-
-    /// <summary>The view with the session's current Libraries and coverage, the one place both are put on a view. Caller holds the lock.</summary>
-    private SessionView Stamp(SessionView next) => next with { Libraries = librariesView, Coverage = coverageView };
-
-    /// <summary>Publishes a view; every view carries the session's current Libraries and coverage. Caller holds the lock.</summary>
+    /// <summary>Publishes a view; every view carries the session's current Libraries. Caller holds the lock.</summary>
     private SessionView Publish(SessionView next)
     {
         next = Stamp(next);

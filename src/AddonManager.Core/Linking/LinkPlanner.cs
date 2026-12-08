@@ -30,7 +30,7 @@ public static class LinkPlanner
 
         foreach (var (name, want) in desired)
         {
-            // Rule 1 (E3): checked first, so a pending change on an unplugged Library stays pending.
+            // Rule 1 (E3): checked first, so a change on an unplugged Library is rejected as Offline.
             if (PackageFacts.IsLibraryNotFound(state, name, index, community, want.CopyPath))
             {
                 rejections.Add(new Rejection(name, RejectReason.Offline));

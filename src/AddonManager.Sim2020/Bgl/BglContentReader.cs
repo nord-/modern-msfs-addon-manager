@@ -3,12 +3,12 @@ using AddonManager.Core.Content;
 namespace AddonManager.Sim2020.Bgl;
 
 /// <summary>What a BGL file holds. <paramref name="Readable"/> is false for a corrupt, truncated or encrypted file, which then has no Airports.</summary>
-public sealed record BglScan(bool Readable, IReadOnlyList<uint> SectionTypes, IReadOnlyList<AirportRecord> Airports);
+public sealed record BglScan(bool Readable, IReadOnlyList<AirportRecord> Airports);
 
 /// <summary>Reads the airport records of a BGL file; only the header, the tables and the data of 0x03 subsections are read. Never throws for bad content.</summary>
 public static class BglContentReader
 {
-    private static readonly BglScan Unreadable = new(false, [], []);
+    private static readonly BglScan Unreadable = new(false, []);
 
     public static BglScan Read(string bglPath)
     {
@@ -44,6 +44,6 @@ public static class BglContentReader
             return Unreadable;
         }
 
-        return new BglScan(true, [.. sections.Select(s => s.Type).Distinct()], airports);
+        return new BglScan(true, airports);
     }
 }

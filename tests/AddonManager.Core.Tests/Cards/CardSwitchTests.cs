@@ -19,15 +19,14 @@ public sealed class CardSwitchTests
         return BoardBuilder.Build(w.State, w.Input());
     }
 
-    /// <summary>One card with a switchable Package, a locked Package and a Not found Package.</summary>
+    /// <summary>One card with a switchable Package and a Not found Package.</summary>
     private static Card MixedCard()
     {
         var w = new World();
         w.Library(@"C:\Sim\Addons");
         w.Add(Scenery("pkg-a", ["EHAM"]));
         w.Add(Scenery("pkg-m", ["EHAM"]));
-        w.Fixed(Scenery("pkg-fx", ["EHAM"]));
-        w.Group(Category.Scenery, CardTab.Landscapes, "pkg-a", "pkg-m", "pkg-fx");
+        w.Group(Category.Scenery, CardTab.Landscapes, "pkg-a", "pkg-m");
         Wall(w);
 
         w.Without("pkg-m");
@@ -42,8 +41,7 @@ public sealed class CardSwitchTests
         var plan = CardSwitch.All(card, true);
 
         Assert.Equal([new KeyValuePair<PackageName, bool>(Name("pkg-a"), true)], plan.Choices);
-        Assert.Equal(["pkg-fx", "pkg-m"], plan.Skipped.Select(p => p.Name.Value));
-        Assert.NotNull(plan.Skipped.Single(p => p.Name.Value == "pkg-fx").Holder);
+        Assert.Equal(["pkg-m"], plan.Skipped.Select(p => p.Name.Value));
     }
 
     [Fact]
@@ -51,11 +49,11 @@ public sealed class CardSwitchTests
     {
         var card = MixedCard();
 
-        var rejected = CardSwitch.One(card, PackageKey.Folder(Name("pkg-fx")), true);
+        var rejected = CardSwitch.One(card, PackageKey.Folder(Name("pkg-m")), true);
         var accepted = CardSwitch.One(card, PackageKey.Folder(Name("pkg-a")), false);
 
         Assert.Empty(rejected.Choices);
-        Assert.Equal("pkg-fx", Assert.Single(rejected.Skipped).Name.Value);
+        Assert.Equal("pkg-m", Assert.Single(rejected.Skipped).Name.Value);
         Assert.Equal([new KeyValuePair<PackageName, bool>(Name("pkg-a"), false)], accepted.Choices);
         Assert.Empty(accepted.Skipped);
     }

@@ -6,6 +6,9 @@ namespace AddonManager.App.ViewModels;
 /// </summary>
 public sealed record CreditLine(string? Creator, string? VersionPart)
 {
+    /// <summary>The whole line as plain text, for a tooltip.</summary>
+    public string Text => Creator + VersionPart;
+
     /// <summary>The credit of a creator and a version; a blank one counts as none, and <c>null</c> when both are missing.</summary>
     public static CreditLine? Of(string? creator, string? version)
     {

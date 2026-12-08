@@ -60,17 +60,16 @@ public sealed class AppSessionTests : SessionHarness
 
         Assert.Equal(SessionPhase.Failed, session.Current.Phase);
         Assert.True(session.Current.CanRetry);
-        var watcher = Assert.Single(watchers.All);
         var before = Views().Count;
 
-        watcher.Raise();
+        await Bounded(session.RescanAsync(true));
 
-        await Until(() => session.Current is { Phase: SessionPhase.Ready, Board: not null });
+        Assert.True(session.Current is { Phase: SessionPhase.Ready, Board: not null });
         Assert.Contains(Views().Skip(before), v => v.Phase == SessionPhase.Scanning);
     }
 
     [Fact]
-    public async Task A_run_that_fails_before_discovery_still_gets_a_watcher_to_retry_it()
+    public async Task A_run_that_fails_before_discovery_recovers_on_f5()
     {
         var lib = machine.AddLibrary();
         machine.AddPackage("pkg");
@@ -83,13 +82,11 @@ public sealed class AppSessionTests : SessionHarness
 
         Assert.Equal(SessionPhase.Failed, session.Current.Phase);
         Assert.True(session.Current.CanRetry);
-        var watcher = Assert.Single(watchers.All);
-        Assert.True(watcher.Started);
 
         Directory.CreateDirectory(machine.Community);
-        watcher.Raise();
+        await Bounded(session.RescanAsync(true));
 
-        await Until(() => session.Current is { Phase: SessionPhase.Ready, Board: not null });
+        Assert.True(session.Current is { Phase: SessionPhase.Ready, Board: not null });
     }
 
     [Fact]
@@ -106,7 +103,6 @@ public sealed class AppSessionTests : SessionHarness
         Assert.Equal(SessionPhase.FirstRun, session.Current.Phase);
         Assert.Null(session.Current.Board);
         Assert.Equal(listing, machine.ListCommunity());
-        Assert.Single(session.ReadCommunity());
     }
 
     [Fact]
@@ -117,7 +113,7 @@ public sealed class AppSessionTests : SessionHarness
         await Bounded(session.StartAsync());
 
         Assert.Equal(SessionPhase.NeedsPackagesRoot, session.Current.Phase);
-        Assert.Empty(session.ReadCommunity());
+        Assert.Null(session.Paths);
     }
 
     [Fact]
@@ -146,7 +142,7 @@ public sealed class AppSessionTests : SessionHarness
         Assert.True(session.TryUsePackagesRoot(machine.PackagesRoot, out var refusal));
         Assert.Null(refusal);
         Assert.Equal(SessionPhase.FirstRun, session.Current.Phase);
-        Assert.Single(session.ReadCommunity());
+        Assert.NotNull(session.Paths);
 
         await Bounded(session.CompleteFirstRunAsync(Libraries(lib)));
 
@@ -165,7 +161,6 @@ public sealed class AppSessionTests : SessionHarness
 
         Assert.Equal(SessionPhase.Failed, session.Current.Phase);
         Assert.Equal("The MSFS 2020 install was not found: there is no UserCfg.opt with InstalledPackagesPath.", session.Current.Error);
-        Assert.Empty(watchers.All);
     }
 
     [Fact]
@@ -216,27 +211,151 @@ public sealed class AppSessionTests : SessionHarness
         Assert.Equal(SessionPhase.Ready, withBoard[0].Phase);
         Assert.Null(withBoard[0].Progress);
         Assert.NotNull(CardOf(session.Current, "pkg"));
-        Assert.True(session.State.ContentPassCompleted);
     }
 
     [Fact]
-    public async Task A_later_start_with_a_cache_shows_the_wall_at_discovery()
+    public async Task The_wall_is_shown_only_after_the_first_completed_scan()
     {
         var lib = machine.AddLibrary();
         machine.AddPackage("pkg");
         (await StartedAsync(lib)).Dispose();
+        var seen = Views().Count;
 
         var second = NewSession(useGate: true);
         gated!.Close();
         var start = second.StartAsync();
 
-        await Until(() => second.Current is { Phase: SessionPhase.Ready, Board: not null });
-        Assert.False(start.IsCompleted);
-        Assert.NotNull(CardOf(second.Current, "pkg"));
+        await Until(() => gated.Waiting > 0);
+        Assert.Equal(SessionPhase.Scanning, second.Current.Phase);
+        Assert.DoesNotContain(Views().Skip(seen), v => v.Phase == SessionPhase.Ready);
 
         gated.Open();
         await Bounded(start);
         Assert.Equal(SessionPhase.Ready, second.Current.Phase);
+        Assert.NotNull(CardOf(second.Current, "pkg"));
+    }
+
+    [Fact]
+    public async Task F5_shows_scanning_until_the_run_completes()
+    {
+        var lib = machine.AddLibrary();
+        machine.AddPackage("pkg");
+        var session = await StartedAsync(NewSession(useGate: true), lib);
+        var board = session.Current.Board;
+        gated!.Close();
+
+        var run = session.RescanAsync(true);
+        await Until(() => gated.Waiting > 0);
+
+        Assert.Equal(SessionPhase.Scanning, session.Current.Phase);
+        gated.Open();
+        await Bounded(run);
+        Assert.Equal(SessionPhase.Ready, session.Current.Phase);
+        Assert.NotNull(session.Current.Board);
+        Assert.NotSame(board, session.Current.Board);
+    }
+
+    [Fact]
+    public async Task A_request_during_a_run_joins_it()
+    {
+        var lib = machine.AddLibrary();
+        machine.AddPackage("pkg");
+        var session = await StartedAsync(NewSession(useGate: true), lib);
+        var entered = gated!.Entered;
+        await Bounded(session.RescanAsync(false));
+        var perRun = gated.Entered - entered;
+        entered = gated.Entered;
+        var start = Views().Count;
+        gated.Close();
+
+        var first = session.RescanAsync(false);
+        await Until(() => gated.Waiting > 0);
+        var second = session.RescanAsync(false);
+        await Task.Delay(100);
+        gated.Open();
+        await Bounded(Task.WhenAll(first, second));
+
+        Assert.Equal(perRun, gated.Entered - entered);
+        Assert.Single(Views().Skip(start), v => v.Phase == SessionPhase.Ready);
+        Assert.Equal(SessionPhase.Ready, session.Current.Phase);
+    }
+
+    [Fact]
+    public async Task A_failed_rescan_keeps_the_last_board()
+    {
+        var lib = machine.AddLibrary();
+        machine.AddPackage("pkg");
+        var reader = new BreakableReader(machine.Paths.OfficialPath);
+        var session = await StartedAsync(NewSession(reader: reader), lib);
+        var board = session.Current.Board;
+        reader.Broken = true;
+
+        await Bounded(session.RescanAsync(true));
+
+        Assert.Equal(SessionPhase.Ready, session.Current.Phase);
+        Assert.Same(board, session.Current.Board);
+        Assert.Equal($"The scan failed: {BreakableReader.Message}", session.Current.Error);
+    }
+
+    [Fact]
+    public async Task A_card_change_after_a_failed_rescan_builds_on_the_last_completed_board()
+    {
+        var lib = machine.AddLibrary();
+        machine.AddPackage("pkg");
+        var reader = new BreakableReader(machine.Paths.OfficialPath);
+        var session = await StartedAsync(NewSession(reader: reader), lib);
+        var banner = session.Current.Board!.Banner;
+        machine.AddPackage("fresh");
+        reader.Broken = true;
+        await Bounded(session.RescanAsync(true));
+        Assert.Equal(SessionPhase.Ready, session.Current.Phase);
+
+        Assert.Null(await Bounded(session.SwitchCardAsync(CardRef.Of(CardOf(session.Current, "pkg")))));
+
+        var board = session.Current.Board!;
+        Assert.Equal(CardState.On, CardOf(session.Current, "pkg").State);
+        Assert.Null(board.CardOf(PackageKey.Folder(new PackageName("fresh"))));
+        Assert.Equal(banner.Provisional, board.Banner.Provisional);
+        Assert.Equal(banner.Unreadable, board.Banner.Unreadable);
+    }
+
+    [Fact]
+    public async Task A_card_change_during_a_scan_does_nothing()
+    {
+        var lib = machine.AddLibrary();
+        machine.AddPackage("a");
+        var session = NewSession(useGate: true);
+        await StartedAsync(session, lib);
+        var card = CardRef.Of(CardOf(session.Current, "a"));
+        gated!.Close();
+        var rescan = session.RescanAsync(false);
+        await Until(() => gated.Waiting > 0);
+        Assert.Equal(SessionPhase.Scanning, session.Current.Phase);
+
+        var message = await Bounded(session.SwitchCardAsync(card));
+
+        Assert.Null(message);
+        Assert.Empty(machine.ListCommunity());
+        Assert.False(session.State.IsOn(new PackageName("a")));
+        gated.Open();
+        await Bounded(rescan);
+        Assert.Equal(CardState.Off, CardOf(session.Current, "a").State);
+    }
+
+    /// <summary>The real reader, except that every marker read throws while <see cref="Broken"/> is set.</summary>
+    private sealed class BreakableReader(string? officialPath) : IPackageContentReader
+    {
+        public const string Message = "the reader broke";
+
+        private readonly PackageContentReader inner = new(new AirportNames(officialPath));
+
+        public volatile bool Broken;
+
+        public ChangeMarker? ReadMarker(string packagePath) => Broken ? throw new InvalidOperationException(Message) : inner.ReadMarker(packagePath);
+
+        public bool? HasBgl(string packagePath) => inner.HasBgl(packagePath);
+
+        public PackageContent? Read(ScanTarget target, ChangeMarker marker) => inner.Read(target, marker);
     }
 
     [Fact]
@@ -299,42 +418,13 @@ public sealed class AppSessionTests : SessionHarness
     }
 
     [Fact]
-    public async Task A_burst_of_community_changes_ends_on_the_last_state()
-    {
-        var lib = machine.AddLibrary();
-        foreach (var name in new[] { "a", "b", "c" })
-            machine.AddPackage(name);
-        var session = NewSession(useGate: true);
-        await Bounded(session.StartAsync());
-        await Bounded(session.CompleteFirstRunAsync(Libraries(lib)));
-        gated!.Close();
-
-        machine.Link("a");
-        var first = session.RescanAsync(false);
-        await Until(() => gated.Waiting > 0);
-        machine.Link("b");
-        var second = session.RescanAsync(false);
-        machine.Link("c");
-        var third = session.RescanAsync(false);
-        gated.Open();
-
-        await Bounded(Task.WhenAll(first, second, third));
-
-        Assert.Equal(SessionPhase.Ready, session.Current.Phase);
-        Assert.Null(session.Current.Error);
-        Assert.All(["a", "b", "c"], name => Assert.Equal(CardState.On, CardOf(session.Current, name).State));
-        Assert.All(["a", "b", "c"], name => Assert.True(Reload().IsOn(new PackageName(name))));
-    }
-
-    [Fact]
-    public async Task An_unreachable_library_is_not_watched_and_its_cards_stay()
+    public async Task An_unreachable_library_is_skipped()
     {
         var one = machine.AddLibrary("LibOne");
         var two = machine.AddLibrary("LibTwo");
         machine.AddPackage("one", "LibOne");
         machine.AddPackage("two", "LibTwo");
         var session = await StartedAsync(one, two);
-        Assert.Equal(2, watchers.All[^1].Libraries.Count);
 
         Directory.Move(two, two + "-away");
         await Bounded(session.RescanAsync(false));
@@ -342,7 +432,6 @@ public sealed class AppSessionTests : SessionHarness
         Assert.Equal(SessionPhase.Ready, session.Current.Phase);
         var missing = Assert.Single(session.Current.Board!.Banner.LibrariesNotFound);
         Assert.Equal(two, missing.Path, ignoreCase: true);
-        Assert.Equal(one, Assert.Single(watchers.All[^1].Libraries), ignoreCase: true);
         Assert.NotNull(CardOf(session.Current, "two"));
         Assert.NotNull(CardOf(session.Current, "one"));
     }
@@ -372,104 +461,6 @@ public sealed class AppSessionTests : SessionHarness
     }
 
     [Fact]
-    public async Task The_watcher_is_recreated_after_each_scan()
-    {
-        var lib = machine.AddLibrary();
-        machine.AddPackage("pkg");
-        await StartedAsync(lib);
-
-        // One from the first run's discovery, one from its completion.
-        var all = watchers.All;
-        Assert.Equal(2, all.Count);
-        Assert.True(all[0].Disposed);
-        Assert.True(all[1].Started);
-        Assert.False(all[1].Disposed);
-        Assert.Equal(lib, Assert.Single(all[1].Libraries), ignoreCase: true);
-
-        await Bounded(sessions[0].RescanAsync(false));
-
-        all = watchers.All;
-        Assert.Equal(3, all.Count);
-        Assert.True(all[1].Disposed);
-        Assert.True(all[2].Started);
-    }
-
-    [Fact]
-    public async Task A_watcher_signal_runs_a_scan()
-    {
-        var lib = machine.AddLibrary();
-        machine.AddPackage("pkg");
-        var session = await StartedAsync(lib);
-        var handled = session.HandledOutcomes;
-
-        watchers.All[^1].Raise();
-
-        await Until(() => session.HandledOutcomes == handled + 1);
-        Assert.Equal(3, watchers.All.Count);
-    }
-
-    [Fact]
-    public async Task A_watcher_signal_during_a_completion_neither_deadlocks_nor_races()
-    {
-        var lib = machine.AddLibrary();
-        machine.AddPackage("pkg");
-        watchers.FirstRaisesOnDispose = true;
-
-        var session = await StartedAsync(lib);
-
-        await Until(() => session.HandledOutcomes == 2 && session.Current.Phase == SessionPhase.Ready);
-        await Bounded(session.RescanAsync(false));
-        Assert.Null(session.Current.Error);
-    }
-
-    [Fact]
-    public async Task A_change_the_replaced_watcher_had_not_raised_yet_is_not_lost()
-    {
-        var lib = machine.AddLibrary();
-        machine.AddPackage("pkg");
-        watchers.FirstIsPending = true;
-
-        var session = await StartedAsync(lib);
-
-        // The replaced watcher still held an event, so the new one is asked for a rescan.
-        var all = watchers.All;
-        Assert.Single(all[1].Scheduled);
-        var handled = session.HandledOutcomes;
-        all[1].Raise();
-        await Until(() => session.HandledOutcomes == handled + 1);
-    }
-
-    [Fact]
-    public async Task Callers_merged_into_one_run_settle_it_once()
-    {
-        var lib = machine.AddLibrary();
-        machine.AddPackage("pkg");
-        var session = NewSession(useGate: true);
-        await Bounded(session.StartAsync());
-        await Bounded(session.CompleteFirstRunAsync(Libraries(lib)));
-        var handledBefore = session.HandledOutcomes;
-        var watchersBefore = watchers.All.Count;
-        var requestedBefore = session.RequestedRuns;
-        gated!.Close();
-
-        var first = session.RescanAsync(false);
-        await Until(() => gated.Waiting > 0);
-        var second = session.RescanAsync(false);
-        var third = session.RescanAsync(false);
-        // The gate opens only once both later callers have reached the session, or they could start a run of their own.
-        await Until(() => session.RequestedRuns - requestedBefore == 3);
-        gated.Open();
-
-        await Bounded(Task.WhenAll(first, second, third));
-
-        Assert.InRange(session.HandledOutcomes - handledBefore, 1, 2);
-        Assert.InRange(watchers.All.Count - watchersBefore, 1, 2);
-        Assert.Equal(SessionPhase.Ready, session.Current.Phase);
-        Assert.Null(session.Current.Progress);
-        Assert.Null(session.Current.Error);
-    }
-
-    [Fact]
     public async Task Nothing_outside_the_database_changes()
     {
         var lib = machine.AddLibrary();
@@ -494,7 +485,7 @@ public sealed class AppSessionTests : SessionHarness
     }
 
     [Fact]
-    public async Task A_link_removed_by_another_tool_is_adopted_at_the_watchers_discovery()
+    public async Task A_link_removed_by_another_tool_is_adopted_at_the_next_scan()
     {
         var lib = machine.AddLibrary();
         machine.AddPackage("a");
@@ -502,9 +493,9 @@ public sealed class AppSessionTests : SessionHarness
         var session = await StartedAsync(lib);
 
         machine.Unlink("a");
-        watchers.All[^1].Raise();
-        await Until(() => CardOf(session.Current, "a").State == CardState.Off);
+        await Bounded(session.RescanAsync(true));
 
+        Assert.Equal(CardState.Off, CardOf(session.Current, "a").State);
         Assert.False(session.Current.LinksWaiting);
         Assert.Null(LinkTarget("a"));
         Assert.False(Reload().IsOn(new PackageName("a")));
@@ -593,7 +584,7 @@ public sealed class AppSessionTests : SessionHarness
 
         var first = session.CompleteFirstRunAsync(Libraries(lib, lib2));
         await Until(() => gated.Waiting > 0);
-        Assert.True(session.Current.LinksWaiting);
+        Assert.Equal(SessionPhase.Scanning, session.Current.Phase);
         gated.Open();
         await Bounded(first);
 
@@ -602,7 +593,7 @@ public sealed class AppSessionTests : SessionHarness
     }
 
     [Fact]
-    public async Task A_repaired_link_shows_on_the_board_published_at_the_discovery()
+    public async Task A_link_repaired_at_the_discovery_shows_on_the_board_after_the_scan()
     {
         var lib = machine.AddLibrary();
         var lib2 = machine.AddLibrary("Lib2");
@@ -614,13 +605,13 @@ public sealed class AppSessionTests : SessionHarness
         var second = NewSession(useGate: true);
         gated!.Close();
         var start = second.StartAsync();
-        await Until(() => second.Current is { Phase: SessionPhase.Ready, Board: not null });
+        await Until(() => gated.Waiting > 0);
 
-        Assert.False(start.IsCompleted);
-        Assert.Equal(CardState.On, CardOf(second.Current, "a").State);
         AssertLinkedTo("a", "Lib2");
+        Assert.Equal(SessionPhase.Scanning, second.Current.Phase);
         gated.Open();
         await Bounded(start);
+        Assert.Equal(CardState.On, CardOf(second.Current, "a").State);
     }
 
     [Fact]
@@ -701,36 +692,12 @@ public sealed class AppSessionTests : SessionHarness
         machine.AddPackage("a");
         var session = await StartedAsync(lib);
         await Bounded(session.SwitchCardAsync(CardRef.Of(CardOf(session.Current, "a"))));
-        var handled = session.HandledOutcomes;
 
-        watchers.All[^1].Raise();
-        await Until(() => session.HandledOutcomes > handled);
+        await Bounded(session.RescanAsync(true));
 
         Assert.Equal(CardState.On, CardOf(session.Current, "a").State);
         AssertLinkedTo("a", "Lib");
         Assert.False(session.Current.LinksWaiting);
-    }
-
-    [Fact]
-    public async Task A_switch_during_a_run_survives_its_completion()
-    {
-        var lib = machine.AddLibrary();
-        machine.AddPackage("a");
-        var session = NewSession(useGate: true);
-        await Bounded(session.StartAsync());
-        await Bounded(session.CompleteFirstRunAsync(Libraries(lib)));
-        var card = CardRef.Of(CardOf(session.Current, "a"));
-        gated!.Close();
-
-        var run = session.RescanAsync(false);
-        await Until(() => gated.Waiting > 0);
-        var message = await Bounded(session.SwitchCardAsync(card));
-        gated.Open();
-        await Bounded(run);
-
-        Assert.Null(message);
-        Assert.Equal(CardState.On, CardOf(session.Current, "a").State);
-        AssertLinkedTo("a", "Lib");
     }
 
     [Fact]
@@ -893,10 +860,8 @@ public sealed class AppSessionTests : SessionHarness
             var content = inner.Read(target, marker);
             return content is null || Find(target.Name.Value) is not { } airport
                 ? content
-                : content with { HasBgl = true, BglSectionTypes = [0x03], Airports = [new AirportRecord(Code(airport.Code), airport.Name, new GeoPoint(52, 4))] };
+                : content with { HasBgl = true, Airports = [new AirportRecord(Code(airport.Code), airport.Name, new GeoPoint(52, 4))] };
         }
-
-        public DateTimeOffset? NewestWrite(string packagePath) => inner.NewestWrite(packagePath);
 
         private (string Package, string Code, string Name)? Find(string package)
             => airports.Where(a => string.Equals(a.Package, package, StringComparison.OrdinalIgnoreCase)).Cast<(string, string, string)?>().FirstOrDefault();

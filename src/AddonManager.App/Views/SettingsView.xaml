@@ -15,15 +15,11 @@
             <TextBlock Text="{Binding Message}" Foreground="#FFB000" TextWrapping="Wrap" Margin="0,0,0,8"
                        Visibility="{Binding Message, Converter={StaticResource Present}}" />
 
-            <local:CoverageView />
-
             <TextBlock Text="Packages folder" FontSize="16" FontWeight="SemiBold" />
             <TextBlock Text="{Binding PackagesRoot}" Margin="0,4,0,16" TextWrapping="Wrap" />
 
             <TextBlock Text="Database" FontSize="16" FontWeight="SemiBold" />
             <TextBlock Text="{Binding DatabaseFile}" Margin="0,4,0,16" TextWrapping="Wrap" />
-
-            <TextBlock Text="More settings come in a later version." Opacity="0.8" />
         </StackPanel>
     </ScrollViewer>
 </UserControl>

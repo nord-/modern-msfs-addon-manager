@@ -18,9 +18,7 @@ namespace AddonManager.Infrastructure;
 public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
 {
     private const string NextCardIdKey = "next_card_id";
-    private const string ContentPassKey = "content_pass_completed";
     private const string PackagesRootKey = "packages_root";
-    private const string ContentKey = "content";
     private const string SnapshotAcceptedKey = "snapshot_accepted";
 
     // The scan cache's options plus enum names: a reordered enum must not change a stored memo, and an unknown name or a number is damage.
@@ -51,13 +49,12 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
         => db.Write(WriteScope.User, (c, tx) =>
         {
             // Children first: foreign keys are on.
-            foreach (var table in new[] { "package", "card_code", "card", "library", "pending", "snapshot_entry", "setting" })
+            foreach (var table in new[] { "package", "card_code", "card", "library", "snapshot_entry", "setting" })
                 Run(c, tx, $"DELETE FROM {table}");
 
             InsertLibraries(c, tx, state);
             InsertCards(c, tx, state);
             InsertPackages(c, tx, state);
-            InsertPending(c, tx, state);
             InsertSnapshot(c, tx, state);
             InsertSettings(c, tx, state);
             return 0;
@@ -90,9 +87,6 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
         foreach (var package in state.Profiles.Keys.ToList().Where(k => state.Profiles[k].CardId is { } id && !onCards.Contains(id)))
             state.Profiles[package] = state.Profiles[package] with { CardId = null };
 
-        foreach (var name in Rows(c, "SELECT name FROM pending", r => r.GetString(0)))
-            state.Pending.Add(new PackageName(name));
-
         if (settings.GetValueOrDefault(SnapshotAcceptedKey) == "1")
         {
             state.Snapshot = [.. Rows(c, "SELECT name, kind, target, target_was_package FROM snapshot_entry ORDER BY rowid", r => new SnapshotEntry(
@@ -102,10 +96,7 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
                 r.IsDBNull(3) ? null : r.GetInt64(3) != 0))];
         }
 
-        state.ContentPassCompleted = settings.GetValueOrDefault(ContentPassKey) == "1";
         state.PackagesRoot = settings.GetValueOrDefault(PackagesRootKey);
-        if (settings.TryGetValue(ContentKey, out var content))
-            state.Content = JsonSerializer.Deserialize<ContentSettings>(content, Json) ?? throw Damaged("The content settings are empty.");
 
         var stored = settings.TryGetValue(NextCardIdKey, out var next) ? long.Parse(next, NumberStyles.None, CultureInfo.InvariantCulture) : 0;
         state.NextCardId = Math.Max(Math.Max(stored, maxId + 1), 1);
@@ -229,17 +220,6 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
         }
     }
 
-    private static void InsertPending(SqliteConnection c, SqliteTransaction tx, UserState state)
-    {
-        using var cmd = Command(c, tx, "INSERT INTO pending(name_key, name) VALUES ($key, $name)");
-        foreach (var name in state.Pending)
-        {
-            Set(cmd, "$key", name.Value.ToUpperInvariant());
-            Set(cmd, "$name", name.Value);
-            cmd.ExecuteNonQuery();
-        }
-    }
-
     private static void InsertSnapshot(SqliteConnection c, SqliteTransaction tx, UserState state)
     {
         using var cmd = Command(c, tx, "INSERT INTO snapshot_entry(name, kind, target, target_was_package) VALUES ($name, $kind, $target, $was)");
@@ -266,9 +246,7 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
         }
 
         Put(NextCardIdKey, state.NextCardId.ToString(CultureInfo.InvariantCulture));
-        Put(ContentPassKey, state.ContentPassCompleted ? "1" : "0");
         Put(PackagesRootKey, state.PackagesRoot);
-        Put(ContentKey, JsonSerializer.Serialize(state.Content, Json));
         Put(SnapshotAcceptedKey, state.Snapshot is null ? null : "1");
     }
 

@@ -148,7 +148,7 @@ public class LinkPlannerTests
     }
 
     [Fact]
-    public void Offline_wins_over_a_reachable_duplicate_so_a_pending_change_waits_for_the_library()
+    public void Offline_wins_over_a_reachable_duplicate_so_the_change_waits_for_the_library()
     {
         // The stored copy is on the unplugged drive; a reachable duplicate in another Library must not be linked instead.
         var lk = new PackageName("lk");

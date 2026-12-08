@@ -40,13 +40,13 @@ public static class Reconciler
     }
 
     /// <summary>
-    /// The links to repair without asking (decision D10): every Package that is on, not pending, and whose entry is Stale (its link
+    /// The links to repair without asking (decision D10): every Package that is on and whose entry is Stale (its link
     /// points where the add-on used to be), re-pointed at its active copy.
     /// <see cref="Diff"/> gives these Packages no row of any reason.
     /// </summary>
     public static IReadOnlyDictionary<PackageName, DesiredLink> StaleRepairs(UserState state, IReadOnlyList<ClassifiedEntry> current, PackageIndex index)
         => index.Names
-            .Where(n => state.IsOn(n) && !state.Pending.Contains(n))
+            .Where(n => state.IsOn(n))
             .OrderBy(n => n.Value, StringComparer.OrdinalIgnoreCase)
             .Select(n => (Name: n, Copy: MovedCopy(state, n, PackageFacts.EntryFor(current, n), index)))
             .Where(r => r.Copy is not null)
@@ -55,17 +55,13 @@ public static class Reconciler
     /// <summary>
     /// One row per Package that differs from the snapshot or fails the self-check; none on first run. <paramref name="notFound"/> are the
     /// folder Packages the board shows as Not found: they have no copy to link, so their snapshot entries are compared too but never
-    /// self-checked (spec 6.1, 7.4). <paramref name="notShown"/> are the folder Packages the board shows as Not shown (no card, no Library
-    /// registered for their section holds them): they have copies, but the app doesn't manage their link, so a stale link of one that is
-    /// off gives no <see cref="SyncReason.Moved"/> row (re-pointing it would be the app's change). A Reconciler has no content, so the board
-    /// supplies both sets.
+    /// self-checked (spec 6.1, 7.4). A Reconciler has no content, so the board supplies the set.
     /// </summary>
     public static IReadOnlyList<SyncRow> Diff(
         UserState state,
         IReadOnlyList<ClassifiedEntry> current,
         PackageIndex index,
-        IReadOnlySet<PackageName> notFound,
-        IReadOnlySet<PackageName> notShown)
+        IReadOnlySet<PackageName> notFound)
     {
         if (state.Snapshot is null)
             return [];
@@ -75,8 +71,7 @@ public static class Reconciler
         var rows = new List<SyncRow>();
         foreach (var name in index.Names.Union(notFound).OrderBy(n => n.Value, StringComparer.OrdinalIgnoreCase))
         {
-            if (state.Pending.Contains(name)
-                || repairs.ContainsKey(name)
+            if (repairs.ContainsKey(name)
                 || PackageFacts.IsLibraryNotFound(state, name, index, current))
                 continue;
 
@@ -84,7 +79,7 @@ public static class Reconciler
             var isNotFound = notFound.Contains(name) && index.CopiesOf(name).Count == 0;
             // A name held by a Fixed or External entry is locked: a turn-on would be rejected, so no self-check row.
             var row = CompareWithSnapshot(state, name, now, index, isNotFound) ?? (IsLocked(now) || isNotFound ? null : SelfCheck(state, name, now));
-            if (row is null || (row.Reason == SyncReason.Moved && notShown.Contains(name)))
+            if (row is null)
                 continue;
             rows.Add(isNotFound ? row with { NotFound = true } : row);
         }

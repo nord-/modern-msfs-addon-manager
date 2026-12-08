@@ -531,15 +531,13 @@ public sealed class CardPlacerTests
     }
 
     [Fact]
-    public void Scenery_without_icao_codes_starts_on_assets_only_when_nothing_is_placed()
+    public void Scenery_without_icao_codes_starts_on_landscapes()
     {
         var w = NewWorld();
-        w.Add(Scenery("assets") with { BglSectionTypes = [0x2B] });
-        w.Add(Scenery("lands") with { BglSectionTypes = [0x25] });
+        w.Add(Scenery("lands"));
 
         Place(w);
 
-        Assert.Equal(CardTab.Assets, w.State.CardOf(Key("assets"))!.Tab);
         Assert.Equal(CardTab.Landscapes, w.State.CardOf(Key("lands"))!.Tab);
     }
 }

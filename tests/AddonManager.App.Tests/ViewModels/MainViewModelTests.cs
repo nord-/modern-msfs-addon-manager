@@ -47,8 +47,8 @@ public sealed class MainViewModelTests
             Card(1, "A", codes: ["ESSA"]), Card(2, "B", codes: ["ESSB"]), Card(3, "C", tab: CardTab.Landscapes),
             Card(4, "Jet", Category.Aircraft, CardTab.Instruments))));
 
-        Assert.Equal(["Airports (2)", "Landscapes (1)", "Assets (0)"], vm.Tabs.Select(t => t.Header));
-        Assert.Equal(["Airports (2)", "Landscapes (1)", "Assets (0)"], vm.Tabs.Select(t => t.ToString()));
+        Assert.Equal(["Airports (2)", "Landscapes (1)"], vm.Tabs.Select(t => t.Header));
+        Assert.Equal(["Airports (2)", "Landscapes (1)"], vm.Tabs.Select(t => t.ToString()));
         Assert.Equal(CardTab.Airports, vm.SelectedTab?.Tab);
         Assert.True(vm.SelectedTab!.IsSelected);
 
@@ -166,7 +166,16 @@ public sealed class MainViewModelTests
         Show(new SessionView(SessionPhase.Failed, null, null, "Boom", CanRetry: true));
         Assert.True(vm.RescanCommand.CanExecute(null));
         Assert.True(vm.ShowRetryHint);
-        Assert.Equal("The app tries again when Community or a Library changes, or when you press F5.", vm.RetryHint);
+    }
+
+    [Fact]
+    public void The_retry_hint_names_f5()
+    {
+        var vm = Create();
+
+        Show(new SessionView(SessionPhase.Failed, null, null, "Boom", CanRetry: true));
+
+        Assert.Equal("Press F5 to try again.", vm.RetryHint);
     }
 
     [Fact]
@@ -225,12 +234,12 @@ public sealed class MainViewModelTests
         Show(Ready(Board(a, b, c)));
         var before = vm.Cards.ToArray();
 
-        Show(Ready(Board(a, b with { State = CardState.Off }, c)));
+        Show(Ready(Board(a, b with { Name = "B2" }, c)));
 
         Assert.Same(before[0], vm.Cards[0]);
         Assert.Same(before[1], vm.Cards[1]);
         Assert.Same(before[2], vm.Cards[2]);
-        Assert.Equal(CardState.Off, vm.Cards[1].Light);
+        Assert.Equal("B2", vm.Cards[1].Name);
     }
 
     [Fact]
@@ -416,20 +425,21 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
-    public async Task The_card_dialog_stays_open_and_shows_the_gate_text()
+    public async Task Scanning_closes_the_card_dialog()
     {
-        session.RenameMessage = AppSession.LibrariesUpdatingText;
         var vm = Create();
-        Show(Ready(Board(Card(1, "A", codes: ["ESSA"]))));
+        var board = Board(Card(1, "A", codes: ["ESSA"]));
+        Show(Ready(board));
         var dialog = Open(vm);
         dialog.NameFocused = true;
-        dialog.NameText = "Home";
+        dialog.NameText = "typed";
 
+        Show(new SessionView(SessionPhase.Scanning, board, null, null));
+        // The unloading name box loses focus after the dialog closed.
         await dialog.NameLostFocusAsync();
 
-        Assert.Same(dialog, vm.CardDialog);
-        Assert.Equal(AppSession.LibrariesUpdatingText, dialog.Message);
-        Assert.Empty(vm.BannerLines);
+        Assert.Null(vm.CardDialog);
+        Assert.Empty(session.Renamed);
     }
 
     [Fact]
@@ -806,53 +816,8 @@ public sealed class MainViewModelTests
     private static Card WithSwitch(Card card, bool on, bool canSwitch = true)
         => card with { Packages = [.. card.Packages.Select(p => p with { On = on, CanSwitch = canSwitch })] };
 
-    private static SessionView WithLibraries(Board board, params LibraryRoot[] libraries) => Ready(board) with { Libraries = libraries };
-
     [Fact]
-    public void The_summary_counts_cards_libraries_and_cards_that_are_on()
-    {
-        var vm = Create();
-        Show(WithLibraries(
-            Board(WithSwitch(Card(1, "A", codes: ["ESSA"]), true), WithSwitch(Card(2, "B", tab: CardTab.Landscapes), true), WithSwitch(Card(3, "C", codes: ["ESSB"]), false)),
-            new LibraryRoot(@"C:\A", [Category.Scenery]), new LibraryRoot(@"C:\B", [Category.Scenery, Category.Aircraft]), new LibraryRoot(@"C:\C", [Category.Aircraft])));
-
-        Assert.Equal("3 add-ons in 2 libraries, 2 on", vm.SummaryLine);
-        Assert.Equal("Scenery", vm.PageTitle);
-    }
-
-    [Fact]
-    public void The_summary_uses_singular_forms()
-    {
-        var vm = Create();
-        Show(WithLibraries(Board(WithSwitch(Card(1, "A", codes: ["ESSA"]), true)), new LibraryRoot(@"C:\A", [Category.Scenery])));
-
-        Assert.Equal("1 add-on in 1 library, 1 on", vm.SummaryLine);
-    }
-
-    [Fact]
-    public void The_summary_leaves_out_libraries_when_none_is_registered()
-    {
-        var vm = Create();
-        var cards = Enumerable.Range(1, 12).Select(i => WithSwitch(Card(i, "T" + i, Category.Other, CardTab.Other), i <= 3)).ToArray();
-        Show(Ready(Board(cards)));
-
-        vm.SelectedMenu = MenuSection.Other;
-
-        Assert.Equal("12 add-ons, 3 on", vm.SummaryLine);
-        Assert.Equal("Other", vm.PageTitle);
-    }
-
-    [Fact]
-    public void A_card_without_a_switch_is_never_counted_as_on()
-    {
-        var vm = Create();
-        Show(WithLibraries(Board(WithSwitch(Card(1, "A", codes: ["ESSA"]), true, canSwitch: false)), new LibraryRoot(@"C:\A", [Category.Scenery])));
-
-        Assert.Equal("1 add-on in 1 library, 0 on", vm.SummaryLine);
-    }
-
-    [Fact]
-    public void Settings_has_a_title_and_no_summary()
+    public void Settings_has_a_title()
     {
         var vm = Create();
         Show(Ready(Board(Card(1, "A", codes: ["ESSA"]))));
@@ -860,19 +825,6 @@ public sealed class MainViewModelTests
         vm.SelectedMenu = MenuSection.Settings;
 
         Assert.Equal("Settings", vm.PageTitle);
-        Assert.Null(vm.SummaryLine);
-    }
-
-    [Fact]
-    public void Scanning_after_a_board_shows_no_summary()
-    {
-        var vm = Create();
-        Show(Ready(Board(Card(1, "A", codes: ["ESSA"]))));
-        Assert.NotNull(vm.SummaryLine);
-
-        Show(new SessionView(SessionPhase.Scanning, null, new ScanProgress(1, 4, null), null));
-
-        Assert.Null(vm.SummaryLine);
     }
 
     [Fact]

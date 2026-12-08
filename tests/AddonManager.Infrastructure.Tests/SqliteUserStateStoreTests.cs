@@ -35,10 +35,9 @@ public sealed class SqliteUserStateStoreTests : IDisposable
     }
 
     private static PackageMemo Memo() => new(
-        @"C:\Sim\Addons\acme-esgg", PackageSource.Library, "Gothenburg", "SCENERY", "1.2", @"ContentInfo\t.jpg", BglPlacement.Places,
+        @"C:\Sim\Addons\acme-esgg", PackageSource.Library, "Gothenburg", "SCENERY", "1.2", @"ContentInfo\t.jpg",
         [Code("ESGG")], ["Cessna"], AircraftRole.Provider, [new AirportRecord(Code("ESGG"), "Landvetter", new GeoPoint(57.66, 12.28))])
     {
-        Tags = ["x"],
         TypeDesignators = ["C152"],
     };
 
@@ -83,7 +82,6 @@ public sealed class SqliteUserStateStoreTests : IDisposable
             NextCardId = 9,
             Snapshot = [],
             PackagesRoot = @"C:\Packages",
-            ContentPassCompleted = true,
         };
         var card = Card(4);
         card.Codes = [Code("EGLL"), Code("ESGG")];
@@ -95,12 +93,6 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         state.Packages[new("Acme")] = new PackageState(true, @"C:\Sim\B\Acme") { CardId = 4, Section = Category.Scenery, Memo = Memo() };
         state.Packages[new("Off")] = new PackageState(false);
         state.Profiles[new("LPMA-x.ini")] = new PackageState(true, @"C:\gsx\x.ini") { CardId = 5, Section = Category.Scenery, Memo = Memo() };
-        state.Pending.Add(new("Acme"));
-        state.Content.AirportThreshold = 7;
-        state.Content.AddStopWord("ZZZ");
-        state.Content.AddExclusionPattern("excl-*");
-        state.Content.RemoveExclusionPattern("navigraph-navdata*");
-        state.Content.OptedIn.Add(new("Opt"));
 
         store.Save(state);
         var loaded = store.Load();
@@ -111,7 +103,6 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         Assert.NotNull(loaded.Snapshot);
         Assert.Empty(loaded.Snapshot!);
         Assert.Equal(@"C:\Packages", loaded.PackagesRoot);
-        Assert.True(loaded.ContentPassCompleted);
         var c = loaded.FindCard(4)!;
         Assert.Equal(["EGLL", "ESGG"], c.Codes.Select(x => x.Value));
         Assert.Equal(["ESGP"], c.RemovedCodes.Select(x => x.Value));
@@ -132,12 +123,6 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         Assert.True(profile.On);
         Assert.Equal(@"C:\gsx\x.ini", profile.ActiveCopyPath);
         Assert.True(Memo().SameAs(profile.Memo));
-        Assert.Contains("excl-*", loaded.Content.AddedExclusionPatterns);
-        Assert.Contains("navigraph-navdata*", loaded.Content.RemovedExclusionPatterns);
-        Assert.Contains(new PackageName("Acme"), loaded.Pending);
-        Assert.Equal(7, loaded.Content.AirportThreshold);
-        Assert.Contains("ZZZ", loaded.Content.AddedStopWords);
-        Assert.Contains(new PackageName("Opt"), loaded.Content.OptedIn);
         Assert.False(loaded.Packages[new("Off")].On);
     }
 
@@ -257,7 +242,6 @@ public sealed class SqliteUserStateStoreTests : IDisposable
     [InlineData("INSERT INTO library(position, path, sections) VALUES (0, 'C:\\L', '')")]
     [InlineData("INSERT INTO package(kind, name_key, name, is_on, memo) VALUES ('Folder', 'P', 'p', 1, '{ broken')")]
     [InlineData("INSERT INTO package(kind, name_key, name, is_on) VALUES ('Weird', 'P', 'p', 1)")]
-    [InlineData("INSERT INTO setting(key, value) VALUES ('content', '{ broken')")]
     public void A_user_row_that_cannot_be_read_stops_the_load_naming_the_file(string sql)
     {
         Raw(sql);
@@ -267,6 +251,16 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         Assert.Equal(Path.GetFullPath(DbFile), ex.FilePath);
         Assert.Empty(ex.Copies);
         Assert.DoesNotContain("Copies", ex.Message);
+    }
+
+    [Fact]
+    public void A_card_on_the_removed_assets_tab_stops_the_load()
+    {
+        Raw("INSERT INTO card(id, section, tab, created) VALUES (1, 'Scenery', 'Assets', '2026-10-01T12:00:00.0000000+00:00')");
+
+        var ex = Assert.Throws<UserDataDamagedException>(() => store.Load());
+
+        Assert.Equal(Path.GetFullPath(DbFile), ex.FilePath);
     }
 
     [Fact]
@@ -299,7 +293,6 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         var memo = StoredMemo();
 
         Assert.Contains("\"Library\"", memo);
-        Assert.Contains("\"Places\"", memo);
         Assert.Contains("\"Provider\"", memo);
     }
 

@@ -3,12 +3,13 @@ using AddonManager.Core.Packages;
 
 namespace AddonManager.App.ViewModels;
 
+/// <summary>A built-in part of a card: its display name, its folder name and its credit.</summary>
+public sealed record BuiltInRow(string DisplayName, string Package, CreditLine? Credit);
+
 /// <summary>A dialog row that may offer "Remove": a Package row, or a GSX profile row. <c>Key</c> is null for rows that are not the card's own Packages.</summary>
 public interface IRemovableRow
 {
     PackageKey? Key { get; }
-
-    string FolderName { get; }
 
     bool CanRemove { get; }
 }
@@ -28,9 +29,6 @@ public sealed class PackageRowViewModel(CardPackage package) : IRemovableRow
 
     /// <summary>The creator and version of the Package, or <c>null</c> when both are missing.</summary>
     public CreditLine? Credit { get; } = CreditLine.Of(package.Creator, package.Version);
-
-    /// <summary>The path of the Library that holds the Package, or <c>null</c>.</summary>
-    public string? Library { get; } = package.Library?.Path;
 
     /// <summary>The copy the Package is active from, shown only when the Package has more than one copy.</summary>
     public string? ActiveCopy { get; } = package.Copies.Count > 1 ? package.Path : null;

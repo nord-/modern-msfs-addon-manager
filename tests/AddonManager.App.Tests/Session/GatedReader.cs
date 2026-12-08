@@ -15,9 +15,13 @@ public sealed class GatedReader(string? officialPath) : IPackageContentReader
     private readonly PackageContentReader inner = new(new AirportNames(officialPath));
     private readonly ManualResetEventSlim gate = new(initialState: true);
     private int waiting;
+    private int entered;
 
     /// <summary>How many <see cref="ReadMarker"/> calls are waiting on the closed gate right now.</summary>
     public int Waiting => Volatile.Read(ref waiting);
+
+    /// <summary>How many <see cref="ReadMarker"/> calls were made in all.</summary>
+    public int Entered => Volatile.Read(ref entered);
 
     public void Close() => gate.Reset();
 
@@ -25,6 +29,7 @@ public sealed class GatedReader(string? officialPath) : IPackageContentReader
 
     public ChangeMarker? ReadMarker(string packagePath)
     {
+        Interlocked.Increment(ref entered);
         Interlocked.Increment(ref waiting);
         try
         {
@@ -42,6 +47,4 @@ public sealed class GatedReader(string? officialPath) : IPackageContentReader
     public bool? HasBgl(string packagePath) => inner.HasBgl(packagePath);
 
     public PackageContent? Read(ScanTarget target, ChangeMarker marker) => inner.Read(target, marker);
-
-    public DateTimeOffset? NewestWrite(string packagePath) => inner.NewestWrite(packagePath);
 }

@@ -72,27 +72,6 @@ public sealed class PackageCatalogTests
     }
 
     [Fact]
-    public void A_library_package_whose_name_an_external_entry_holds_is_one_locked_package()
-    {
-        const string target = @"C:\Sim\Neofly\addons\neofly-neofly-cargo";
-        var w = WorldWithLibrary();
-        w.Add(Scenery("neofly-neofly-cargo"));
-        w.External(Scenery("neofly-neofly-cargo"), target);
-
-        var packages = Packages(w);
-
-        var s = Assert.Single(packages).Value;
-        Assert.Equal(PackageSource.Community, s.Source);
-        Assert.Equal(LockReason.HeldByEntry, s.Lock);
-        Assert.Equal(EntryClass.External, s.Holder!.Class);
-        Assert.Equal(target, s.Path);
-        Assert.True(s.HasContent);
-        Assert.Equal([Path.Combine(SimAddons, "neofly-neofly-cargo")], s.Copies);
-        Assert.Empty(s.LibrarySections);
-        Assert.Null(s.Library);
-    }
-
-    [Fact]
     public void A_not_found_package_whose_name_an_ignored_entry_holds_stays_name_taken()
     {
         var w = WorldWithLibrary(Category.Scenery);
@@ -121,28 +100,6 @@ public sealed class PackageCatalogTests
         Assert.Equal(LockReason.NameTaken, s.Lock);
         Assert.Equal(EntryClass.Ignored, s.Holder!.Class);
         Assert.Equal(PackageSource.Library, s.Source);
-    }
-
-    [Fact]
-    public void Fixed_and_external_entries_are_locked_packages()
-    {
-        var w = WorldWithLibrary();
-        w.Fixed(Scenery("fx"));
-        w.External(Scenery("ex"), @"D:\Ext\ex");
-
-        var packages = Packages(w);
-
-        foreach (var name in new[] { "fx", "ex" })
-        {
-            var s = Of(packages, name);
-            Assert.Equal(PackageSource.Community, s.Source);
-            Assert.Equal(LockReason.HeldByEntry, s.Lock);
-            Assert.Equal(Presence.Found, s.Presence);
-            Assert.True(s.HasContent);
-        }
-
-        Assert.Equal(@"C:\Sim\Community\fx", Of(packages, "fx").Path);
-        Assert.Equal(EntryClass.Fixed, Of(packages, "fx").Holder!.Class);
     }
 
     [Fact]
@@ -226,24 +183,6 @@ public sealed class PackageCatalogTests
     }
 
     [Fact]
-    public void A_vanished_external_package_on_a_card_is_not_found()
-    {
-        var w = WorldWithLibrary();
-        w.External(Scenery("ex"), @"D:\Ext\ex");
-        Place(w, "ex");
-        Remember(w);
-
-        w.Without("ex");
-        var s = Of(Packages(w), "ex");
-
-        Assert.Equal(Presence.NotFound, s.Presence);
-        Assert.Equal(PackageSource.Community, s.Source);
-
-        w.State.SetCard(PackageKey.Folder(new PackageName("ex")), null);
-        Assert.Empty(Packages(w));
-    }
-
-    [Fact]
     public void A_package_found_again_at_a_new_path_is_found_there()
     {
         var w = new World();
@@ -263,23 +202,6 @@ public sealed class PackageCatalogTests
     }
 
     [Fact]
-    public void Bgl_placement_reads_the_section_types()
-    {
-        var w = WorldWithLibrary();
-        w.Add(Scenery("nothing") with { BglSectionTypes = [0x2B] });
-        w.Add(Scenery("places") with { BglSectionTypes = [0x25] });
-        w.Add(Scenery("empty") with { BglSectionTypes = [] });
-        w.Add(Scenery("unreadable") with { BglSectionTypes = [0x2B], UnreadableBglCount = 1 });
-
-        var packages = Packages(w);
-
-        Assert.Equal(BglPlacement.PlacesNothing, Of(packages, "nothing").Bgl);
-        Assert.Equal(BglPlacement.Places, Of(packages, "places").Bgl);
-        Assert.Equal(BglPlacement.None, Of(packages, "empty").Bgl);
-        Assert.Equal(BglPlacement.None, Of(packages, "unreadable").Bgl);
-    }
-
-    [Fact]
     public void Library_sections_come_from_the_current_state()
     {
         var w = WorldWithLibrary(Category.Scenery);
@@ -296,7 +218,7 @@ public sealed class PackageCatalogTests
     public void A_package_on_a_card_without_content_keeps_its_memo_facts()
     {
         var w = WorldWithLibrary();
-        w.Add(Scenery("eham-x", ["EHAM"]) with { BglSectionTypes = [0x25] });
+        w.Add(Scenery("eham-x", ["EHAM"]));
         w.Add(Aircraft("ac-x", [("a320", null)]));
         Place(w, "eham-x", "ac-x");
         Remember(w);
@@ -308,7 +230,6 @@ public sealed class PackageCatalogTests
         Assert.Equal(Presence.Found, scenery.Presence);
         Assert.False(scenery.HasContent);
         Assert.Equal(Category.Scenery, scenery.Section);
-        Assert.Equal(BglPlacement.Places, scenery.Bgl);
         Assert.Equal([Code("EHAM")], scenery.Codes);
 
         var aircraft = Of(packages, "ac-x");
@@ -373,7 +294,7 @@ public sealed class PackageCatalogTests
     }
 
     private static PackageMemo MemoAt(string path)
-        => new(path, PackageSource.Library, "Gone", "SCENERY", null, null, BglPlacement.Places, [Code("EHAM")], [], AircraftRole.None, []);
+        => new(path, PackageSource.Library, "Gone", "SCENERY", null, null, [Code("EHAM")], [], AircraftRole.None, []);
 
     [Fact]
     public void A_package_is_unreadable_when_either_its_stored_copy_or_its_memo_path_lies_in_an_unreadable_folder()

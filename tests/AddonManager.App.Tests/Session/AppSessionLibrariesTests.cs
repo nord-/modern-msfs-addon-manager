@@ -142,7 +142,7 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         machine.AddPackage("ac", contentType: "AIRCRAFT");
         var lib2 = machine.AddLibrary("Lib2");
         var session = await ReadyAsync(NewSession(), Section(lib), Section(lib2));
-        Assert.Contains(session.Current.Board!.NotShown, p => p.Name.Value == "ac");
+        Assert.Null(session.Current.Board!.CardOf(Pkg("ac")));
 
         Assert.Null(await RunAfterAsync(session, () => session.AddLibraryAsync(lib, Category.Aircraft)));
 
@@ -150,7 +150,6 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         Assert.True(Holds(saved.Libraries, lib, lib2));
         Assert.Equal([Category.Aircraft, Category.Other], saved.Libraries[0].Sections);
         Assert.NotNull(session.Current.Board!.CardOf(Pkg("ac")));
-        Assert.DoesNotContain(session.Current.Board.NotShown, p => p.Name.Value == "ac");
     }
 
     [Fact]
@@ -226,7 +225,6 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         Assert.NotNull(session.Current.Board!.CardOf(Pkg("ac")));
         Assert.NotNull(session.Current.Board.CardOf(Pkg("s")));
         Assert.Null(session.Current.Board.CardOf(Pkg("later")));
-        Assert.Contains(session.Current.Board.NotShown, p => p.Name.Value == "later");
         Assert.Equal(cards + 1, Reload().Cards.Count);
     }
 
@@ -242,8 +240,8 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         machine.Link("linked");
         machine.Link("plane");
         var session = await ReadyAsync(NewSession(), Section(lib));
-        Assert.Contains(session.Current.Board!.NotShown, p => p.Name.Value == "plane2");
-        Assert.Contains(session.Current.Board.NotShown, p => p.Name.Value == "plane");
+        Assert.Null(session.Current.Board!.CardOf(Pkg("plane2")));
+        Assert.Null(session.Current.Board.CardOf(Pkg("plane")));
         Assert.Contains(PackageName("plane2"), Reload().Packages.Keys);
         DeletePackage("gone");
 
@@ -252,10 +250,10 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         Assert.Empty(Reload().Libraries);
         var view = session.Current;
         var linked = Pack(view, "linked");
-        // A linked Package is an External entry from now on (held by it); an unlinked one is off and locked.
-        Assert.Equal(LockReason.HeldByEntry, linked.Lock);
-        Assert.Equal(EntryClass.External, linked.Holder?.Class);
+        // Linked or not, a carded Package is off and locked from now on; its link is left as it was.
+        Assert.Equal(LockReason.NotInRegisteredLibrary, linked.Lock);
         Assert.Equal("Not in a registered Library", linked.DisabledReason);
+        AssertLinkedTo("linked", "Lib");
         var unlinked = Pack(view, "unlinked");
         Assert.Equal(LockReason.NotInRegisteredLibrary, unlinked.Lock);
         Assert.False(unlinked.On);
@@ -263,11 +261,8 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         Assert.Equal(Presence.NotFound, Pack(view, "gone").Presence);
         Assert.DoesNotContain(PackageName("plane2"), Reload().Packages.Keys);
         Assert.Null(view.Board!.CardOf(Pkg("plane2")));
-        Assert.NotNull(view.Board.CardOf(Pkg("plane")));
-        var plane = Pack(view, "plane");
-        Assert.Equal(LockReason.HeldByEntry, plane.Lock);
-        Assert.Equal(EntryClass.External, plane.Holder?.Class);
-        Assert.Equal("Not in a registered Library", plane.DisabledReason);
+        Assert.Null(view.Board.CardOf(Pkg("plane")));
+        AssertLinkedTo("plane", "Lib");
     }
 
     [Fact]
@@ -286,7 +281,7 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         var view = session.Current;
         Assert.Equal(Presence.NotFound, Pack(view, "a").Presence);
         Assert.DoesNotContain(PackageName("plane"), Reload().Packages.Keys);
-        Assert.Contains(view.Board!.Banner.Broken, e => e.Entry.Name == "a");
+        AssertLinkedTo("a", "Lib");
     }
 
     [Fact]
@@ -324,7 +319,8 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         Assert.Equal(LockReason.None, b.Lock);
         Assert.True(b.On);
         Assert.True(PathNormalizer.AreEqual(Path.Combine(machine.Root, "Lib2"), b.Library?.Path ?? ""));
-        Assert.Equal(EntryClass.External, Pack(session.Current, "a").Holder?.Class);
+        Assert.Equal(LockReason.NotInRegisteredLibrary, Pack(session.Current, "a").Lock);
+        AssertLinkedTo("a", "Lib");
     }
 
     [Fact]
@@ -349,9 +345,6 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         var d1 = Pack(session.Current, "d1");
         Assert.True(PathNormalizer.IsUnder(d1.Path, lib));
         Assert.Equal(LockReason.None, d1.Lock);
-        var d2 = Pack(session.Current, "d2");
-        Assert.Equal(LockReason.HeldByEntry, d2.Lock);
-        Assert.Equal(EntryClass.External, d2.Holder?.Class);
         AssertLinkedTo("d2", "Lib2");
     }
 
@@ -372,7 +365,7 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         Assert.Equal(LockReason.None, s.Lock);
         Assert.True(s.On);
         Assert.True(Holds(Reload().Libraries, outer));
-        Assert.Contains(session.Current.Board!.NotShown, p => p.Name.Value == "late");
+        Assert.Null(session.Current.Board!.CardOf(Pkg("late")));
         Assert.Equal(before, Choice(Reload(), "s"));
     }
 
@@ -417,8 +410,9 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         Assert.Empty(Reload().Libraries);
         var packages = session.Current.Board!.Cards.SelectMany(c => c.Packages).ToList();
         var folders = packages.Where(p => p.Kind == PackageKind.Folder).ToList();
-        Assert.Equal(EntryClass.External, folders.Single(p => p.Name.Value == "a").Holder?.Class);
+        Assert.Equal(LockReason.NotInRegisteredLibrary, folders.Single(p => p.Name.Value == "a").Lock);
         Assert.Equal("Not in a registered Library", folders.Single(p => p.Name.Value == "a").DisabledReason);
+        AssertLinkedTo("a", "Lib");
         Assert.Equal(LockReason.NotInRegisteredLibrary, folders.Single(p => p.Name.Value == "b").Lock);
         Assert.DoesNotContain(packages, p => p.Holder?.Class == EntryClass.Managed);
         Assert.Contains(packages, p => p.Kind == PackageKind.GsxProfile);

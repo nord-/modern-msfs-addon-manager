@@ -72,27 +72,6 @@ public sealed class PackageCatalogTests
     }
 
     [Fact]
-    public void A_library_package_whose_name_an_external_entry_holds_is_one_locked_package()
-    {
-        const string target = @"C:\Sim\Neofly\addons\neofly-neofly-cargo";
-        var w = WorldWithLibrary();
-        w.Add(Scenery("neofly-neofly-cargo"));
-        w.External(Scenery("neofly-neofly-cargo"), target);
-
-        var packages = Packages(w);
-
-        var s = Assert.Single(packages).Value;
-        Assert.Equal(PackageSource.Community, s.Source);
-        Assert.Equal(LockReason.HeldByEntry, s.Lock);
-        Assert.Equal(EntryClass.External, s.Holder!.Class);
-        Assert.Equal(target, s.Path);
-        Assert.True(s.HasContent);
-        Assert.Equal([Path.Combine(SimAddons, "neofly-neofly-cargo")], s.Copies);
-        Assert.Empty(s.LibrarySections);
-        Assert.Null(s.Library);
-    }
-
-    [Fact]
     public void A_not_found_package_whose_name_an_ignored_entry_holds_stays_name_taken()
     {
         var w = WorldWithLibrary(Category.Scenery);
@@ -121,28 +100,6 @@ public sealed class PackageCatalogTests
         Assert.Equal(LockReason.NameTaken, s.Lock);
         Assert.Equal(EntryClass.Ignored, s.Holder!.Class);
         Assert.Equal(PackageSource.Library, s.Source);
-    }
-
-    [Fact]
-    public void Fixed_and_external_entries_are_locked_packages()
-    {
-        var w = WorldWithLibrary();
-        w.Fixed(Scenery("fx"));
-        w.External(Scenery("ex"), @"D:\Ext\ex");
-
-        var packages = Packages(w);
-
-        foreach (var name in new[] { "fx", "ex" })
-        {
-            var s = Of(packages, name);
-            Assert.Equal(PackageSource.Community, s.Source);
-            Assert.Equal(LockReason.HeldByEntry, s.Lock);
-            Assert.Equal(Presence.Found, s.Presence);
-            Assert.True(s.HasContent);
-        }
-
-        Assert.Equal(@"C:\Sim\Community\fx", Of(packages, "fx").Path);
-        Assert.Equal(EntryClass.Fixed, Of(packages, "fx").Holder!.Class);
     }
 
     [Fact]
@@ -222,24 +179,6 @@ public sealed class PackageCatalogTests
         w.Without("x");
         w.State.Libraries.Clear();
 
-        Assert.Empty(Packages(w));
-    }
-
-    [Fact]
-    public void A_vanished_external_package_on_a_card_is_not_found()
-    {
-        var w = WorldWithLibrary();
-        w.External(Scenery("ex"), @"D:\Ext\ex");
-        Place(w, "ex");
-        Remember(w);
-
-        w.Without("ex");
-        var s = Of(Packages(w), "ex");
-
-        Assert.Equal(Presence.NotFound, s.Presence);
-        Assert.Equal(PackageSource.Community, s.Source);
-
-        w.State.SetCard(PackageKey.Folder(new PackageName("ex")), null);
         Assert.Empty(Packages(w));
     }
 

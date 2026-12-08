@@ -67,8 +67,6 @@ public sealed partial class FirstRunViewModel : ObservableObject
 
     public ObservableCollection<string> Other { get; } = [];
 
-    public string Explanation => "Packages in folders you don't add stay External and are shown locked. A folder another tool also links from, such as Orbx Central's download folder, can be added and switched from both.";
-
     [RelayCommand]
     private void PickPackagesRoot()
     {

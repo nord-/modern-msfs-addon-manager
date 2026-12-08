@@ -1,4 +1,3 @@
-using AddonManager.Core.Community;
 using AddonManager.Core.Content;
 using AddonManager.Core.Gsx;
 using AddonManager.Core.Packages;
@@ -21,7 +20,6 @@ public static class BoardBuilder
         var tagIndex = PackageCatalog.TagIndexOf(state, input, summaries);
 
         var cards = new List<Card>();
-        var notShown = new List<NotShownPackage>();
 
         foreach (var record in state.Cards)
         {
@@ -34,27 +32,23 @@ public static class BoardBuilder
 
         foreach (var summary in summaries.Values.Where(s => state.CardOf(PackageKey.Folder(s.Name)) is null))
         {
-            // Spec 6.4, 6.5: no Library registered for its section holds it, so it is Not shown; else it waits as a provisional card in its manifest section.
+            // Spec 6.4, 6.5: it waits as a provisional card in its section when a Library registered for that section holds it; else it gets nothing.
             var section = summary.FixedSection ?? summary.ManifestSection;
-            if (summary.IsNotShown)
-            {
-                notShown.Add(new NotShownPackage(summary.Name, summary.DisplayName, summary.Library, section, summary.FixedSection is not null));
-            }
-            else
+            if (summary.IsEligible(section))
             {
                 cards.Add(MakeCard(null, [summary], CardLayout.Compute(null, [summary], input.Analysis, section), tagIndex, facts));
             }
         }
 
-        // A profile on no card waits as a provisional card on Scenery → Landscapes (spec 6.5); it is never Not shown.
+        // A profile on no card waits as a provisional card on Scenery → Landscapes (spec 6.5).
         foreach (var profile in profiles.Where(p => p.Presence == Presence.Found && state.CardOf(p.Key) is null))
         {
             cards.Add(MakeCard(null, [profile], CardLayout.Compute(null, [profile], input.Analysis, Category.Scenery), tagIndex, facts));
         }
 
         var provisional = cards.Where(c => c.Id is null).ToList();
-        var banner = MakeBanner(state, input, summaries, provisional.Count, notShown);
-        return new Board(WithBuiltIns(Ordered(cards), banner, facts), [.. notShown.OrderBy(n => n.Name.Value, Names)], banner)
+        var banner = MakeBanner(state, input, summaries, provisional.Count);
+        return new Board(WithBuiltIns(Ordered(cards), banner, facts), banner)
         {
             GsxNotRecognised = ProfileCatalog.NotRecognised(state, input),
         };
@@ -125,7 +119,7 @@ public static class BoardBuilder
 
     /// <summary>
     /// Only Packages that lie in a registered Library count (spec 6.3), with their stored choice; a name-taken Package counts as off.
-    /// Locked Packages, Packages no registered Library holds, and a Not found Fixed or External Package don't. A card of none is Locked.
+    /// Locked Packages and Packages no registered Library holds don't. A card of none is Locked.
     /// </summary>
     private static CardState StateOf(List<CardPackage> packages)
     {
@@ -149,22 +143,13 @@ public static class BoardBuilder
                 LockReason.NameTaken => $"Name taken by {p.Holder?.Class} entry '{p.Holder?.Entry.Name ?? p.Name.Value}' in Community",
                 LockReason.NotInRegisteredLibrary => "Not in a registered Library",
                 LockReason.GsxProfile => p.Disabled ? "Disabled — GSX profile is switched off (.off)" : "Locked — GSX profile",
-                LockReason.HeldByEntry when facts.LeftItsLibrary(p) => "Not in a registered Library",
-                LockReason.HeldByEntry when p.Holder?.Class == EntryClass.External => $"Locked — External link to {p.Holder.Entry.Target}",
-                LockReason.HeldByEntry => $"Locked — {p.Holder?.Class} entry in Community",
                 _ => null,
             },
         };
     }
 
-    private static Banner MakeBanner(UserState state, BoardInput input, IReadOnlyDictionary<PackageName, PackageSummary> summaries, int provisionalCards, List<NotShownPackage> notShown)
-    {
-        List<ClassifiedEntry> Of(EntryClass entryClass)
-            => [.. input.Community.Where(e => e.Class == entryClass).OrderBy(e => e.Entry.Name, Names)];
-
-        return new Banner(
-            Of(EntryClass.Broken),
-            Of(EntryClass.Stray),
+    private static Banner MakeBanner(UserState state, BoardInput input, IReadOnlyDictionary<PackageName, PackageSummary> summaries, int provisionalCards)
+        => new(
             provisionalCards,
             [.. summaries.Values
                 .Where(s => s.Presence == Presence.Unreadable
@@ -176,9 +161,7 @@ public static class BoardBuilder
         {
             // Plan 4, D3: only a machine that has stored profiles on cards can have lost the folder.
             GsxFolderMissing = !input.GsxFolderFound && state.Profiles.Any(p => p.Value.CardId is not null),
-            OnButNotShown = [.. notShown.Where(n => state.IsOn(n.Name)).Select(n => n.Name).OrderBy(n => n.Value, Names)],
         };
-    }
 
     /// <summary>
     /// Attaches Sim-managed content to the cards (spec 6.4): an official Airport to every Scenery card with its ICAO code; an aircraft
@@ -187,7 +170,7 @@ public static class BoardBuilder
     private static List<Card> WithBuiltIns(List<Card> cards, Banner banner, Facts facts)
     {
         var parts = cards.Select(_ => new List<BuiltInPart>()).ToList();
-        var board = new Board(cards, [], banner);
+        var board = new Board(cards, banner);
 
         var airports = facts.SimManagedLinks().GroupBy(l => (l.Package.Path.ToUpperInvariant(), l.Code)).Select(g => g.First());
         foreach (var link in airports)
@@ -250,8 +233,6 @@ public static class BoardBuilder
     private sealed class Facts
     {
         private readonly IReadOnlyDictionary<PackageName, PackageSummary> summaries;
-        private readonly HashSet<PackageName> simManaged;
-        private readonly HashSet<PackageName> communityNames;
         private readonly ILookup<string, AirportCode> replaces;
         private readonly IReadOnlyList<PackageSummary> gsxProfiles;
         private readonly Dictionary<string, PackageContent> contentsByPath = new(Names);
@@ -267,8 +248,6 @@ public static class BoardBuilder
                 contentsByPath.TryAdd(PathNormalizer.Normalize(content.Path), content);
             }
 
-            simManaged = input.Contents.Where(c => c.Source == PackageSource.SimManaged).Select(c => c.Name).ToHashSet();
-            communityNames = input.Community.Select(e => e.Name).ToHashSet();
             replaces = input.Analysis.ReplacesBuiltIn.ToLookup(r => PathNormalizer.Normalize(r.Package.Path), r => r.Code, Names);
         }
 
@@ -276,28 +255,15 @@ public static class BoardBuilder
 
         public BoardInput Input { get; }
 
-        /// <summary>A Package held by an entry is always loaded; one whose name is taken, or that no registered Library holds, is off; else its stored choice.</summary>
+        /// <summary>A Package whose name is taken, or that no registered Library holds, is off; else its stored choice.</summary>
         public bool IsOn(PackageSummary p) => p.Lock switch
         {
-            LockReason.HeldByEntry => true,
             LockReason.NameTaken or LockReason.NotInRegisteredLibrary or LockReason.GsxProfile => false,
             _ => State.IsOn(p.Name),
         };
 
         /// <summary>The folder discovery could not read that holds the Package.</summary>
         public string UnreadableFolder(PackageSummary p) => Input.Index.Inaccessible.FirstOrDefault(f => PathNormalizer.IsUnder(p.Path, f)) ?? p.Path;
-
-        /// <summary>
-        /// An External entry holds a Package that was in a Library no registered Library holds any more: its link target is its stored copy or
-        /// the path its memo remembers from the Library, and lies under none (spec 6.1). A folder the user never registered stays plainly External.
-        /// </summary>
-        public bool LeftItsLibrary(PackageSummary p)
-        {
-            var package = State.Packages.GetValueOrDefault(p.Name);
-            var wasInLibrary = (package?.ActiveCopyPath is { } stored && PathNormalizer.AreEqual(stored, p.Path))
-                               || (package?.Memo is { Source: PackageSource.Library } memo && PathNormalizer.AreEqual(memo.Path, p.Path));
-            return p.Holder?.Class == EntryClass.External && wasInLibrary && LibraryRoots.Innermost(State.Libraries, p.Path) is null;
-        }
 
         /// <summary>The Containers of a card's Package, from its summary (the memo's for a Not found Package).</summary>
         public IReadOnlyList<string> ContainersOf(CardPackage p) => p.Kind == PackageKind.Folder && summaries.TryGetValue(p.Name, out var s) ? s.Containers : [];
@@ -378,11 +344,6 @@ public static class BoardBuilder
                     continue;
                 }
 
-                if (communityNames.Contains(p.Name) && simManaged.Contains(p.Name))
-                {
-                    warnings.Add(new CardWarning(WarningKind.DuplicatePackage, p.Name));
-                }
-
                 if (Input.Index.IsDuplicateCopy(p.Name))
                 {
                     warnings.Add(new CardWarning(WarningKind.DuplicateCopy, p.Name));
@@ -392,33 +353,9 @@ public static class BoardBuilder
                 {
                     warnings.Add(new CardWarning(WarningKind.NotFound, p.Name));
                 }
-
-                if (LiveryWithoutAircraft(p))
-                {
-                    warnings.Add(new CardWarning(WarningKind.LiveryWithoutAircraft, p.Name));
-                }
             }
 
             return [.. warnings.OrderBy(w => w.Package.Value, Names).ThenBy(w => w.Kind)];
-        }
-
-        /// <summary>
-        /// An On livery warns when none of the containers it extends has a provider that is on or a base that is always loaded
-        /// (spec 6.7); one such container is enough to clear the warning.
-        /// </summary>
-        private bool LiveryWithoutAircraft(PackageSummary p)
-        {
-            if (p.Role != AircraftRole.Livery || p.Containers.Count == 0 || !IsOn(p))
-            {
-                return false;
-            }
-
-            return p.Containers.All(container =>
-            {
-                var group = Input.Analysis.Aircraft.Groups.FirstOrDefault(g => Names.Equals(g.Key, container)).Value;
-                return group is null
-                       || (group.LockedBases.Count == 0 && !group.Providers.Any(c => summaries.TryGetValue(c.Name, out var s) && IsOn(s)));
-            });
         }
     }
 }

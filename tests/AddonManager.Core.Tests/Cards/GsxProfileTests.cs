@@ -252,7 +252,6 @@ public sealed class GsxProfileTests
         var board = Wall(w);
 
         Assert.Empty(board.Cards);
-        Assert.Empty(board.NotShown);
         Assert.Empty(w.State.Profiles);
     }
 
@@ -265,7 +264,6 @@ public sealed class GsxProfileTests
         var board = Wall(w);
 
         Assert.Empty(board.Cards);
-        Assert.Empty(board.NotShown);
         Assert.Empty(w.State.Cards);
         Assert.Empty(w.State.Profiles);
 
@@ -368,7 +366,6 @@ public sealed class GsxProfileTests
         var profileCard = board.Cards.Single(c => c.ProvisionalPackage == Profile("lpma"));
         Assert.Equal((Category.Scenery, CardTab.Landscapes, "LPMA"), (profileCard.Section, profileCard.Tab, profileCard.Name));
         Assert.Empty(w.State.Cards);
-        Assert.Empty(board.NotShown);
     }
 
     [Fact]

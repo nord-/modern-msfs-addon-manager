@@ -10,7 +10,7 @@ public sealed record SyncRow(PackageName Package, SyncReason Reason, string? New
 {
     /// <summary>
     /// <c>true</c> for a Package the board shows as Not found: its link target is gone, so keeping the Community link never stores that
-    /// target as the active copy. (A Not shown Package has real copies; its target is stored like any other.)
+    /// target as the active copy.
     /// </summary>
     public bool NotFound { get; init; }
 }

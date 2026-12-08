@@ -259,14 +259,11 @@ internal static class Boards
             builtIns ?? [],
             warnings ?? []);
 
-    public static Banner EmptyBanner { get; } = new([], [], 0, [], []);
+    public static Banner EmptyBanner { get; } = new(0, [], []);
 
-    public static Board Board(params Card[] cards) => new(cards, [], EmptyBanner);
+    public static Board Board(params Card[] cards) => new(cards, EmptyBanner);
 
-    public static Board Board(Banner banner, params Card[] cards) => new(cards, [], banner);
+    public static Board Board(Banner banner, params Card[] cards) => new(cards, banner);
 
     public static SessionView Ready(Board board, ScanProgress? progress = null, string? error = null) => new(SessionPhase.Ready, board, progress, error);
-
-    public static ClassifiedEntry Entry(string name, EntryClass entryClass)
-        => new(new CommunityEntryInfo(name, EntryKind.Directory, null, false, false), entryClass, null);
 }

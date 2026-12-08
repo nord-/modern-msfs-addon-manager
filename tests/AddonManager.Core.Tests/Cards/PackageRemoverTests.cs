@@ -164,24 +164,6 @@ public sealed class PackageRemoverTests
     }
 
     [Fact]
-    public void Remove_forgets_an_unlinked_package_no_registered_library_holds()
-    {
-        w.External(Scenery("eham-x", ["EHAM"]), @"D:\Ext\eham-x");
-        w.Place();
-        w.RemoveEntry("eham-x");
-        var input = w.Input();
-        var package = Assert.Single(Assert.Single(BoardBuilder.Build(w.State, input).Cards).Packages);
-        Assert.Equal(LockReason.NotInRegisteredLibrary, package.Lock);
-
-        Remove();
-
-        Assert.Empty(fs.Calls);
-        Assert.DoesNotContain(Eham.Name, w.State.Packages.Keys);
-        Assert.Empty(w.State.Cards);
-        Assert.Equal(1, store.SaveCount);
-    }
-
-    [Fact]
     public void Remove_leaves_the_other_packages_of_a_card_and_the_card_alone()
     {
         NotFoundPackage();

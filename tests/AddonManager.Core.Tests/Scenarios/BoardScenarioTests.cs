@@ -131,10 +131,9 @@ public sealed class BoardScenarioTests
         LibraryRoot[] sceneryOnly = [new(@"C:\Sim\Addons", [Category.Scenery]), new(@"C:\Sim\Orbx Library\msfs", [Category.Scenery])];
         var (_, _, board, _) = Wall(sceneryOnly);
 
-        // Only Library Packages are ruled out: Fixed and External Community entries are held by no Library and always get cards.
         Assert.DoesNotContain(board.Cards, c => c.Section == Category.Aircraft && c.Packages.Any(p => p.Library is not null));
-        Assert.Contains(board.NotShown, n => n.Name == new PackageName("aerosoft-crj"));
-        Assert.Contains(board.NotShown, n => n.Name == new PackageName("sal1800-cessna-170b-backcountry"));
+        Assert.Null(board.CardOf(PackageKey.Folder(new PackageName("aerosoft-crj"))));
+        Assert.Null(board.CardOf(PackageKey.Folder(new PackageName("sal1800-cessna-170b-backcountry"))));
     }
 
     [Fact]
@@ -155,7 +154,6 @@ public sealed class BoardScenarioTests
         Assert.Equal(held.Count, held.Distinct().Count());
         Assert.All(board.Cards, c => Assert.NotEmpty(c.Packages));
         Assert.All(state.Cards, c => Assert.NotEmpty(state.PackagesOn(c.Id)));
-        Assert.Empty(board.NotShown);
         Assert.Empty(catalog.Keys.Except(held.Where(h => h.Kind == PackageKind.Folder).Select(h => h.Name)));
     }
 
@@ -172,16 +170,8 @@ public sealed class BoardScenarioTests
         var assets = Shared.On(Category.Scenery, CardTab.Assets).SelectMany(c => c.Packages).ToList();
 
         Assert.Equal(
-            [
-                "esd-modellib-eolib", "library1v14-cbj", "library2v14-cbj", "mikeaat-assetpack", "navigraph-navdata", "navigraph-navdata-base",
-                "sayintentions-fly-in-library", "us-firedeptpack",
-            ],
+            ["esd-modellib-eolib", "library1v14-cbj", "library2v14-cbj", "mikeaat-assetpack", "us-firedeptpack"],
             assets.Select(p => p.Name.Value).Order(StringComparer.Ordinal));
-
-        foreach (var locked in new[] { "navigraph-navdata", "navigraph-navdata-base", "sayintentions-fly-in-library" })
-        {
-            Assert.Equal(LockReason.HeldByEntry, assets.Single(p => p.Name.Value == locked).Lock);
-        }
     }
 
     [Fact]
@@ -195,9 +185,6 @@ public sealed class BoardScenarioTests
     [InlineData("yhsm-txt-e-cj")]
     [InlineData("tsr-windy-things")]
     [InlineData("tsr-windy-things-AUS")]
-    [InlineData("fsdreamteam-gsx-pro")]
-    [InlineData("fsdreamteam-gsx-world-of-jetways")]
-    [InlineData("orbx-volanta-aerocaches-jw")]
     [InlineData("neofly-neofly-objects")]
     [InlineData("neofly-neofly-smokes")]
     public void No_bgl_scenery_packages_are_in_other(string name)
@@ -220,42 +207,14 @@ public sealed class BoardScenarioTests
         Assert.Contains(card.BuiltIns, b => b.Name == new PackageName("asobo-aircraft-c152") && b.Role == AircraftRole.LockedBase);
     }
 
-    [Fact]
-    public void Orbx_volanta_aerocaches_is_on_aircraft_other()
-    {
-        var card = CardOf("orbx-volanta-aerocaches");
-
-        Assert.Equal(Category.Aircraft, card.Section);
-        Assert.Equal(CardTab.Other, card.Tab);
-    }
-
     [Theory]
-    [InlineData("navigraph-avionics-g1000")]
-    [InlineData("navigraph-avionics-g3000-g5000")]
-    [InlineData("navigraph-avionics-g3x")]
     [InlineData("fsltl-traffic-base")]
-    [InlineData("apronlife-jetway-helper")]
-    public void Navigraph_avionics_and_air_traffic_are_in_other(string name)
+    public void Air_traffic_is_in_other(string name)
     {
         var card = CardOf(name);
 
         Assert.Equal(Category.Other, card.Section);
         Assert.Equal(CardTab.Other, card.Tab);
-    }
-
-    [Theory]
-    [InlineData("neofly-neofly-cargo")]
-    [InlineData("neofly-neofly-objects")]
-    [InlineData("neofly-neofly-smokes")]
-    public void The_neofly_library_copies_are_one_locked_package_each(string name)
-    {
-        var matches = Shared.Cards.SelectMany(c => c.Packages).Where(p => p.Name == new PackageName(name)).ToList();
-
-        var package = Assert.Single(matches);
-        Assert.Equal(LockReason.HeldByEntry, package.Lock);
-        Assert.Equal(EntryClass.External, package.Holder?.Class);
-        Assert.StartsWith(@"C:\Sim\Neofly\addons", package.Path, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains(package.Copies, c => c.StartsWith(@"C:\Sim\Addons", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -285,36 +244,7 @@ public sealed class BoardScenarioTests
 
         foreach (var hidden in new[] { "yara-cj-aerial", "ywbl-cj-aerial", "yhsm-txt-cj", "yhsm-txt-e-cj", "tsr-windy-things", "tsr-windy-things-AUS" })
         {
-            Assert.Contains(board.NotShown, n => n.Name == new PackageName(hidden));
+            Assert.Null(board.CardOf(PackageKey.Folder(new PackageName(hidden))));
         }
-    }
-
-    [Fact]
-    public void A_not_shown_photo_texture_can_be_shown_in_scenery_and_then_given_an_icao_code()
-    {
-        LibraryRoot[] restricted = [new(@"C:\Sim\Addons", [Category.Scenery, Category.Aircraft]), new(@"C:\Sim\Orbx Library\msfs", LibraryRoot.AllSections)];
-        var (state, input, _, _) = Wall(restricted);
-        var editor = new CardEditor(new InMemoryUserStateStore(), TimeProvider.System);
-        var name = new PackageName("yara-cj-aerial");
-
-        var id = editor.ShowIn(state, input.Reanalyze(state), name, Category.Scenery);
-        var shown = BoardBuilder.Build(state, input.Reanalyze(state));
-        var card = CardOf("yara-cj-aerial", shown);
-        Assert.Equal(id, card.Id);
-        Assert.Equal(Category.Scenery, card.Section);
-        Assert.Equal(CardTab.Landscapes, card.Tab);
-
-        // Spec 6.5: typing never merges. On Rickard's machine the Airport card "YARA Ararat" already has YARA, so typing it is rejected
-        // and the card stays put (spec 6.4's "typing the ICAO code moves the card to Airports" holds for a code no other card has).
-        var taken = editor.AddCode(state, shown, id, "YARA");
-        Assert.Equal(CodeResult.Taken, taken.Result);
-        Assert.Equal("YARA Ararat", taken.HolderName);
-        Assert.Equal(CardTab.Landscapes, CardOf("yara-cj-aerial", BoardBuilder.Build(state, input.Reanalyze(state))).Tab);
-
-        Assert.Equal(CodeResult.Added, editor.AddCode(state, shown, id, "YAR9").Result);
-        var coded = CardOf("yara-cj-aerial", BoardBuilder.Build(state, input.Reanalyze(state)));
-        Assert.Equal(Category.Scenery, coded.Section);
-        Assert.Equal(CardTab.Airports, coded.Tab);
-        Assert.Equal(["YAR9"], Codes(coded));
     }
 }

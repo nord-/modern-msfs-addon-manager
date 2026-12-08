@@ -36,7 +36,7 @@ public sealed class SyncCoordinator(ChangeApplier applier, ICommunitySource comm
 
         // Diff skips the repair set, so the re-points below never overlap.
         var repairs = new Dictionary<PackageName, DesiredLink>(Reconciler.StaleRepairs(state, current, index));
-        var rows = Reconciler.Diff(state, current, index, NotFoundNames(board), NotShownNames(board));
+        var rows = Reconciler.Diff(state, current, index, NotFoundNames(board));
         foreach (var (name, link) in Reconciler.KeepCommunity(state, rows))
             repairs[name] = link;
         applier.AcceptSnapshot(state);
@@ -95,7 +95,7 @@ public sealed class SyncCoordinator(ChangeApplier applier, ICommunitySource comm
     /// no section is left, and its Managed entries classify as External from then on. Cards and the user data of its Packages stay, and
     /// nothing in Community changes. A path or section that isn't registered changes nothing.
     /// </summary>
-    /// <remarks>Only the list changes: what the removal means for the Packages (External entries, locks, Not shown) is worked out by the next run's discovery and completion.</remarks>
+    /// <remarks>Only the list changes: what the removal means for the Packages (locks, cards) is worked out by the next run's discovery and completion.</remarks>
     public void UnregisterLibrary(UserState state, string path, Category section)
     {
         using var change = store.BeginChange();
@@ -115,7 +115,4 @@ public sealed class SyncCoordinator(ChangeApplier applier, ICommunitySource comm
     /// <summary>The folder Packages the board shows as Not found: their snapshot entries are compared too, but never self-checked.</summary>
     private static HashSet<PackageName> NotFoundNames(Board board)
         => [.. board.Cards.SelectMany(c => c.Packages).Where(p => p.Kind == PackageKind.Folder && p.Presence == Presence.NotFound).Select(p => p.Name)];
-
-    /// <summary>The folder Packages the board shows as Not shown: the app never re-points their stale links (spec 7.4).</summary>
-    private static HashSet<PackageName> NotShownNames(Board board) => [.. board.NotShown.Select(p => p.Name)];
 }

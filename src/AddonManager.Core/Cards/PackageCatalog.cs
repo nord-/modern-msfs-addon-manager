@@ -8,7 +8,7 @@ namespace AddonManager.Core.Cards;
 /// <summary>Gathers everything known about each Package into a <see cref="PackageSummary"/> (spec 6.1 to 6.4, rules A1 and A6).</summary>
 public static class PackageCatalog
 {
-    /// <summary>The Package under a name, from the index, Fixed and External entries, and what was last seen; a pure function of its arguments.</summary>
+    /// <summary>The Package under a name, from the index and what was last seen; a pure function of its arguments.</summary>
     public static IReadOnlyDictionary<PackageName, PackageSummary> Build(UserState state, BoardInput input)
     {
         var context = new Context(state, input);
@@ -107,7 +107,6 @@ public static class PackageCatalog
         public IEnumerable<PackageName> Names()
         {
             var names = new HashSet<PackageName>(input.Index.Names);
-            names.UnionWith(entries.Values.Where(e => e.Class is EntryClass.Fixed or EntryClass.External).Select(e => e.Name));
             // A carded Package keeps its row even when a Sim-managed package shares its name (it is Not found on its card, spec 6.1).
             names.UnionWith(state.Packages.Where(p => p.Value.Memo is not null && (p.Value.CardId is not null || !simManaged.Contains(p.Key))).Select(p => p.Key));
             return names;
@@ -119,15 +118,6 @@ public static class PackageCatalog
             var package = state.Packages.GetValueOrDefault(name);
             var memo = package?.Memo;
             var copyPaths = input.Index.CopiesOf(name).Select(c => c.Path).Order(StringComparer.OrdinalIgnoreCase).ToList();
-
-            if (entry?.Class is EntryClass.Fixed or EntryClass.External)
-            {
-                var content = entry.Class == EntryClass.External
-                    ? Content(entry.Entry.Target)
-                    : input.Contents.FirstOrDefault(c => c.Name == name && c.Source == PackageSource.Community);
-                var path = entry.Class == EntryClass.External ? entry.Entry.Target : content?.Path;
-                return Make(name, path ?? memo?.Path ?? entry.Entry.Path ?? "", PackageSource.Community, Presence.Found, LockReason.HeldByEntry, entry, content, null, memo, copyPaths);
-            }
 
             var taken = entry?.Class is EntryClass.Ignored or EntryClass.Stray;
             var takenLock = taken ? LockReason.NameTaken : LockReason.None;

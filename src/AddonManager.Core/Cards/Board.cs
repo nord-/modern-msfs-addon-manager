@@ -9,7 +9,7 @@ namespace AddonManager.Core.Cards;
 /// The derived card wall (spec 6.4, 10). <c>Cards</c> are every stored card with a Package that can be seen, plus a provisional card
 /// for each Package that is on no card yet.
 /// </summary>
-public sealed record Board(IReadOnlyList<Card> Cards, IReadOnlyList<NotShownPackage> NotShown, Banner Banner)
+public sealed record Board(IReadOnlyList<Card> Cards, Banner Banner)
 {
     private static readonly StringComparer Names = StringComparer.OrdinalIgnoreCase;
 
@@ -101,6 +101,3 @@ public sealed record CardPackage(
     /// <summary>The records (name and position) of the Airports among <see cref="Codes"/>, also when not found.</summary>
     public IReadOnlyList<AirportRecord> Airports { get; init; } = [];
 }
-
-/// <summary>A Package on no card that is not shown: no Library registered for its section holds it (spec 6.1). <c>CanShowIn</c> is true once its section is fixed.</summary>
-public sealed record NotShownPackage(PackageName Name, string DisplayName, LibraryRoot? Library, Category Section, bool CanShowIn);

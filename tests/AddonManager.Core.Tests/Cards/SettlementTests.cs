@@ -115,8 +115,7 @@ public sealed class SettlementTests
 
         Assert.Null(w.State.CardOf(Key("a")));
         Assert.NotNull(w.State.CardOf(Key("misc")));
-        var row = Assert.Single(BoardBuilder.Build(w.State, w.Input()).NotShown);
-        Assert.Equal((Name("a"), Category.Scenery, true), (row.Name, row.Section, row.CanShowIn));
+        Assert.DoesNotContain(BoardBuilder.Build(w.State, w.Input()).Cards, c => c.Packages.Any(p => p.Name == Name("a")));
     }
 
     [Fact]
@@ -130,19 +129,6 @@ public sealed class SettlementTests
         Settlement.Apply(w.State, w.Input(), World.Now);
 
         Assert.NotNull(w.State.CardOf(Key("dup")));
-    }
-
-    [Fact]
-    public void Fixed_and_external_packages_always_get_cards()
-    {
-        var w = NewWorld(Category.Other);
-        w.Fixed(Scenery("fx", ["EHAM"]));
-        w.External(Scenery("ex", ["EGLL"]), @"D:\Elsewhere\ex");
-
-        Settlement.Apply(w.State, w.Input(), World.Now);
-
-        Assert.NotNull(w.State.CardOf(Key("fx")));
-        Assert.NotNull(w.State.CardOf(Key("ex")));
     }
 
     [Fact]

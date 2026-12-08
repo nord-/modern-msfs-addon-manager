@@ -75,15 +75,10 @@ internal static class CardsCommand
             }
         }
 
-        output.WriteLine($"Not shown ({board.NotShown.Count})");
-        foreach (var p in board.NotShown)
-            output.WriteLine($"  {p.Name}  {(p.Library is null ? "(no Library)" : $"{p.Library.Path} [{string.Join(", ", p.Library.Sections)}]")} -> {p.Section}");
-
         if (board.GsxNotRecognised.Count > 0)
             output.WriteLine($"GSX files not recognised ({board.GsxNotRecognised.Count}): {string.Join(", ", board.GsxNotRecognised)}");
 
         var banner = board.Banner;
-        output.WriteLine($"Community: {banner.Broken.Count} Broken, {banner.Stray.Count} Stray");
         foreach (var library in banner.LibrariesNotFound)
             output.WriteLine($"Library not found: {library.Path}");
         if (banner.GsxFolderMissing)
@@ -163,9 +158,7 @@ internal static class CardsCommand
     private static string WarningText(WarningKind kind) => kind switch
     {
         WarningKind.TwoGsxProfiles => "Two GSX profiles",
-        WarningKind.DuplicatePackage => "Duplicate Package",
         WarningKind.DuplicateCopy => "Duplicate copy",
-        WarningKind.LiveryWithoutAircraft => "Livery without aircraft",
         _ => kind.ToString(),
     };
 }

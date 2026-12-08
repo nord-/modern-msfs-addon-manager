@@ -76,29 +76,11 @@ internal sealed class World
     /// <summary>A junction named <paramref name="name"/> to any target; it is classified like a real one.</summary>
     public void LinkTo(string name, string target) => entries.Add(new CommunityEntryInfo(name, EntryKind.Junction, target, true, true));
 
-    /// <summary>A junction named <paramref name="name"/> whose target is gone; with a copy of that name in a Library it is Stale.</summary>
-    public void Dangling(string name, string target) => entries.Add(new CommunityEntryInfo(name, EntryKind.Junction, target, false, false));
-
-    public void External(PackageContent content, string target)
-    {
-        contents.Add(content with { Path = target, Source = PackageSource.Community });
-        entries.Add(new CommunityEntryInfo(content.Name.Value, EntryKind.Junction, target, true, true));
-    }
-
-    public void Fixed(PackageContent content)
-    {
-        contents.Add(content with { Path = @"C:\Sim\Community\" + content.Name.Value, Source = PackageSource.Community });
-        entries.Add(new CommunityEntryInfo(content.Name.Value, EntryKind.Directory, null, false, true));
-    }
-
     public void SimManaged(PackageContent content)
         => contents.Add(content with { Path = @"C:\Sim\Official\" + content.Name.Value, Source = PackageSource.SimManaged });
 
     public void Ignored(string name)
         => entries.Add(new CommunityEntryInfo(name, EntryKind.Directory, null, false, false));
-
-    public void Stray(string name)
-        => entries.Add(new CommunityEntryInfo(name, EntryKind.File, null, false, false));
 
     /// <summary>The Package's folder can't be read: its copy stays, but the scan produced no content for it.</summary>
     public void WithoutContent(string name) => contents.RemoveAll(c => c.Name == new PackageName(name));
@@ -115,9 +97,6 @@ internal sealed class World
 
     /// <summary>Discovery could not read the folder: it goes to the index's inaccessible folders.</summary>
     public void Inaccessible(string folder) => inaccessible.Add(folder);
-
-    /// <summary>The Community entry of a Package disappears (another tool removed the link); its target, if any, stays on disk.</summary>
-    public void RemoveEntry(string name) => entries.RemoveAll(e => e.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>A folder outside every registered Library still exists on disk, as a completed run found when it looked for the Packages last seen there.</summary>
     public void Present(string path) => presentOutside.Add(path);

@@ -297,6 +297,51 @@ public sealed class AppSessionTests : SessionHarness
         Assert.Equal($"The scan failed: {BreakableReader.Message}", session.Current.Error);
     }
 
+    [Fact]
+    public async Task A_card_change_after_a_failed_rescan_builds_on_the_last_completed_board()
+    {
+        var lib = machine.AddLibrary();
+        machine.AddPackage("pkg");
+        var reader = new BreakableReader(machine.Paths.OfficialPath);
+        var session = await StartedAsync(NewSession(reader: reader), lib);
+        var banner = session.Current.Board!.Banner;
+        machine.AddPackage("fresh");
+        reader.Broken = true;
+        await Bounded(session.RescanAsync(true));
+        Assert.Equal(SessionPhase.Ready, session.Current.Phase);
+
+        Assert.Null(await Bounded(session.SwitchCardAsync(CardRef.Of(CardOf(session.Current, "pkg")))));
+
+        var board = session.Current.Board!;
+        Assert.Equal(CardState.On, CardOf(session.Current, "pkg").State);
+        Assert.Null(board.CardOf(PackageKey.Folder(new PackageName("fresh"))));
+        Assert.Equal(banner.Provisional, board.Banner.Provisional);
+        Assert.Equal(banner.Unreadable, board.Banner.Unreadable);
+    }
+
+    [Fact]
+    public async Task A_card_change_during_a_scan_does_nothing()
+    {
+        var lib = machine.AddLibrary();
+        machine.AddPackage("a");
+        var session = NewSession(useGate: true);
+        await StartedAsync(session, lib);
+        var card = CardRef.Of(CardOf(session.Current, "a"));
+        gated!.Close();
+        var rescan = session.RescanAsync(false);
+        await Until(() => gated.Waiting > 0);
+        Assert.Equal(SessionPhase.Scanning, session.Current.Phase);
+
+        var message = await Bounded(session.SwitchCardAsync(card));
+
+        Assert.Null(message);
+        Assert.Empty(machine.ListCommunity());
+        Assert.False(session.State.IsOn(new PackageName("a")));
+        gated.Open();
+        await Bounded(rescan);
+        Assert.Equal(CardState.Off, CardOf(session.Current, "a").State);
+    }
+
     /// <summary>The real reader, except that every marker read throws while <see cref="Broken"/> is set.</summary>
     private sealed class BreakableReader(string? officialPath) : IPackageContentReader
     {

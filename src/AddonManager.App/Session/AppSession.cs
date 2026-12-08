@@ -294,7 +294,8 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
 
             var state = State;
             var links = services!.Links!;
-            var input = latestInput = discovery.ToBoardInput(cachedContents, cachedAnalysis!, GsxFolderReader.Read(gsxFolder));
+            // Only a completed run sets the input card changes build on: a run that fails after its discovery leaves the last complete one.
+            var input = discovery.ToBoardInput(cachedContents, cachedAnalysis!, GsxFolderReader.Read(gsxFolder));
 
             // Community is adopted at every discovery, the first run's too, and that needs a board before the wall is shown (D4).
             StartupOutcome started;

@@ -62,7 +62,8 @@ public sealed partial class AppSession
         string? message = null;
         lock (gate)
         {
-            if (disposed || services?.Links is not { } links || latestDiscovery is null || latestInput is null)
+            // A change that arrives while a run is in progress or after a failed start does nothing (the wall is not Ready).
+            if (disposed || !IsReady || services?.Links is not { } links || latestDiscovery is null || latestInput is null)
                 return (default, notRunMessage);
 
             ApplyResult? result;
@@ -104,7 +105,7 @@ public sealed partial class AppSession
     /// <summary>
     /// Runs a card edit through <see cref="Change{T}"/> on the stored cards the references name on the shown board; a reference to a card that
     /// is gone, or only provisional, refuses the edit with <see cref="CardGoneText"/> before anything is called; so does an edit that
-    /// cannot run at all (a disposed session or none discovered yet), so a caller never takes it for saved.
+    /// cannot run at all (a disposed session, none discovered yet, or a session that is not Ready), so a caller never takes it for saved.
     /// </summary>
     private (T? Value, string? Message) Edit<T>(IReadOnlyList<CardRef> cards, Func<AppLinks, Board, long[], T> edit)
         => Change(links =>

@@ -11,7 +11,7 @@ namespace AddonManager.App.ViewModels;
 
 /// <summary>
 /// The card dialog: the header (name, image; <c>CardDialogViewModel.Header.cs</c>), the card's Package rows with their switch, Remove and Split,
-/// and the info and GSX parts. The view binds <c>IsChecked</c> OneWay to <see cref="SwitchOn"/> and lets the click run <see cref="ToggleCommand"/>;
+/// the built-in rows and the GSX part. The view binds <c>IsChecked</c> OneWay to <see cref="SwitchOn"/> and lets the click run <see cref="ToggleCommand"/>;
 /// the command always raises <c>PropertyChanged(SwitchOn)</c> when it completes, so a toggle that changed nothing snaps back.
 /// Every command that sends a change to the session calls <c>changeStarting</c> right before it sends, which clears the banner's notice.
 /// </summary>
@@ -32,7 +32,7 @@ public sealed partial class CardDialogViewModel : ObservableObject
     private string? message;
 
     [ObservableProperty]
-    private CardInfoViewModel info = null!;
+    private IReadOnlyList<BuiltInRow> builtIns = [];
 
     [ObservableProperty]
     private GsxSectionViewModel gsx = null!;
@@ -95,16 +95,13 @@ public sealed partial class CardDialogViewModel : ObservableObject
 
     /// <summary>
     /// Shows the card as it is on <paramref name="board"/>; <c>false</c> when the card is gone. <see cref="Message"/> and a name
-    /// box that has focus or holds changed text are kept; <see cref="Message"/> is cleared when it is the "Libraries are being updated" text, which
-    /// a new board means is over.
+    /// box that has focus or holds changed text are kept.
     /// </summary>
     public bool Update(Board board)
     {
         if (cardRef.In(board) is not { } found)
             return false;
 
-        if (Message == AppSession.LibrariesUpdatingText)
-            Message = null;
         this.board = board;
         card = found;
         cardRef = CardRef.Of(found);
@@ -113,7 +110,7 @@ public sealed partial class CardDialogViewModel : ObservableObject
         Rows.Clear();
         foreach (var package in found.Packages.Where(p => p.Kind != PackageKind.GsxProfile))
             Rows.Add(new PackageRowViewModel(package));
-        Info = CardInfoViewModel.Build(found, board, session.Airports);
+        BuiltIns = [.. found.BuiltIns.Select(b => new BuiltInRow(b.DisplayName, b.Name.Value, CreditLine.Of(b.Creator, b.Version)))];
         Gsx = GsxSectionViewModel.Build(found, board);
         Refresh();
         return true;
@@ -124,9 +121,8 @@ public sealed partial class CardDialogViewModel : ObservableObject
     private async Task RemoveAsync(IRemovableRow? row)
     {
         Message = null;
-        if (row?.Key is not { } key || !await services.Confirm("Remove", $"Remove {row.FolderName} and forget it?"))
-            return;
-        await SendAsync(() => session.RemoveAsync(cardRef, key));
+        if (row?.Key is { } key)
+            await SendAsync(() => session.RemoveAsync(cardRef, key));
     }
 
     private async Task SplitAsync(PackageRowViewModel? row)

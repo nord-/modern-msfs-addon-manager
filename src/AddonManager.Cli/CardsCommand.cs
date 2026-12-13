@@ -1,6 +1,5 @@
 using AddonManager.Core.Cards;
 using AddonManager.Core.Content;
-using AddonManager.Core.FirstRun;
 using AddonManager.Core.Gsx;
 using AddonManager.Core.Packages;
 using AddonManager.Core.Sync;
@@ -53,11 +52,9 @@ internal static class CardsCommand
         output.WriteLine("Libraries:");
         foreach (var library in state.Libraries)
             output.WriteLine($"  {library.Path} [{string.Join(", ", library.Sections)}]");
-        var coverage = LinkCoverage.Measure([.. discovery.Community.Select(e => e.Entry)], state.Libraries);
-        output.WriteLine($"Links covered: {coverage.Covered} of {coverage.Counted}");
 
         // The scan has completed (rule A5). Everything below changes the in-memory state only; it is never saved.
-        // Following Community in memory draws the same lights as the app does on the same userdata.db.
+        // Following Community in memory gives the cards the same states as the app does on the same userdata.db.
         CommunityFollower.Follow(state, discovery.Community, discovery.Index);
         var input = outcome.ToBoardInput().Reanalyze(state);
         Settlement.Apply(state, input, DateTimeOffset.UtcNow);
@@ -75,25 +72,13 @@ internal static class CardsCommand
             }
         }
 
-        output.WriteLine($"Not shown ({board.NotShown.Count})");
-        foreach (var p in board.NotShown)
-            output.WriteLine($"  {p.Name}  {(p.Library is null ? "(no Library)" : $"{p.Library.Path} [{string.Join(", ", p.Library.Sections)}]")} -> {p.Section}");
-
-        if (board.GsxNotRecognised.Count > 0)
-            output.WriteLine($"GSX files not recognised ({board.GsxNotRecognised.Count}): {string.Join(", ", board.GsxNotRecognised)}");
-
         var banner = board.Banner;
-        output.WriteLine($"Community: {banner.Broken.Count} Broken, {banner.Stray.Count} Stray; pending {banner.Pending}");
         foreach (var library in banner.LibrariesNotFound)
             output.WriteLine($"Library not found: {library.Path}");
         if (banner.GsxFolderMissing)
             output.WriteLine($"GSX folder missing: {ExportContentCommand.ReplaceProfile(AppPaths.GsxProfileFolder, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile))}");
         if (banner.Unreadable.Count > 0)
             output.WriteLine($"Unreadable ({banner.Unreadable.Count}): {string.Join(", ", banner.Unreadable)}");
-        if (banner.Provisional > 0)
-            output.WriteLine($"Grouping cards... {banner.Provisional} provisional");
-        if (outcome.Content is { Unsettled.Count: > 0, SettleAt: { } settleAt })
-            output.WriteLine($"Still being written: {outcome.Content.Unsettled.Count} (settles at {settleAt.ToLocalTime():HH:mm:ss})");
         return 0;
     }
 
@@ -110,16 +95,14 @@ internal static class CardsCommand
                 ? $"(several) {card.Name} {count}  {string.Join(", ", card.Codes)}"
                 : $"{card.Codes.FirstOrDefault().Value.PadRight(codeWidth)} {card.Name} {count}";
             var line = $"  {state} {head}".TrimEnd();
-            if (card.Tags.Count > 0)
-                line += $"  tags: {string.Join(", ", card.Tags)}";
+            if (card.TypeDesignators.Count > 0)
+                line += $"  types: {string.Join(", ", card.TypeDesignators)}";
             if (card.Gsx != GsxMark.None)
                 line += $"  GSX {MarkText(card.Gsx)}";
             if (card.BuiltIns.Count > 0)
                 line += "  Built-in";
-            if (card.Pending)
-                line += "  Next sim start";
             foreach (var warning in card.Warnings)
-                line += $"  ! {WarningText(warning.Kind)}: {(warning.Kind == WarningKind.TwoGsxProfiles ? warning.Code : warning.Package)}";
+                line += $"  ! {WarningText(warning.Kind)}: {warning.Package}";
             o.WriteLine(line);
 
             if (!packages)
@@ -132,7 +115,7 @@ internal static class CardsCommand
             }
 
             foreach (var airport in card.GsxAirports)
-                o.WriteLine(GsxLine(airport, card));
+                o.WriteLine(GsxLine(airport));
         }
     }
 
@@ -144,22 +127,12 @@ internal static class CardsCommand
         _ => mark.ToString(),
     };
 
-    // ASCII only, and no GSX folder path: disabled files and scripts are file names, shipped profiles are Package-relative paths.
-    private static string GsxLine(GsxAirport airport, Card card)
+    // ASCII only, and no GSX folder path.
+    private static string GsxLine(GsxAirport airport)
     {
         var parts = new List<string>();
         if (airport.Active.Count > 0)
             parts.Add($"active: {string.Join(", ", airport.Active)}");
-        if (airport.Disabled.Count > 0)
-            parts.Add($"disabled: {string.Join(", ", airport.Disabled.Select(Path.GetFileName))}");
-        if (airport.Scripts.Count > 0)
-            parts.Add($"scripts: {string.Join(", ", airport.Scripts.Select(Path.GetFileName))}");
-        foreach (var shipped in airport.Shipped)
-        {
-            var package = card.Packages.First(p => p.Kind == PackageKind.Folder && p.Name == shipped.Package);
-            parts.Add($"shipped: {shipped.Package} {Path.GetRelativePath(package.Path, shipped.IniPath)}{(shipped.InGsxFolder ? " (in GSX folder)" : "")}");
-        }
-
         if (airport.Status == GsxMark.Missing)
             parts.Add($"search: {airport.SearchLink}");
         var detail = parts.Count == 0 ? "" : " - " + string.Join("; ", parts);
@@ -168,10 +141,7 @@ internal static class CardsCommand
 
     private static string WarningText(WarningKind kind) => kind switch
     {
-        WarningKind.TwoGsxProfiles => "Two GSX profiles",
-        WarningKind.DuplicatePackage => "Duplicate Package",
         WarningKind.DuplicateCopy => "Duplicate copy",
-        WarningKind.LiveryWithoutAircraft => "Livery without aircraft",
         _ => kind.ToString(),
     };
 }

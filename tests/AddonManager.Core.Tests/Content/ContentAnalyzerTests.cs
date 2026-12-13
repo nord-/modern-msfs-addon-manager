@@ -11,7 +11,7 @@ public class ContentAnalyzerTests
     [Fact]
     public void Gsx_pro_without_bgl_is_other_and_air_traffic_is_other()
     {
-        var a = ContentAnalyzer.Analyze([Scenery("fsdreamteam-gsx-pro", hasBgl: false), AirTraffic("fsltl-traffic-base")], new());
+        var a = ContentAnalyzer.Analyze([Scenery("fsdreamteam-gsx-pro", hasBgl: false), AirTraffic("fsltl-traffic-base")]);
 
         Assert.Equal(2, a.Categories.Count);
         Assert.All(a.Categories.Values, c => Assert.Equal(Category.Other, c));
@@ -21,7 +21,7 @@ public class ContentAnalyzerTests
     public void Scenery_with_bgl_is_scenery_and_categories_are_keyed_case_insensitively()
     {
         var scenery = Scenery("some-scenery");
-        var a = ContentAnalyzer.Analyze([scenery], new());
+        var a = ContentAnalyzer.Analyze([scenery]);
 
         Assert.Equal(Category.Scenery, a.Categories[scenery.Path.ToUpperInvariant()]);
     }
@@ -31,7 +31,7 @@ public class ContentAnalyzerTests
     {
         var matched = Aircraft("matched-aircraft", cfgs: [("c172", null)]);
         var unmatched = Aircraft("unmatched-aircraft");
-        var a = ContentAnalyzer.Analyze([matched, unmatched], new());
+        var a = ContentAnalyzer.Analyze([matched, unmatched]);
 
         Assert.Equal(Category.Aircraft, a.Categories[matched.Path]);
         Assert.Equal(Category.Aircraft, a.Categories[unmatched.Path]);
@@ -40,15 +40,12 @@ public class ContentAnalyzerTests
     [Fact]
     public void Excluded_lists_packages_over_the_threshold_with_records()
     {
-        var settings = new ContentSettings { AirportThreshold = 2 };
-        var many = Scenery("b-many", ["AAA", "BBB", "CCC"]);
+        var many = Scenery("b-many", Codes("K", ContentSettings.MaxAirportCodes + 1));
         var pattern = Scenery("neofly-pois", ["DDD"]);
         var patternNoRecords = Scenery("neofly-empty");
-        var few = Scenery("few", ["EEE", "FFF"]);
-        var optedIn = Scenery("opted-in", ["GGG", "HHH", "III"]);
-        settings.OptedIn.Add(optedIn.Name);
+        var few = Scenery("few", Codes("L", ContentSettings.MaxAirportCodes));
 
-        var a = ContentAnalyzer.Analyze([pattern, many, patternNoRecords, few, optedIn], settings);
+        var a = ContentAnalyzer.Analyze([pattern, many, patternNoRecords, few]);
 
         Assert.Equal(["b-many", "neofly-pois"], a.Excluded.Select(c => c.Name.Value));
     }
@@ -58,7 +55,7 @@ public class ContentAnalyzerTests
     {
         var scenery = Scenery("eham-schiphol", ["EHAM"]);
         var aircraft = Aircraft("some-plane", cfgs: [("c172", null)]);
-        var a = ContentAnalyzer.Analyze([aircraft, scenery], new());
+        var a = ContentAnalyzer.Analyze([aircraft, scenery]);
 
         Assert.True(a.Airports[Code("EHAM")].HasRealScenery);
         Assert.Contains(a.AirportLinks, l => l.Package == scenery && l.Code == Code("EHAM"));
@@ -69,7 +66,7 @@ public class ContentAnalyzerTests
     [Fact]
     public void A_remembered_record_names_an_airport_no_content_knows()
     {
-        var a = ContentAnalyzer.Analyze([], new(), null, [Rec("YQ05", "Mount Mulligan", -16.8, 144.8)]);
+        var a = ContentAnalyzer.Analyze([], null, [Rec("YQ05", "Mount Mulligan", -16.8, 144.8)]);
 
         Assert.Equal("Mount Mulligan", a.Airports[Code("YQ05")].Name);
         Assert.Equal(new GeoPoint(-16.8, 144.8), a.Airports[Code("YQ05")].Position);
@@ -79,7 +76,7 @@ public class ContentAnalyzerTests
     [Fact]
     public void A_remembered_record_does_not_replace_the_name_a_content_record_gives()
     {
-        var a = ContentAnalyzer.Analyze([Scenery("eham-x", fullRecords: [Rec("EHAM", "Schiphol", 52.3, 4.7)])], new(), null, [Rec("EHAM", "Old name", 1, 1)]);
+        var a = ContentAnalyzer.Analyze([Scenery("eham-x", fullRecords: [Rec("EHAM", "Schiphol", 52.3, 4.7)])], null, [Rec("EHAM", "Old name", 1, 1)]);
 
         Assert.Equal("Schiphol", a.Airports[Code("EHAM")].Name);
         Assert.Equal(new GeoPoint(52.3, 4.7), a.Airports[Code("EHAM")].Position);
@@ -94,7 +91,6 @@ public class ContentAnalyzerTests
 
         var a = ContentAnalyzer.Analyze(
             [bare, nameOnly, excluded],
-            new(),
             null,
             [Rec("EHAM", "Schiphol", 52.3, 4.7), Rec("EHRD", "Old name", 51.9, 4.4), Rec("EHLE", "Lelystad", 52.5, 5.5)]);
 
@@ -108,9 +104,11 @@ public class ContentAnalyzerTests
     [Fact]
     public void A_remembered_icao_code_counts_as_known_for_the_name_token_rule()
     {
-        var a = ContentAnalyzer.Analyze([Scenery("yq05-photo", hasBgl: true)], new(), null, [Rec("YQ05", "Mount Mulligan", -16.8, 144.8)]);
+        var a = ContentAnalyzer.Analyze([Scenery("yq05-photo", hasBgl: true)], null, [Rec("YQ05", "Mount Mulligan", -16.8, 144.8)]);
 
         var link = Assert.Single(a.AirportLinks);
         Assert.Equal((Code("YQ05"), AirportLinkReason.Token), (link.Code, link.Reason));
     }
+
+    private static string[] Codes(string prefix, int count) => [.. Enumerable.Range(0, count).Select(i => $"{prefix}{i:D3}")];
 }

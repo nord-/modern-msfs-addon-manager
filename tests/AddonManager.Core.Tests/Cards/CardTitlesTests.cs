@@ -71,11 +71,9 @@ public class CardTitlesTests
             AircraftRole.None,
             [],
             airports,
-            [],
             false,
             true,
             null,
-            [],
             true);
 
         return new Card(
@@ -90,9 +88,7 @@ public class CardTitlesTests
             null,
             [cardPackage],
             [],
-            [],
             CardState.Off,
-            false,
             [],
             []);
     }

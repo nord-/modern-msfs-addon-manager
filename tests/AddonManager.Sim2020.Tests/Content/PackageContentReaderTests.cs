@@ -49,160 +49,17 @@ public sealed class PackageContentReaderTests : IDisposable
         File.WriteAllText(Path.Combine(pkg, "layout.json"),
             "{\"content\":[" + string.Join(",", paths.Select(p => "{\"path\":\"" + p.Replace("\\", "/") + "\"}")) + "]}");
 
-    [Fact]
-    public void Lists_gsx_files_that_yield_an_icao_code()
-    {
-        var pkg = Package(
-            "gsx1",
-            (@"GSX-Profile-EPKK\epkk-x.ini", [1]),
-            (@"GSX\essa-orbx.py", [1]),
-            (@"GSX\essa-orbx.off", [1]),
-            (@"GSX\panel.ini", [1]),
-            (@"Data\GSX\gsx.cfg", [1]),
-            (@"scenery\x.bgl", [1]));
-
-        var content = _reader.Read(Target(pkg), new ChangeMarker(1, 1, null, null))!;
-
-        Assert.Equal([@"GSX-Profile-EPKK\epkk-x.ini", @"GSX\essa-orbx.py"], content.GsxFiles);
-    }
-
-    [Fact]
-    public void A_profile_listed_in_layout_json_is_found()
-    {
-        var pkg = Package("gsx2");
-        WriteLayout(pkg, "GSX/lpma-x.ini", "scenery/x.txt");
-
-        var content = _reader.Read(Target(pkg), new ChangeMarker(1, 1, 1, 1))!;
-
-        Assert.Equal([@"GSX\lpma-x.ini"], content.GsxFiles);
-    }
-
-    [Fact]
-    public void A_profile_missing_from_layout_json_is_found_on_disk()
-    {
-        // Orbx ships GSX-Profile-EPKK\epkk-papadelta.ini without listing it in layout.json.
-        var pkg = Package("gsx3", (@"GSX-Profile-EPKK\epkk-x.ini", [1]), (@"GSX-Profile-EPKK\epkk-x.py", [1]), (@"scenery\x.txt", [1]));
-        WriteLayout(pkg, "scenery/x.txt");
-
-        var content = _reader.Read(Target(pkg), new ChangeMarker(1, 1, 1, 1))!;
-
-        Assert.Equal([@"GSX-Profile-EPKK\epkk-x.ini", @"GSX-Profile-EPKK\epkk-x.py"], content.GsxFiles);
-    }
-
-    [Fact]
-    public void Newest_write_finds_the_newest_file_below_the_package()
-    {
-        var pkg = Package("nw1", ("scenery\\a.bgl", [1]), ("scenery\\deep\\b.bgl", [2]));
-        MakeAllOld(pkg);
-        var stamp = DateTime.UtcNow.AddMinutes(-5);
-        File.SetLastWriteTimeUtc(Path.Combine(pkg, "scenery", "deep", "b.bgl"), stamp);
-
-        Assert.Equal(new DateTimeOffset(stamp, TimeSpan.Zero), _reader.NewestWrite(pkg));
-    }
-
-    private static readonly DateTime Old = new(2019, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-
-    /// <summary>Pushes the creation and write time of the folder and everything below it into the past.</summary>
-    private static void MakeAllOld(string pkg)
-    {
-        foreach (var file in Directory.EnumerateFiles(pkg, "*", SearchOption.AllDirectories))
-        {
-            File.SetCreationTimeUtc(file, Old);
-            File.SetLastWriteTimeUtc(file, Old);
-        }
-
-        foreach (var dir in Directory.EnumerateDirectories(pkg, "*", SearchOption.AllDirectories).Append(pkg))
-        {
-            Directory.SetCreationTimeUtc(dir, Old);
-            Directory.SetLastWriteTimeUtc(dir, Old);
-        }
-    }
-
-    [Fact]
-    public void Newest_write_counts_a_new_file_whose_write_time_was_restored_old()
-    {
-        var pkg = Package("nw2", ("scenery\\a.bgl", [1]));
-        var file = Path.Combine(pkg, "scenery", "a.bgl");
-        MakeAllOld(pkg);
-        var created = DateTime.UtcNow.AddMinutes(-5);
-        File.SetCreationTimeUtc(file, created);
-        File.SetLastWriteTimeUtc(file, new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc));
-
-        Assert.Equal(new DateTimeOffset(created, TimeSpan.Zero), _reader.NewestWrite(pkg));
-    }
-
-    [Fact]
-    public void Newest_write_ignores_write_times_in_the_future()
-    {
-        var pkg = Package("nw3", ("a.bgl", [1]));
-        var file = Path.Combine(pkg, "a.bgl");
-        var created = File.GetCreationTimeUtc(file);
-        File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddHours(9));
-
-        var newest = _reader.NewestWrite(pkg)!.Value;
-
-        Assert.True(newest < DateTimeOffset.UtcNow.AddHours(1));
-        Assert.True(newest >= new DateTimeOffset(created, TimeSpan.Zero));
-    }
-
-    [Fact]
-    public void Newest_write_ignores_creation_times_in_the_future()
-    {
-        var pkg = Package("nw3b", ("a.bgl", [1]));
-        var file = Path.Combine(pkg, "a.bgl");
-        File.SetLastWriteTimeUtc(file, new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc));
-        File.SetCreationTimeUtc(file, DateTime.UtcNow.AddHours(9));
-
-        var newest = _reader.NewestWrite(pkg)!.Value;
-
-        Assert.True(newest < DateTimeOffset.UtcNow.AddHours(1));
-    }
-
-    [Fact]
-    public void Newest_write_counts_a_time_slightly_ahead_as_just_written()
-    {
-        // A file server whose clock runs two minutes fast: the file was just written, not "in the future".
-        var pkg = Package("nw3c", ("a.bgl", [1]));
-        MakeAllOld(pkg);
-        var before = DateTimeOffset.UtcNow;
-        File.SetLastWriteTimeUtc(Path.Combine(pkg, "a.bgl"), DateTime.UtcNow.AddMinutes(2));
-
-        var newest = _reader.NewestWrite(pkg)!.Value;
-
-        Assert.True(newest >= before);
-        Assert.True(newest <= DateTimeOffset.UtcNow);
-    }
-
-    [Fact]
-    public void Newest_write_is_null_when_the_package_is_gone()
-    {
-        var pkg = Package("nw4", ("a.bgl", [1]));
-        Directory.Delete(pkg, true);
-
-        Assert.Null(_reader.NewestWrite(pkg));
-    }
-
     private PackageContent Read(string pkg) => _reader.Read(Target(pkg), _reader.ReadMarker(pkg)!)!;
 
     [Fact]
-    public void Reads_airports_sections_and_thumbnail()
+    public void Reads_airports_and_thumbnail()
     {
         var pkg = Package("eham-pkg", ("scenery\\eham.bgl", Bgl("eham-bbd")), ("ContentInfo\\x-y\\Thumbnail.jpg", [1]));
         var c = _reader.Read(Target(pkg), _reader.ReadMarker(pkg)!)!;
         Assert.True(c.HasBgl);
         Assert.Contains(c.Airports, a => a.Code.Value == "EHAM");
-        Assert.Contains(0x03u, c.BglSectionTypes);
         Assert.EndsWith(@"ContentInfo\x-y\Thumbnail.jpg", c.ThumbnailPath);
         Assert.True(File.Exists(c.ThumbnailPath));
-    }
-
-    [Fact]
-    public void Section_types_are_merged_sorted_and_distinct()
-    {
-        var one = new BglBuilder().Section(0x65).Subsection(BglBuilder.Record(0x01, [0])).Section(0x03).Subsection().Build();
-        var two = new BglBuilder().Section(0x03).Subsection().Section(0x20).Subsection(BglBuilder.Record(0x01, [0])).Build();
-        var c = Read(Package("p", ("a.bgl", one), ("b.bgl", two)));
-        Assert.Equal([0x03u, 0x20u, 0x65u], c.BglSectionTypes);
     }
 
     [Fact]

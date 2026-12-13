@@ -18,17 +18,8 @@ public sealed class UserState
     /// <summary>The last accepted Community snapshot; <c>null</c> means never reconciled (first run).</summary>
     public List<SnapshotEntry>? Snapshot { get; set; }
 
-    /// <summary>Packages whose link changes wait for the sim to exit (spec 6.8).</summary>
-    public HashSet<PackageName> Pending { get; set; } = [];
-
-    /// <summary>Content-scan settings (plan 2).</summary>
-    public ContentSettings Content { get; set; } = new();
-
     /// <summary>Stored cards; a Package is on at most one, and a card has at least one Package (rule R2).</summary>
     public List<CardRecord> Cards { get; set; } = [];
-
-    /// <summary>True once a completed content scan has been settled; plan 5 shows "Grouping cards…" until then.</summary>
-    public bool ContentPassCompleted { get; set; }
 
     /// <summary>The Packages root (the folder holding Community and Official) when the user picked it; null when it is found from <c>UserCfg.opt</c>.</summary>
     public string? PackagesRoot { get; set; }
@@ -101,14 +92,12 @@ public sealed class UserState
         Packages[name] = current with { On = on, ActiveCopyPath = activeCopyPath ?? current.ActiveCopyPath };
     }
 
-    /// <summary>Forgets everything stored for a Package, and the card it leaves empty. The pending mark and the link choices belong to folder Packages only.</summary>
+    /// <summary>Forgets everything stored for a Package, and the card it leaves empty. The link choices belong to folder Packages only.</summary>
     public void Forget(PackageKey package)
     {
         if (package.Kind == PackageKind.Folder)
         {
             Packages.Remove(package.Name);
-            Pending.Remove(package.Name);
-            Content.Forget(package.Name);
         }
         else
         {

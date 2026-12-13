@@ -1,3 +1,9 @@
+using AddonManager.Core.Cards;
+using AddonManager.Core.Content;
+using AddonManager.Core.Gsx;
+using AddonManager.Core.Packages;
+using AddonManager.Core.State;
+
 namespace AddonManager.Infrastructure.Tests;
 
 public sealed class GsxFolderReaderTests : IDisposable
@@ -10,13 +16,26 @@ public sealed class GsxFolderReaderTests : IDisposable
     public void Reads_the_files_of_the_folder()
     {
         File.WriteAllText(Path.Combine(_temp.Root, "LPMA.ini"), "");
-        File.WriteAllText(Path.Combine(_temp.Root, "essa-orbx.py"), "");
 
         var content = GsxFolderReader.Read(_temp.Root);
 
         Assert.True(content.Found);
         Assert.Equal(Path.Combine(_temp.Root, "LPMA.ini"), Assert.Single(content.Profiles).Path);
-        Assert.Equal("ESSA", Assert.Single(content.Scripts).Code.Value);
+    }
+
+    [Fact]
+    public void Only_ini_files_are_profiles()
+    {
+        foreach (var name in new[] { "essa-x.ini", "essa-y.off", "essa.py", "readme.txt" })
+            File.WriteAllText(Path.Combine(_temp.Root, name), "");
+
+        var content = GsxFolderReader.Read(_temp.Root);
+        var input = BoardInput.WithoutContent(new PackageIndex([], []), []).WithGsx(content);
+        var profiles = ProfileCatalog.Build(new UserState(), input);
+
+        Assert.Equal(Path.Combine(_temp.Root, "essa-x.ini"), Assert.Single(content.Profiles).Path);
+        AirportCode.TryParse("ESSA", out var essa);
+        Assert.Equal(GsxMark.Installed, GsxStatus.For(essa, profiles).Status);
     }
 
     [Fact]
@@ -26,8 +45,6 @@ public sealed class GsxFolderReaderTests : IDisposable
 
         Assert.False(content.Found);
         Assert.Empty(content.Profiles);
-        Assert.Empty(content.Scripts);
-        Assert.Empty(content.Unrecognised);
     }
 
     [Fact]
@@ -70,10 +87,6 @@ public sealed class GsxFolderReaderTests : IDisposable
     [Fact]
     public void An_empty_creator_is_none()
         => Assert.Null(ReadProfile("LPMA.ini", "[general]\r\ncreator =   ").Creator);
-
-    [Fact]
-    public void Reads_the_creator_of_an_off_profile()
-        => Assert.Equal("LukSid", ReadProfile("ENSB-LukSid.off", "[general]\r\ncreator=LukSid\r\n").Creator);
 
     [Fact]
     public void An_unreadable_profile_has_no_creator_and_is_still_listed()

@@ -1,5 +1,4 @@
 using AddonManager.Core.Content;
-using AddonManager.Core.Gsx;
 using AddonManager.Core.Packages;
 using AddonManager.Sim2020.Bgl;
 
@@ -40,12 +39,9 @@ public sealed class PackageContentReader(AirportNames airportNames) : IPackageCo
             return null;
 
         List<string> files;
-        List<string> gsxFiles;
         try
         {
             files = [.. LayoutReader.ListFiles(target.Path).Order(StringComparer.OrdinalIgnoreCase)];
-            // Orbx ships profiles (GSX-Profile-EPKK\, GSX-PROFILE\) that its layout.json does not list, so the disk is walked for them too.
-            gsxFiles = [.. files.Concat(LayoutReader.ListDiskFiles(target.Path)).Where(IsShippedGsxFile).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)];
         }
         catch (DirectoryNotFoundException)
         {
@@ -65,66 +61,13 @@ public sealed class PackageContentReader(AirportNames airportNames) : IPackageCo
             marker,
             target.Manifest,
             files.Any(IsBgl),
-            bgls.SectionTypes,
             bgls.Unreadable,
             bgls.Airports,
             airplanes.IsAirTraffic,
             airplanes.Configs,
             airplanes.Folders,
             airplanes.EncryptedFolders,
-            ThumbnailOf(target.Path, files))
-        {
-            GsxFiles = gsxFiles,
-        };
-    }
-
-    /// <summary>A <c>.ini</c> or <c>.py</c> whose name yields an ICAO code (<c>.off</c> files are not shipped profiles), matched on the file's own name.</summary>
-    private static bool IsShippedGsxFile(string file)
-        => GsxFileName.TryParse(Path.GetFileName(file), out var kind, out var code) && kind != GsxFileKind.Disabled && code != default;
-
-    public DateTimeOffset? NewestWrite(string packagePath)
-    {
-        if (!PackageExists(packagePath))
-            return null;
-
-        var now = DateTime.UtcNow;
-        var root = new DirectoryInfo(packagePath);
-        var newest = Later(root, now);
-        try
-        {
-            var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = false };
-            foreach (var entry in root.EnumerateFileSystemInfos("*", options))
-            {
-                var time = Later(entry, now);
-                if (time > newest)
-                    newest = time;
-            }
-        }
-        catch (DirectoryNotFoundException)
-        {
-            // Vanished while listing: null when the folder is gone, an error when it is unreachable.
-            if (PackageExists(packagePath))
-                throw;
-            return null;
-        }
-
-        return new DateTimeOffset(newest, TimeSpan.Zero);
-    }
-
-    /// <summary>How far ahead of now a time may be and still count as "just written": a file server whose clock runs a little fast.</summary>
-    private static readonly TimeSpan ClockSkew = TimeSpan.FromMinutes(5);
-
-    // Extractors restore old write times but the creation time is new. A time slightly ahead of now (a fast file-server clock) counts as
-    // now; one far ahead (a zip's local time from a zone ahead, a clock correction) is ignored.
-    private static DateTime Later(FileSystemInfo entry, DateTime now)
-    {
-        var created = entry.CreationTimeUtc;
-        var written = entry.LastWriteTimeUtc;
-        return new[] { created, written }
-            .Where(t => t <= now + ClockSkew)
-            .Select(t => t > now ? now : t)
-            .DefaultIfEmpty(DateTime.MinValue)
-            .Max();
+            ThumbnailOf(target.Path, files));
     }
 
     /// <summary>False (vanished) when the folder is gone but its parent is there; throws when the parent is gone too, because then the folder is unreachable, not deleted.</summary>
@@ -155,9 +98,8 @@ public sealed class PackageContentReader(AirportNames airportNames) : IPackageCo
 
     private static bool IsBgl(string file) => file.EndsWith(".bgl", StringComparison.OrdinalIgnoreCase);
 
-    private (List<uint> SectionTypes, int Unreadable, List<AirportRecord> Airports) ReadBgls(string packagePath, List<string> files)
+    private (int Unreadable, List<AirportRecord> Airports) ReadBgls(string packagePath, List<string> files)
     {
-        var sectionTypes = new SortedSet<uint>();
         var airports = new List<AirportRecord>();
         var unreadable = 0;
         foreach (var file in files.Where(IsBgl))
@@ -179,11 +121,10 @@ public sealed class PackageContentReader(AirportNames airportNames) : IPackageCo
                 continue;
             }
 
-            sectionTypes.UnionWith(scan.SectionTypes);
             airports.AddRange(scan.Airports.Select(a => a with { Name = airportNames.Resolve(a.Name, a.Code) }));
         }
 
-        return ([.. sectionTypes], unreadable, airports);
+        return (unreadable, airports);
     }
 
     private static (bool IsAirTraffic, List<AircraftConfig> Configs, List<string> Folders, List<string> EncryptedFolders) ReadAirplanes(

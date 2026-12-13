@@ -10,14 +10,11 @@ namespace AddonManager.App.Tests.ViewModels;
 
 public sealed class GsxSectionViewModelTests
 {
-    private static CardPackage Profile(string name, string code, Presence presence = Presence.Found, bool disabled = false, bool removable = false)
-        => Package(name) with { Kind = PackageKind.GsxProfile, Codes = [Code(code)], Presence = presence, Removable = removable, Disabled = disabled };
+    private static CardPackage Profile(string name, string code, Presence presence = Presence.Found, bool removable = false)
+        => Package(name) with { Kind = PackageKind.GsxProfile, Codes = [Code(code)], Presence = presence, Removable = removable };
 
-    private static GsxAirport Gsx(string code, string[] active, params ShippedProfile[] shipped)
-        => new(Code(code), GsxMark.None, [.. active.Select(a => new PackageName(a))], [], [], shipped, GsxStatus.SearchLink(Code(code)));
-
-    private static ShippedProfile Shipped(string code, string file, bool inGsxFolder)
-        => new(Code(code), new PackageName("scenery"), $@"C:\Lib\scenery\gsx\{file}.ini", [], inGsxFolder);
+    private static GsxAirport Gsx(string code, string[] active)
+        => new(Code(code), GsxMark.None, [.. active.Select(a => new PackageName(a))], GsxStatus.SearchLink(Code(code)));
 
     private static Card CardWith(long id, string name, string[] codes, CardPackage[] packages, params GsxAirport[] gsx)
         => Card(id, name, codes: codes) with { Packages = packages, GsxAirports = gsx };
@@ -25,7 +22,7 @@ public sealed class GsxSectionViewModelTests
     private static List<GsxProfileRow> Profiles(GsxSectionViewModel vm) => [.. vm.Rows.OfType<GsxProfileRow>()];
 
     [Fact]
-    public void Two_active_profiles_mark_each_row_also_on_another_card()
+    public void Two_active_profiles_list_each_row_also_on_another_card()
     {
         var other = CardWith(2, "Other EHAM", ["EHAM"], [Profile("EHAM-abc", "EHAM")]);
         var card = CardWith(1, "Schiphol", ["EHAM"], [Package("scenery"), Profile("EHAM-xyz", "EHAM")], Gsx("EHAM", ["EHAM-abc", "EHAM-xyz"]));
@@ -33,30 +30,28 @@ public sealed class GsxSectionViewModelTests
         var rows = Profiles(GsxSectionViewModel.Build(card, Board(card, other)));
 
         Assert.Equal(["EHAM-xyz", "EHAM-abc"], rows.Select(r => r.Name));
-        Assert.All(rows, r => Assert.Equal("Two GSX profiles for EHAM", r.TwoProfilesTip));
         Assert.Equal(new PackageKey(PackageKind.GsxProfile, new PackageName("EHAM-xyz")), rows[0].Key);
         Assert.Null(rows[0].OnCard);
         Assert.Null(rows[1].Key);
         Assert.Equal(new OtherCard("Other EHAM", CardRef.Of(other)), rows[1].OnCard);
-        Assert.Equal("EHAM-abc", ((IRemovableRow)rows[1]).FolderName);
+        Assert.Equal("EHAM-abc", rows[1].Name);
     }
 
     [Fact]
-    public void Disabled_and_not_found_profiles_are_dimmed_and_not_found_keeps_remove()
+    public void A_not_found_profile_is_dimmed_and_keeps_remove()
     {
         var card = CardWith(
             1,
             "Schiphol",
             ["EHAM"],
-            [Profile("EHAM-on", "EHAM"), Profile("eham-old", "EHAM", disabled: true), Profile("EHAM-gone", "EHAM", Presence.NotFound, removable: true)],
+            [Profile("EHAM-on", "EHAM"), Profile("EHAM-gone", "EHAM", Presence.NotFound, removable: true)],
             Gsx("EHAM", ["EHAM-on"]));
 
         var rows = Profiles(GsxSectionViewModel.Build(card, Board(card)));
 
         Assert.Equal(
-            [("EHAM-on", false, null, false), ("eham-old", true, null, false), ("EHAM-gone", true, "Not found", true)],
+            [("EHAM-on", false, null, false), ("EHAM-gone", true, "Not found", true)],
             rows.Select(r => (r.Name, r.Dimmed, r.Label, r.CanRemove)));
-        Assert.All(rows, r => Assert.Null(r.TwoProfilesTip));
     }
 
     [Fact]
@@ -74,24 +69,6 @@ public sealed class GsxSectionViewModelTests
     }
 
     [Fact]
-    public void A_shipped_profile_is_hidden_only_when_its_installed_copy_has_a_row()
-    {
-        var card = CardWith(
-            1,
-            "Schiphol",
-            ["EHAM"],
-            [Profile("eham-fsdt", "EHAM")],
-            Gsx("EHAM", ["eham-fsdt"], Shipped("EHAM", "EHAM-FSDT", inGsxFolder: true), Shipped("EHAM", "EHAM-gone", inGsxFolder: true), Shipped("EHAM", "EHAM-7g8", inGsxFolder: false)));
-
-        var rows = Profiles(GsxSectionViewModel.Build(card, Board(card)));
-
-        Assert.Equal(
-            [("eham-fsdt", false, null), ("EHAM-gone", true, "shipped with scenery"), ("EHAM-7g8", true, "shipped with scenery")],
-            rows.Select(r => (r.Name, r.Dimmed, r.Label)));
-        Assert.All(rows.Skip(1), r => Assert.Null(r.Key));
-    }
-
-    [Fact]
     public void Profiles_of_codes_the_card_lacks_come_last()
     {
         var elsewhere = CardWith(2, "Madeira", ["LPMA"], [Profile("lpma-b", "LPMA")], Gsx("LPMA", ["lpma-a", "lpma-b"]));
@@ -99,7 +76,7 @@ public sealed class GsxSectionViewModelTests
 
         var rows = Profiles(GsxSectionViewModel.Build(card, Board(card, elsewhere)));
 
-        Assert.Equal([("EHAM-x", null), ("lpma-a", "Two GSX profiles for LPMA")], rows.Select(r => (r.Name, r.TwoProfilesTip)));
+        Assert.Equal(["EHAM-x", "lpma-a"], rows.Select(r => r.Name));
     }
 
     [Fact]
@@ -110,7 +87,7 @@ public sealed class GsxSectionViewModelTests
 
         var vm = GsxSectionViewModel.Build(card, Board(card, empty));
 
-        Assert.Equal([("EHAM-x", null), ("EHAM-y", null)], vm.Rows.Cast<GsxProfileRow>().Select(r => (r.Name, r.TwoProfilesTip)));
+        Assert.Equal(["EHAM-x", "EHAM-y"], vm.Rows.Cast<GsxProfileRow>().Select(r => r.Name));
 
         var plain = GsxSectionViewModel.Build(empty, Board(card, empty));
         Assert.True(plain.IsVisible);
@@ -156,14 +133,13 @@ public sealed class GsxSectionViewModelTests
     [Fact]
     public void The_no_profile_line_comes_first_among_its_code_rows()
     {
-        var card = CardWith(1, "Bergen", ["ENSB"], [Profile("ensb-old", "ENSB", disabled: true)], Gsx("ENSB", [], Shipped("ENSB", "ENSB-shipped", inGsxFolder: false)));
+        var card = CardWith(1, "Bergen", ["ENSB"], [Profile("ensb-old", "ENSB", Presence.NotFound)], Gsx("ENSB", []));
 
         var vm = GsxSectionViewModel.Build(card, Board(card));
 
         var none = Assert.IsType<GsxNoProfileRow>(vm.Rows[0]);
         Assert.Equal("No GSX profile for ENSB.", none.Text);
-        Assert.Equal(["ensb-old", "ENSB-shipped"], Profiles(vm).Select(r => r.Name));
-        Assert.Equal("shipped with scenery", Profiles(vm)[1].Label);
+        Assert.Equal(["ensb-old"], Profiles(vm).Select(r => r.Name));
     }
 
     [Fact]
@@ -174,13 +150,13 @@ public sealed class GsxSectionViewModelTests
             1,
             "Schiphol",
             ["EHAM"],
-            [Profile("EHAM-xyz", "EHAM") with { Creator = "LukSid" }, Profile("eham-old", "EHAM", disabled: true) with { Creator = "X" }],
-            Gsx("EHAM", ["EHAM-xyz", "EHAM-abc"], Shipped("EHAM", "EHAM-shipped", inGsxFolder: false)));
+            [Profile("EHAM-xyz", "EHAM") with { Creator = "LukSid" }, Profile("EHAM-gone", "EHAM", Presence.NotFound)],
+            Gsx("EHAM", ["EHAM-xyz", "EHAM-abc"]));
 
         var rows = Profiles(GsxSectionViewModel.Build(card, Board(card, other)));
 
         Assert.Equal(
-            [("EHAM-xyz", "by LukSid"), ("eham-old", "by X"), ("EHAM-abc", "by Y"), ("EHAM-shipped", null)],
+            [("EHAM-xyz", "by LukSid"), ("EHAM-gone", null), ("EHAM-abc", "by Y")],
             rows.Select(r => (r.Name, r.By)));
     }
 

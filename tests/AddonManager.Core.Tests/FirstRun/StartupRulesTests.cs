@@ -26,28 +26,4 @@ public class StartupRulesTests
 
         Assert.False(StartupRules.IsFirstRun(state));
     }
-
-    [Fact]
-    public void The_wall_waits_for_the_first_completed_scan()
-    {
-        var state = new UserState { ContentPassCompleted = false };
-
-        Assert.False(StartupRules.ShowsWallAtDiscovery(state, 3));
-    }
-
-    [Fact]
-    public void The_wall_waits_when_the_cache_is_empty()
-    {
-        var state = new UserState { ContentPassCompleted = true };
-
-        Assert.False(StartupRules.ShowsWallAtDiscovery(state, 0));
-    }
-
-    [Fact]
-    public void A_settled_state_with_a_cache_shows_the_wall_at_discovery()
-    {
-        var state = new UserState { ContentPassCompleted = true };
-
-        Assert.True(StartupRules.ShowsWallAtDiscovery(state, 3));
-    }
 }

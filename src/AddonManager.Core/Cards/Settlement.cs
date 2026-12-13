@@ -42,13 +42,6 @@ public static class Settlement
         var profiles = ProfileCatalog.Build(state, input);
         changed |= ForgetProfiles(state, input, profiles);
         changed |= CardPlacer.Place(state, summaries, candidates, input.Analysis, now, profiles);
-
-        if (!state.ContentPassCompleted)
-        {
-            state.ContentPassCompleted = true;
-            changed = true;
-        }
-
         return changed;
     }
 

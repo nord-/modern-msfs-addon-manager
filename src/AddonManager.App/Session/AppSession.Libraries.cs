@@ -30,9 +30,8 @@ public sealed partial class AppSession
 
     public Task<string?> AddLibraryAsync(string path, Category section) => Task.Run(() =>
     {
-        if (disposed)
+        if (disposed || !IsReady)
             return null;
-        RequireReady();
         // A folder that is already listed is ignored even when its drive or share is down, so the readability check is not made for it.
         if (Current.Libraries.Any(l => PathNormalizer.AreEqual(l.Path, path) && l.IsRegisteredFor(section)))
             return null;
@@ -47,18 +46,16 @@ public sealed partial class AppSession
         => Task.Run(() => disposed ? null : EditLibraries(sync => sync.UnregisterLibrary(State, path, section)));
 
     /// <summary>
-    /// Saves a change of the Library list and requests a run, which does the rest at its discovery and completion. Only the list edit, the
-    /// save and the publish run under the lock; a failed save restores the list as it was and starts no run.
+    /// Saves a change of the Library list and requests a run, which does the rest at its discovery and completion and shows Scanning until
+    /// then. Only the list edit and the save run under the lock; a failed save restores the list as it was and starts no run.
     /// </summary>
     private string? EditLibraries(Action<SyncCoordinator> edit)
     {
-        SessionView? raise = null;
         bool changed;
         lock (gate)
         {
-            if (disposed)
+            if (disposed || !IsReady)
                 return null;
-            RequireReady();
 
             var state = State;
             var before = state.Libraries.ToList();
@@ -74,25 +71,18 @@ public sealed partial class AppSession
 
             changed = !LibraryRoots.SameList(before, state.Libraries);
             if (changed)
-            {
                 librariesView = [.. state.Libraries];
-                RefreshCoverage();
-                librariesChanging = true;
-                // The board is not republished: it and the index still describe the old list until the next discovery.
-                raise = Publish(view);
-            }
         }
 
-        Raise(raise);
+        // The run's Scanning view carries the new list.
         if (changed)
             _ = RunAsync(false);
         return null;
     }
 
-    /// <summary>Settings is only reachable in Ready, so another phase is a programming error. Caller holds the lock, or reads the phase once.</summary>
-    private void RequireReady()
-    {
-        if (Current.Phase != SessionPhase.Ready)
-            throw new InvalidOperationException("Libraries can only be changed when the app is ready.");
-    }
+    /// <summary>
+    /// Settings is only shown in Ready, but a click can still arrive after a change started a scan and before the window hides Settings: such
+    /// a change does nothing. Caller holds the lock, or reads the phase once.
+    /// </summary>
+    private bool IsReady => Current.Phase == SessionPhase.Ready;
 }

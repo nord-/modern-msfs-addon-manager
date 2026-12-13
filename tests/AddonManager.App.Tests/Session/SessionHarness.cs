@@ -11,7 +11,7 @@ using Microsoft.Data.Sqlite;
 
 namespace AddonManager.App.Tests.Session;
 
-/// <summary>The setup the session test classes share: a sim machine, fake watchers, and the wrappers that make a step fail or wait.</summary>
+/// <summary>The setup the session test classes share: a sim machine and the wrappers that make a step fail or wait.</summary>
 public abstract class SessionHarness : IDisposable
 {
     protected static readonly TimeSpan Bound = TimeSpan.FromSeconds(10);
@@ -89,7 +89,6 @@ public abstract class SessionHarness : IDisposable
     }
 
     protected readonly SimMachine machine = new();
-    protected readonly FakeWatchers watchers = new();
     private readonly List<SessionView> views = [];
     protected readonly List<AppSession> sessions = [];
     protected GatedReader? gated;
@@ -111,7 +110,6 @@ public abstract class SessionHarness : IDisposable
         var session = new AppSession(() =>
         {
             var services = AppServices.Open(machine.DatabaseFile);
-            services.CreateWatcher = watchers.Create;
             if (gateCache)
                 services.WrapCache = c => gatedCache = new GatedCache(c);
             services.Sim = sim ?? new StoppedSim();

@@ -9,9 +9,7 @@ public class CollisionReportTests(ITestOutputHelper output)
 {
     private static readonly IReadOnlyList<PackageContent> Contents = ContentFixtureLoader.Load("rickard-content");
 
-    private static readonly ContentSettings Settings = new();
-
-    private static readonly ContentAnalysis A = ContentAnalyzer.Analyze(Contents, Settings);
+    private static readonly ContentAnalysis A = ContentAnalyzer.Analyze(Contents);
 
     private static IEnumerable<(string Package, string Code, string Source, string Verdict)> Reviewed()
         => File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "Fixtures", "reviewed-token-links.tsv"))
@@ -24,10 +22,10 @@ public class CollisionReportTests(ITestOutputHelper output)
 
     private static IEnumerable<string> Report()
     {
-        var known = AirportLinker.KnownCodes(Contents, Settings);
+        var known = AirportLinker.KnownCodes(Contents);
         foreach (var content in Contents.Where(c => c.Source != PackageSource.SimManaged).OrderBy(c => c.Name.Value, StringComparer.OrdinalIgnoreCase).ThenBy(c => c.Path, StringComparer.OrdinalIgnoreCase))
         {
-            foreach (var candidate in AirportLinker.TokenCandidates(content, Settings, known))
+            foreach (var candidate in AirportLinker.TokenCandidates(content, known))
             {
                 yield return $"{content.Name.Value}\t{candidate.Code.Value}\t{candidate.Source}\t{(candidate.Linked ? "linked" : "not linked: " + candidate.Reason)}\t{content.Source}";
             }
@@ -45,7 +43,7 @@ public class CollisionReportTests(ITestOutputHelper output)
         Assert.DoesNotContain(rows, r => r.Verdict != "stop" && stop.Contains(r.Code));
 
         // Every stop row's code is a stop word by default.
-        Assert.All(stop, code => Assert.True(Settings.IsStopWord(code), code));
+        Assert.All(stop, code => Assert.True(ContentSettings.IsStopWord(code), code));
     }
 
     // Rickard's reviewed Token links: the ok and wrong rows of reviewed-token-links.tsv. A change in that file is a decision, not a fix.

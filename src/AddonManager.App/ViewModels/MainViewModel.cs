@@ -18,7 +18,7 @@ public enum MenuSection { Scenery, Aircraft, Other, Settings }
 /// </summary>
 public sealed partial class MainViewModel : ObservableObject
 {
-    public const string RetryHintText = "The app tries again when Community or a Library changes, or when you press F5.";
+    public const string RetryHintText = "Press F5 to try again.";
 
     private readonly IAppSession session;
     private readonly Action<Action> post;
@@ -26,7 +26,6 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly DialogServices services;
     private readonly Dictionary<MenuSection, CardTab> rememberedTabs = [];
     private Board? lastBoard;
-    private IReadOnlyList<LibraryRoot> libraries = [];
     private IReadOnlyList<string> sessionLines = [];
     private string? notice;
     private int queued;
@@ -54,10 +53,6 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private string? errorText;
-
-    /// <summary>The page's summary: add-ons, Libraries and how many are on; <c>null</c> when the wall is not shown.</summary>
-    [ObservableProperty]
-    private string? summaryLine;
 
     /// <summary>The open card dialog, or <c>null</c>.</summary>
     [ObservableProperty]
@@ -244,34 +239,20 @@ public sealed partial class MainViewModel : ObservableObject
             notice = null;
         }
 
-        libraries = view.Libraries;
         CanRetry = view.CanRetry;
         ErrorText = view.Phase == SessionPhase.Ready ? null : view.Error;
         sessionLines = BannerText.Lines(board?.Banner, view.Progress, view.Error, gsxFolder, view.LinksWaiting);
         UpdateBanner();
         Phase = view.Phase;
-        if (boardChanged && CardDialog is { } dialog && !dialog.Update(lastBoard!))
+        if (CardDialog is { } dialog && (view.Phase != SessionPhase.Ready || (boardChanged && !dialog.Update(lastBoard!))))
         {
-            // The card is gone: its unsaved name is dropped, so the unloading name box must not send it.
+            // A scan hides the wall, or the card is gone: the unsaved name is dropped, so the unloading name box must not send it.
             dialog.Detach();
             CardDialog = null;
         }
 
         if (boardChanged)
             ApplySelection();
-        UpdateSummary();
-    }
-
-    private void UpdateSummary()
-    {
-        if (!ShowWall || lastBoard is null || CategoryOf(SelectedMenu) is not { } category)
-        {
-            SummaryLine = null;
-            return;
-        }
-
-        var addOns = lastBoard.Cards.Where(c => c.Section == category).ToList();
-        SummaryLine = CardText.Summary(addOns.Count, libraries.Count(l => l.IsRegisteredFor(category)), addOns.Count(CardSwitch.IsOn));
     }
 
     private static Category? CategoryOf(MenuSection menu) => menu switch
@@ -319,7 +300,6 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         RebuildCards();
-        UpdateSummary();
     }
 
     /// <summary>Brings <see cref="Cards"/> to the selected section and tab in place: kept cards are refreshed, new ones inserted, gone ones removed.</summary>

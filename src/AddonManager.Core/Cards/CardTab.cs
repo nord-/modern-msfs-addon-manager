@@ -6,7 +6,6 @@ public enum CardTab
 {
     Airports,
     Landscapes,
-    Assets,
     Aircraft,
     Instruments,
     Other,
@@ -14,7 +13,7 @@ public enum CardTab
 
 public static class CardTabs
 {
-    private static readonly CardTab[] Scenery = [CardTab.Airports, CardTab.Landscapes, CardTab.Assets];
+    private static readonly CardTab[] Scenery = [CardTab.Airports, CardTab.Landscapes];
     private static readonly CardTab[] Aircraft = [CardTab.Aircraft, CardTab.Instruments, CardTab.Other];
     private static readonly CardTab[] Other = [CardTab.Other];
 
@@ -29,9 +28,8 @@ public static class CardTabs
     public static bool IsValid(Category section, CardTab tab) => Of(section).Contains(tab);
 
     /// <summary>
-    /// The tab a new card starts on (spec 6.5). Scenery: Airports with ICAO codes, else Assets when no Package's BGL files place
-    /// anything, else Landscapes. Aircraft: Instruments for an INSTRUMENTS Package, Aircraft when a Package's Container has a
-    /// provider or a locked base, else Other.
+    /// The tab a new card starts on (spec 6.5). Scenery: Airports with ICAO codes, else Landscapes. Aircraft: Instruments for an
+    /// INSTRUMENTS Package, Aircraft when a Package's Container has a provider or a locked base, else Other.
     /// </summary>
     public static CardTab Initial(Category section, IReadOnlyList<PackageSummary> packages, int codeCount, AircraftIndex aircraft)
     {
@@ -39,12 +37,7 @@ public static class CardTabs
         switch (section)
         {
             case Category.Scenery:
-                if (codeCount > 0)
-                {
-                    return CardTab.Airports;
-                }
-
-                return ordered.Count > 0 && ordered.All(p => p.Bgl == BglPlacement.PlacesNothing) ? CardTab.Assets : CardTab.Landscapes;
+                return codeCount > 0 ? CardTab.Airports : CardTab.Landscapes;
             case Category.Aircraft:
                 if (ordered.Count > 0 && CategoryRules.IsInstruments(ordered[0].ContentType))
                 {

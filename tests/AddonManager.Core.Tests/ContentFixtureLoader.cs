@@ -25,7 +25,7 @@ internal static class ContentFixtureLoader
 
     public static IReadOnlyList<PackageContent> Load(string name) => Read(name).Packages.Select(ToContent).ToList();
 
-    /// <summary>The GSX folder the fixture was exported with, rebuilt by the same pairing code the reader runs; missing when it was not found or the fixture has none.</summary>
+    /// <summary>The GSX folder the fixture was exported with, rebuilt by the same code the reader runs; missing when it was not found or the fixture has none.</summary>
     public static GsxFolderContent LoadGsx(string name)
         => Read(name).GsxFolder is { Found: true } folder ? GsxFolderContent.FromFiles(GsxFolder, folder.Files) : GsxFolderContent.Missing;
 
@@ -49,17 +49,13 @@ internal static class ContentFixtureLoader
             Marker,
             new Manifest(p.Title, p.Creator, p.ContentType, p.PackageVersion, p.Dependencies),
             p.HasBgl,
-            p.BglSectionTypes,
             p.UnreadableBgl,
             records,
             p.IsAirTraffic,
             p.Aircraft,
             p.AirplaneFolders,
             p.EncryptedAirplaneFolders,
-            p.HasThumbnail ? Path.Combine(path, "ContentInfo", p.Name, "Thumbnail.jpg") : null)
-        {
-            GsxFiles = p.GsxFiles ?? [],
-        };
+            p.HasThumbnail ? Path.Combine(path, "ContentInfo", p.Name, "Thumbnail.jpg") : null);
     }
 
     private static AirportCode Code(string text)
@@ -81,7 +77,6 @@ internal static class ContentFixtureLoader
         string? PackageVersion,
         List<string> Dependencies,
         bool HasBgl,
-        List<uint> BglSectionTypes,
         int UnreadableBgl,
         List<AirportDto>? Airports,
         List<string>? Codes,
@@ -89,6 +84,5 @@ internal static class ContentFixtureLoader
         List<AircraftConfig> Aircraft,
         List<string> AirplaneFolders,
         List<string> EncryptedAirplaneFolders,
-        bool HasThumbnail,
-        List<string>? GsxFiles = null);
+        bool HasThumbnail);
 }

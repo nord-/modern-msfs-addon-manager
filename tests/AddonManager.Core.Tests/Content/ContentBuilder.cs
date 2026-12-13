@@ -68,7 +68,6 @@ public static class ContentBuilder
             new ChangeMarker(0, 0, null, null),
             new Manifest(title, creator, contentType, null, dependencies ?? []),
             hasBgl,
-            [],
             0,
             airports ?? [],
             isAirTraffic,

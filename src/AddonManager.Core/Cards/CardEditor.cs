@@ -160,32 +160,6 @@ public sealed class CardEditor(IUserStateStore store, TimeProvider clock)
     }
 
     /// <summary>
-    /// Gives a Not shown Package a card of its own in <paramref name="section"/> (spec 6.4 "Show in"), like a new Package gets one: a
-    /// Scenery card takes the Package's ICAO codes, and the card starts on its initial tab. Only a Package whose menu section is fixed
-    /// can be shown (<see cref="NotShownPackage.CanShowIn"/>). <paramref name="input"/> must hold the analysis for the current cards.
-    /// Returns the new card's id.
-    /// </summary>
-    public long ShowIn(UserState state, BoardInput input, PackageName package, Category section)
-    {
-        using var change = store.BeginChange();
-        var key = PackageKey.Folder(package);
-        if (!PackageCatalog.Build(state, input).TryGetValue(package, out var summary)
-            || !summary.IsNotShown
-            || summary.FixedSection is null
-            || state.CardOf(key) is not null)
-        {
-            throw new InvalidOperationException($"{key} is not a Not shown Package that can be shown.");
-        }
-
-        var codes = section == Category.Scenery ? summary.Codes : [];
-        var tab = CardTabs.Initial(section, [summary], codes.Count, input.Analysis.Aircraft);
-        var card = state.NewCard(section, tab, codes, clock.GetUtcNow());
-        state.SetCard(key, card.Id);
-        store.Save(state);
-        return card.Id;
-    }
-
-    /// <summary>
     /// Adds an ICAO code to a Scenery card (spec 6.5 "ICAO code field"). Any 3 to 5 letters or digits are accepted, stored upper-case.
     /// An ICAO code another Scenery card has is refused with the oldest such card's id and name. A card that already had an ICAO code keeps the
     /// name it shows now; adding one moves the card to Airports.

@@ -27,9 +27,6 @@
                             <TextBlock Text="{Binding Name}" Margin="0,0,8,0" VerticalAlignment="Center" />
                             <TextBlock Text="{Binding By}" Foreground="{StaticResource DimmedTextBrush}" Margin="0,0,8,0" VerticalAlignment="Center"
                                        Visibility="{Binding By, Converter={StaticResource Present}}" />
-                            <ui:SymbolIcon Symbol="Warning16" Foreground="{StaticResource StatusAmberBrush}" Margin="0,0,8,0" VerticalAlignment="Center"
-                                           ToolTip="{Binding TwoProfilesTip}"
-                                           Visibility="{Binding TwoProfilesTip, Converter={StaticResource Present}}" />
                             <TextBlock Text="{Binding Label}" Opacity="0.8" Margin="0,0,8,0" VerticalAlignment="Center"
                                        Visibility="{Binding Label, Converter={StaticResource Present}}" />
                             <TextBlock VerticalAlignment="Center" Visibility="{Binding OnCard, Converter={StaticResource Present}}">

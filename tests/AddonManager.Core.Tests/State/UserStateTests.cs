@@ -125,16 +125,14 @@ public class UserStateTests
     }
 
     [Fact]
-    public void Forget_removes_the_choice_and_the_pending_mark()
+    public void Forget_removes_the_choice()
     {
         var state = new UserState();
         state.SetOn(new("x"), true);
-        state.Pending.Add(new("x"));
 
         state.Forget(Key("X"));
 
         Assert.Empty(state.Packages);
-        Assert.Empty(state.Pending);
     }
 
     [Fact]

@@ -8,15 +8,12 @@
     <SolidColorBrush x:Key="ItemSelectedBrush" Color="#333333" />
     <SolidColorBrush x:Key="ItemHoverBrush" Color="#262626" />
     <SolidColorBrush x:Key="PopupBorderBrush" Color="#555555" />
-    <SolidColorBrush x:Key="LockIconBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="DimmedTextBrush" Color="#99FFFFFF" />
     <SolidColorBrush x:Key="PlaceholderBrush" Color="#55FFFFFF" />
     <SolidColorBrush x:Key="ScrimBrush" Color="#99000000" />
     <SolidColorBrush x:Key="StatusGreenBrush" Color="#30A46C" />
     <SolidColorBrush x:Key="StatusAmberBrush" Color="#FFB000" />
     <SolidColorBrush x:Key="StatusRedBrush" Color="#E5484D" />
-    <!-- The traffic light's Locked colour; no pill uses it. -->
-    <SolidColorBrush x:Key="StatusGreyBrush" Color="#8B8D98" />
     <SolidColorBrush x:Key="SourceBlueBrush" Color="#3B82F6" />
     <SolidColorBrush x:Key="PillTextBrush" Color="#111111" />
 

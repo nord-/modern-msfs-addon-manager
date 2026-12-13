@@ -30,7 +30,7 @@ public sealed class BoardLayoutTests
 
     private static string[] Names(IEnumerable<Card> cards) => [.. cards.Select(c => c.Name)];
 
-    // ---- section, visibility, Not shown ----
+    // ---- section, visibility ----
 
     [Fact]
     public void A_stored_card_shows_in_its_stored_section_and_tab_with_its_packages_by_name()
@@ -58,49 +58,6 @@ public sealed class BoardLayoutTests
 
         var card = Assert.Single(board.On(Category.Other, CardTab.Other));
         Assert.Equal(Category.Other, card.Section);
-        Assert.Empty(board.NotShown);
-    }
-
-    [Fact]
-    public void A_package_without_a_card_is_judged_by_the_libraries_that_hold_it()
-    {
-        var w = NewWorld(Category.Scenery);
-        var other = w.Library(@"C:\Sim\Other", Category.Other);
-        w.Add(Scenery("aa-scenery", ["EHAM"]));
-        w.Add(Scenery("bb-scenery", ["EHAM"]), library: other);
-
-        var board = Wall(w, place: false);
-
-        Assert.Equal("aa-scenery", Assert.Single(board.Cards).Packages.Single().Name.Value);
-        Assert.Equal("bb-scenery", Assert.Single(board.NotShown).Name.Value);
-    }
-
-    [Fact]
-    public void A_package_without_a_card_in_an_unregistered_section_is_not_shown()
-    {
-        var w = NewWorld(Category.Scenery);
-        w.Add(Build("yara-cj-aerial", "MISC"));
-
-        var board = Wall(w, place: false);
-
-        Assert.Empty(board.Cards);
-        var row = Assert.Single(board.NotShown);
-        Assert.Equal("yara-cj-aerial", row.Name.Value);
-        Assert.Equal(Category.Other, row.Section);
-        Assert.False(row.CanShowIn);
-    }
-
-    [Fact]
-    public void A_not_shown_package_can_be_shown_in_once_its_section_is_fixed()
-    {
-        var w = NewWorld(Category.Scenery);
-        w.Add(Scenery("yara-cj-aerial", hasBgl: false));
-        var name = new PackageName("yara-cj-aerial");
-        w.State.Packages[name] = new PackageState(false) { Section = Category.Other };
-
-        var row = Assert.Single(Wall(w, place: false).NotShown);
-
-        Assert.True(row.CanShowIn);
     }
 
     [Fact]
@@ -115,20 +72,6 @@ public sealed class BoardLayoutTests
 
         var card = Assert.Single(board.Cards);
         Assert.Equal(Category.Scenery, card.Section);
-        Assert.Empty(board.NotShown);
-    }
-
-    [Fact]
-    public void Packages_with_a_fixed_or_external_entry_are_always_shown()
-    {
-        var w = NewWorld(Category.Aircraft);
-        w.Fixed(Scenery("fx-scenery", ["EHAM"]));
-        w.External(Scenery("ex-scenery", ["EHRD"]), @"D:\Ext\ex-scenery");
-
-        var board = Wall(w, place: false);
-
-        Assert.Equal(2, board.Cards.Count);
-        Assert.Empty(board.NotShown);
     }
 
     [Fact]
@@ -148,7 +91,6 @@ public sealed class BoardLayoutTests
         Assert.Equal(before.Name, after.Name);
         Assert.Equal("Schiphol", after.AirportName);
         Assert.Equal(Presence.NotFound, Assert.Single(after.Packages).Presence);
-        Assert.Empty(board.NotShown);
     }
 
     [Fact]
@@ -182,7 +124,6 @@ public sealed class BoardLayoutTests
         Assert.Equal(before.Name, after.Name);
         Assert.Equal((before.Section, before.Tab, before.ImagePath), (after.Section, after.Tab, after.ImagePath));
         Assert.Equal(Presence.LibraryNotFound, Assert.Single(after.Packages).Presence);
-        Assert.Empty(board.NotShown);
     }
 
     [Fact]
@@ -205,7 +146,6 @@ public sealed class BoardLayoutTests
         Assert.Equal(Presence.LibraryNotFound, package.Presence);
         Assert.Equal(stored.Path, package.Path);
         Assert.Equal(@"Library not found — E:\Addons can't be reached", package.DisabledReason);
-        Assert.Empty(board.NotShown);
     }
 
     [Fact]
@@ -223,7 +163,6 @@ public sealed class BoardLayoutTests
         var package = Assert.Single(Assert.Single(board.Cards).Packages);
         Assert.Equal(Presence.NotFound, package.Presence);
         Assert.True(package.Removable);
-        Assert.Empty(board.NotShown);
     }
 
     // ---- tabs ----
@@ -242,25 +181,15 @@ public sealed class BoardLayoutTests
     }
 
     [Fact]
-    public void A_scenery_card_that_places_nothing_starts_on_assets()
-    {
-        var w = NewWorld();
-        w.Add(Scenery("lib-assets") with { BglSectionTypes = [0x2B, 0x30] });
-
-        Assert.Equal(CardTab.Assets, Assert.Single(Wall(w).Cards).Tab);
-    }
-
-    [Fact]
     public void A_scenery_card_with_no_or_unreadable_bgl_starts_on_landscapes()
     {
         var w = NewWorld();
-        w.Add(Scenery("no-sections") with { BglSectionTypes = [] });
-        w.Add(Scenery("unreadable") with { BglSectionTypes = [0x2B], UnreadableBglCount = 1 });
-        w.Add(Scenery("places") with { BglSectionTypes = [0x25] });
+        w.Add(Scenery("readable"));
+        w.Add(Scenery("unreadable") with { UnreadableBglCount = 1 });
 
         var board = Wall(w);
 
-        Assert.Equal(3, board.Cards.Count);
+        Assert.Equal(2, board.Cards.Count);
         Assert.All(board.Cards, c => Assert.Equal((Category.Scenery, CardTab.Landscapes), (c.Section, c.Tab)));
     }
 
@@ -293,7 +222,7 @@ public sealed class BoardLayoutTests
         Assert.Equal((Category.Other, CardTab.Other), (card.Section, card.Tab));
     }
 
-    // ---- name, codes, image, tags, order ----
+    // ---- name, codes, image, order ----
 
     [Fact]
     public void A_card_is_named_after_its_first_package_unless_the_user_named_it()
@@ -365,37 +294,6 @@ public sealed class BoardLayoutTests
     }
 
     [Fact]
-    public void Tags_are_the_union_of_package_tags()
-    {
-        var w = NewWorld();
-        w.Add(Scenery("a1"), @"Europe\a1");
-        w.Add(Scenery("a2"), @"Europe\a2");
-        w.Add(Scenery("b1"), @"Asia\b1");
-        w.Add(Scenery("b2"), @"Asia\b2");
-        w.Group(Category.Scenery, CardTab.Landscapes, "a1", "b1");
-
-        var card = CardOf(Wall(w, place: false), "a1");
-
-        Assert.Equal(["Asia", "Europe"], card.Tags);
-        Assert.Equal(["Europe"], card.Packages.Single(p => p.Name.Value == "a1").Tags);
-    }
-
-    [Fact]
-    public void A_folder_keeps_its_tag_while_one_of_its_two_packages_is_not_found()
-    {
-        var w = NewWorld();
-        w.Add(Scenery("p1"), @"Europe\p1");
-        w.Add(Scenery("p2"), @"Europe\p2");
-        Wall(w);
-
-        w.Without("p2");
-        var board = BoardBuilder.Build(w.State, w.Input());
-
-        Assert.Equal(["Europe"], CardOf(board, "p1").Tags);
-        Assert.Equal(["Europe"], CardOf(board, "p2").Tags);
-    }
-
-    [Fact]
     public void Airports_by_first_icao_code_and_landscapes_by_name_in_any_input_order()
     {
         var w = NewWorld();
@@ -403,8 +301,8 @@ public sealed class BoardLayoutTests
         w.Add(Scenery("eham-x", ["EHAM"]));
         w.Add(Scenery("zulu-demo", ["FEFA", "FEGL"]));
         w.Add(Scenery("alpha-demo", ["FEFA", "FEGK"]));
-        w.Add(Scenery("b-land") with { BglSectionTypes = [] });
-        w.Add(Scenery("a-land") with { BglSectionTypes = [] });
+        w.Add(Scenery("b-land"));
+        w.Add(Scenery("a-land"));
 
         var board = Wall(w);
         var again = BoardBuilder.Build(w.State, w.Input());
@@ -458,7 +356,7 @@ public sealed class BoardLayoutTests
         Assert.Null(board.CardOf(new PackageKey(PackageKind.GsxProfile, new PackageName("eham-x"))));
     }
 
-    // ---- what a card shows (name, image, tags, order, marker) ----
+    // ---- what a card shows (name, image, order, marker) ----
 
     private static PackageContent Titled(PackageContent content, string title)
         => content with { Manifest = new Manifest(title, null, content.Manifest.ContentType, null, []) };
@@ -509,11 +407,6 @@ public sealed class BoardLayoutTests
         provider.Add(Titled(Aircraft("zz-prov", [("Cessna", null)]), "Zulu Cessna"));
         provider.Add(Titled(Aircraft("aa-liv", [("Cessna_Red", "Cessna")]), "Alpha Livery"));
         Assert.Equal("Zulu Cessna", NameOfAircraftCard(provider, "zz-prov", "aa-liv"));
-
-        var lockedBase = NewWorld();
-        lockedBase.Fixed(Titled(Aircraft("fx-base", [("Cessna", null)], source: PackageSource.Community), "Fixed Base"));
-        lockedBase.Add(Titled(Aircraft("aa-liv", [("Cessna_Red", "Cessna")]), "Alpha Livery"));
-        Assert.Equal("Fixed Base", NameOfAircraftCard(lockedBase, "fx-base", "aa-liv"));
 
         var builtIn = NewWorld();
         builtIn.SimManaged(Titled(Aircraft("Asobo_C152", [("C152", null)], source: PackageSource.SimManaged), "Asobo C152"));
@@ -571,15 +464,13 @@ public sealed class BoardLayoutTests
         var board = Wall(w);
         var card = CardOf(board, "c152");
 
-        Assert.Equal(["C152", "C172", "Cessna"], card.Tags);
         Assert.Equal(["C152", "C172"], card.TypeDesignators);
-        Assert.Equal(["Europe"], CardOf(board, "eham-x").Tags);
         Assert.Empty(CardOf(board, "eham-x").TypeDesignators);
 
-        // A Not found Package keeps its designators and tags from its memo.
+        // A Not found Package keeps its designators from its memo.
         w.Without("c172");
         var after = CardOf(BoardBuilder.Build(w.State, w.Input()), "c152");
-        Assert.Equal(["C152", "C172", "Cessna"], after.Tags);
+        Assert.Equal(["C152", "C172"], after.TypeDesignators);
     }
 
     [Fact]
@@ -706,7 +597,6 @@ public sealed class BoardLayoutTests
 
         var card = Assert.Single(board.Cards);
         Assert.Equal((Category.Scenery, CardTab.Landscapes), (card.Section, card.Tab));
-        Assert.Empty(board.NotShown);
         Assert.Equal(1, board.Banner.Provisional);
     }
 
@@ -721,7 +611,6 @@ public sealed class BoardLayoutTests
         var board = Wall(w, place: false);
 
         Assert.Equal("sc-x", Assert.Single(board.Cards).Packages.Single().Name.Value);
-        Assert.Empty(board.NotShown);
     }
 
     [Fact]
@@ -735,31 +624,6 @@ public sealed class BoardLayoutTests
 
         Assert.Empty(w.State.Cards);
         Assert.Equal(PackageKey.Folder(new PackageName("eham-x")), Assert.Single(board.Cards).ProvisionalPackage);
-    }
-
-    [Fact]
-    public void A_contentless_fixed_community_folder_builds_a_board_under_without_content()
-    {
-        var w = NewWorld();
-        w.Fixed(Scenery("fx-bare", ["EHAM"]));
-        var full = w.Input(scanComplete: false);
-
-        var board = BoardBuilder.Build(w.State, BoardInput.WithoutContent(full.Index, full.Community).Reanalyze(w.State));
-
-        Assert.Equal(PackageKey.Folder(new PackageName("fx-bare")), Assert.Single(board.Cards).ProvisionalPackage);
-    }
-
-    [Fact]
-    public void A_contentless_fixed_community_folder_after_a_failed_read_builds_a_board()
-    {
-        var w = NewWorld();
-        w.Fixed(Scenery("fx-failed", ["EHAM"]));
-        var read = w.Input();
-        var failed = read with { Contents = [], Failed = new HashSet<string>([PathNormalizer.Normalize(@"C:\Sim\Community\fx-failed")], StringComparer.OrdinalIgnoreCase) };
-
-        var board = BoardBuilder.Build(w.State, failed.Reanalyze(w.State));
-
-        Assert.Equal(PackageKey.Folder(new PackageName("fx-failed")), Assert.Single(board.Cards).ProvisionalPackage);
     }
 
     [Fact]

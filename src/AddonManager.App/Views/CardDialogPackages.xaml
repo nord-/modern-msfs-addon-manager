@@ -7,35 +7,56 @@
         <local:PresentToVisibilityConverter x:Key="Present" />
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
     </UserControl.Resources>
-    <!-- The card's Package rows other than GSX profiles; a locked row is dimmed. -->
-    <ItemsControl ItemsSource="{Binding Rows}">
-        <ItemsControl.ItemTemplate>
-            <DataTemplate>
-                <DockPanel Margin="0,0,0,12" Style="{StaticResource DimmedRow}">
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
-                        <ui:Button Content="Split" Icon="{ui:SymbolIcon ArrowSplit20}" Margin="0,0,8,0"
-                                   Command="{Binding DataContext.SplitCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                   CommandParameter="{Binding}"
-                                   Visibility="{Binding DataContext.CanSplit, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisibility}}" />
-                        <ui:Button Content="Remove"
-                                   Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                   CommandParameter="{Binding}" ToolTip="{Binding Reason}" ToolTipService.ShowOnDisabled="True"
-                                   Visibility="{Binding CanRemove, Converter={StaticResource BoolToVisibility}}" />
-                    </StackPanel>
-                    <StackPanel>
-                        <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                        <TextBlock Text="{Binding FolderName}" Opacity="0.8" />
-                        <TextBlock Text="{Binding Path}" Opacity="0.8" TextWrapping="Wrap" />
-                        <TextBlock Visibility="{Binding Credit, Converter={StaticResource Present}}"><Run Text="{Binding Credit.Creator, Mode=OneWay}" /><Run Text="{Binding Credit.VersionPart, Mode=OneWay}" Foreground="{StaticResource DimmedTextBrush}" /></TextBlock>
-                        <TextBlock Text="{Binding Library, StringFormat='Library: {0}'}" Opacity="0.8" TextWrapping="Wrap"
-                                   Visibility="{Binding Library, Converter={StaticResource Present}}" />
-                        <TextBlock Text="{Binding ActiveCopy, StringFormat='Active copy: {0}'}" Opacity="0.8" TextWrapping="Wrap"
-                                   Visibility="{Binding ActiveCopy, Converter={StaticResource Present}}" />
-                        <TextBlock Text="{Binding Reason}" Foreground="{StaticResource StatusAmberBrush}" TextWrapping="Wrap"
-                                   Visibility="{Binding Reason, Converter={StaticResource Present}}" />
-                    </StackPanel>
-                </DockPanel>
-            </DataTemplate>
-        </ItemsControl.ItemTemplate>
-    </ItemsControl>
+    <StackPanel>
+        <!-- The card's Package rows other than GSX profiles; a locked row is dimmed. -->
+        <ItemsControl ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <DockPanel Margin="0,0,0,12" Style="{StaticResource DimmedRow}">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
+                            <ui:Button Content="Split" Icon="{ui:SymbolIcon ArrowSplit20}" Margin="0,0,8,0"
+                                       Command="{Binding DataContext.SplitCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                       CommandParameter="{Binding}"
+                                       Visibility="{Binding DataContext.CanSplit, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisibility}}" />
+                            <ui:Button Content="Remove"
+                                       Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                       CommandParameter="{Binding}" ToolTip="{Binding Reason}" ToolTipService.ShowOnDisabled="True"
+                                       Visibility="{Binding CanRemove, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding FolderName}" Opacity="0.8" />
+                            <TextBlock Text="{Binding Path}" Opacity="0.8" TextWrapping="Wrap" />
+                            <TextBlock Visibility="{Binding Credit, Converter={StaticResource Present}}"><Run Text="{Binding Credit.Creator, Mode=OneWay}" /><Run Text="{Binding Credit.VersionPart, Mode=OneWay}" Foreground="{StaticResource DimmedTextBrush}" /></TextBlock>
+                            <TextBlock Text="{Binding ActiveCopy, StringFormat='Active copy: {0}'}" Opacity="0.8" TextWrapping="Wrap"
+                                       Visibility="{Binding ActiveCopy, Converter={StaticResource Present}}" />
+                            <TextBlock Text="{Binding Reason}" Foreground="{StaticResource StatusAmberBrush}" TextWrapping="Wrap"
+                                       Visibility="{Binding Reason, Converter={StaticResource Present}}" />
+                        </StackPanel>
+                    </DockPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- The built-in parts follow the Package rows: dimmed, with the lock icon and the MARKETPLACE pill. -->
+        <ItemsControl ItemsSource="{Binding BuiltIns}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <DockPanel Opacity="0.5" Margin="0,0,0,12">
+                        <ui:SymbolIcon DockPanel.Dock="Left" Symbol="LockClosed16" VerticalAlignment="Top" Margin="0,2,8,0" />
+                        <StackPanel>
+                            <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <WrapPanel>
+                                <TextBlock Text="{Binding Package}" Opacity="0.8" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                <Border Style="{StaticResource PillStyle}" Background="{StaticResource SourceBlueBrush}" Margin="8,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="MARKETPLACE" />
+                                </Border>
+                            </WrapPanel>
+                            <TextBlock Visibility="{Binding Credit, Converter={StaticResource Present}}"><Run Text="{Binding Credit.Creator, Mode=OneWay}" /><Run Text="{Binding Credit.VersionPart, Mode=OneWay}" Foreground="{StaticResource DimmedTextBrush}" /></TextBlock>
+                        </StackPanel>
+                    </DockPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
 </UserControl>

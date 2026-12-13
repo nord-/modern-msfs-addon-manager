@@ -4,8 +4,7 @@ using AddonManager.Core.Packages;
 namespace AddonManager.App.Session;
 
 /// <summary>
-/// Names a card across boards: a stored card by its id, a provisional card by its Package. A provisional card becomes a stored card at the
-/// next settled scan, so a reference taken from the old board still finds it on the new one.
+/// Names a card across the boards a card change publishes: a stored card by its id, a provisional card by its Package.
 /// </summary>
 public sealed record CardRef(long? Id, PackageKey? Package)
 {

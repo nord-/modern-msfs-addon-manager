@@ -2,7 +2,7 @@
 
 A modern addon manager for Microsoft Flight Simulator 2020, built with .NET.
 
-> **Status:** in development. The link engine, the content scan and the card wall are done, as a headless engine with a command-line tool. The app turns cards on and off and removes Packages that are gone; changes made in Community outside the app are adopted silently, and nothing changes while MSFS runs. Every card has a switch, and the app has a new look after BOB Dispatcher. Cards can be renamed, given an image and ICAO codes, split and merged, and dragged to another tab or section, and the card dialog shows the GSX profiles of an Airport (read-only). Settings adds and removes Libraries per menu section and shows how many Community links they cover. The design is in the [MVP spec](docs/superpowers/specs/2026-10-25-mvp-design.md), and [ANALYS.md](ANALYS.md) (Swedish) holds the analysis and decisions.
+> **Status:** in development. The link engine, the content scan and the card wall are done, as a headless engine with a command-line tool. The app turns cards on and off and removes Packages that are gone; changes made in Community outside the app are adopted silently, and nothing changes while MSFS runs. The app scans your Libraries at startup, on F5 and after you add or remove a Library, and shows "Scanning…" until the scan is complete; nothing watches your folders in the background. Every card has a switch, and the app has a new look after BOB Dispatcher. Cards can be renamed, given an image and ICAO codes, split and merged, and dragged to another tab or section, and the card dialog shows the GSX profiles of an Airport (read-only). Settings adds and removes Libraries per menu section. The app is being reworked (issue #35) to make it smaller and simpler; the design is in the [rework spec](docs/superpowers/specs/2026-12-08-rework-design.md), which replaces the [MVP spec](docs/superpowers/specs/2026-10-25-mvp-design.md), and [ANALYS.md](ANALYS.md) (Swedish) holds the analysis and decisions.
 
 ## Running the app
 
@@ -10,7 +10,7 @@ Run it with `dotnet run --project src/AddonManager.App`. On first start the app 
 
 ## Command-line tool
 
-`src/AddonManager.Cli` is a developer tool for checking the engine against a real installation: `status`, `scan`, `cards` and `export-content`. Each command uses the Packages root you picked in the app when one is stored. `cards` follows Community in memory, so its lights match the app's, and it saves no user data.
+`src/AddonManager.Cli` is a developer tool for checking the engine against a real installation: `status`, `scan`, `cards` and `export-content`. Each command uses the Packages root you picked in the app when one is stored. `cards` follows Community in memory, so it gives the same card states as the app, and it saves no user data.
 
 ## Goals
 

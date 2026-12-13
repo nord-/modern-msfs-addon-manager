@@ -19,7 +19,6 @@ public sealed class SqliteScanCacheTests : IDisposable
             new ChangeMarker(123, 456, 789, 1011),
             new Manifest(title, "Acme", "SCENERY", "1.2.3", ["dep-one", "dep-two"]),
             true,
-            [1u, 3u, 42u],
             2,
             [
                 new AirportRecord(Code("ESGG"), "Landvetter", new GeoPoint(57.66, 12.28)),
@@ -81,30 +80,6 @@ public sealed class SqliteScanCacheTests : IDisposable
 
         using var reopened = UserDataDatabase.Open(DbFile);
         Assert.Equal("C152", new SqliteScanCache(reopened).LoadAll().Single().AircraftConfigs.Single().TypeDesignator);
-    }
-
-    [Fact]
-    public void Gsx_files_round_trip()
-    {
-        var content = Sample() with { GsxFiles = [@"GSX\essa-orbx.py", @"GSX\essa-x.ini"] };
-        using (var db = UserDataDatabase.Open(DbFile))
-        {
-            new SqliteScanCache(db).Upsert([content]);
-        }
-
-        using var reopened = UserDataDatabase.Open(DbFile);
-        Assert.Equal(content.GsxFiles, new SqliteScanCache(reopened).LoadAll().Single().GsxFiles);
-    }
-
-    [Fact]
-    public void A_row_without_gsx_files_loads_with_an_empty_list()
-    {
-        using var db = UserDataDatabase.Open(DbFile);
-        var cache = new SqliteScanCache(db);
-        cache.Upsert([Sample() with { GsxFiles = ["a.ini"] }]);
-        Exec(db, "UPDATE scan_package SET content = json_remove(content, '$.GsxFiles')");
-
-        Assert.Empty(Assert.Single(cache.LoadAll()).GsxFiles);
     }
 
     [Fact]
@@ -216,8 +191,6 @@ public sealed class SqliteScanCacheTests : IDisposable
     [InlineData("UPDATE scan_package SET content = json_set(content, '$.AircraftConfigs', json('[null]'))")]
     [InlineData("UPDATE scan_package SET content = json_set(content, '$.AirplaneFolders', json('[null]'))")]
     [InlineData("UPDATE scan_package SET content = json_set(content, '$.Manifest.Dependencies', json('[null]'))")]
-    [InlineData("UPDATE scan_package SET content = json_set(content, '$.GsxFiles', json('null'))")]
-    [InlineData("UPDATE scan_package SET content = json_set(content, '$.GsxFiles', json('[null]'))")]
     public void Row_that_is_not_valid_content_rebuilds_the_cache(string sql)
     {
         using var db = UserDataDatabase.Open(DbFile);

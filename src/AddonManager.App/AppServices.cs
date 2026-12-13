@@ -19,15 +19,11 @@ public sealed record AppLinks(ChangeApplier Applier, SyncCoordinator Sync, Packa
 /// </summary>
 public sealed class AppServices : IDisposable
 {
-    /// <summary>How long the content watcher waits after the last file event before it reports (D8).</summary>
-    public static readonly TimeSpan WatchQuietPeriod = TimeSpan.FromSeconds(2);
-
     private AppServices(UserDataDatabase database, IUserStateStore store, UserState state)
     {
         Database = database;
         Store = store;
         State = state;
-        CreateWatcher = libraries => new ContentWatcher(Paths!.CommunityPath, libraries, WatchQuietPeriod, GsxFolder);
     }
 
     public UserDataDatabase Database { get; }
@@ -39,8 +35,6 @@ public sealed class AppServices : IDisposable
 
     public SimPaths? Paths { get; private set; }
 
-    public string? GsxFolder { get; private set; }
-
     public ScanService? Scans { get; private set; }
 
     /// <summary>The write path, composed by <c>UseSim</c> from the current <see cref="Store"/> and <see cref="Sim"/>; null before it.</summary>
@@ -51,9 +45,6 @@ public sealed class AppServices : IDisposable
 
     /// <summary>Creates the link writer for <c>ChangeApplier</c>; tests set it before <c>UseSim</c> to make a link change fail.</summary>
     internal Func<ILinkFileSystem> LinkFileSystem { get; set; } = () => new JunctionFileSystem();
-
-    /// <summary>Creates the content watcher for the given Library paths; tests replace it.</summary>
-    internal Func<IReadOnlyList<string>, IContentWatcher> CreateWatcher { get; set; }
 
     /// <summary>Wraps the scan cache in <c>UseSim</c>; tests set it to hold a run before its discovery.</summary>
     internal Func<IScanCache, IScanCache> WrapCache { get; set; } = c => c;
@@ -82,7 +73,6 @@ public sealed class AppServices : IDisposable
         var scans = new ScanService(reader, WrapCache(new SqliteScanCache(Database)), paths.CommunityPath, new OfficialPackages(paths.OfficialPath), gsxFolder);
         Scans?.Dispose();
         Paths = paths;
-        GsxFolder = gsxFolder;
         Scans = scans;
 
         var community = new CommunityReader(paths.CommunityPath);

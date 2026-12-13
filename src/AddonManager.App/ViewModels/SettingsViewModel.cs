@@ -6,14 +6,13 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AddonManager.App.ViewModels;
 
-/// <summary>Settings: the Libraries per section, added and removed through the session, and the link coverage.</summary>
+/// <summary>Settings: the Libraries per section, added and removed through the session.</summary>
 public sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly IAppSession session;
     private readonly Action<Action> post;
     private readonly Func<string?> pickFolder;
     private IReadOnlyList<LibraryRoot>? lastLibraries;
-    private object? lastCoverage;
     private int queued;
 
     [ObservableProperty]
@@ -34,23 +33,6 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private string databaseFile = "";
-
-    [ObservableProperty]
-    private string? coverage;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasNotCovered))]
-    private IReadOnlyList<string> notCovered = [];
-
-    /// <summary>Whether the "Not covered" list has entries; a view binds its visibility to this, not to the list's Count.</summary>
-    public bool HasNotCovered => NotCovered.Count > 0;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasNotCounted))]
-    private IReadOnlyList<string> notCounted = [];
-
-    /// <summary>Whether the "Not counted" list has entries; a view binds its visibility to this, not to the list's Count.</summary>
-    public bool HasNotCounted => NotCounted.Count > 0;
 
     public SettingsViewModel(IAppSession session, Action<Action> post, Func<string?> pickFolder)
     {
@@ -104,31 +86,15 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     private void Apply(SessionView view)
     {
-        var librariesChanged = !ReferenceEquals(view.Libraries, lastLibraries);
-        var coverageChanged = !ReferenceEquals(view.Coverage, lastCoverage);
-        if (!librariesChanged && !coverageChanged)
+        if (ReferenceEquals(view.Libraries, lastLibraries))
             return;
 
         lastLibraries = view.Libraries;
-        lastCoverage = view.Coverage;
         Scenery = Folders(view.Libraries, Category.Scenery);
         Aircraft = Folders(view.Libraries, Category.Aircraft);
         Other = Folders(view.Libraries, Category.Other);
         PackagesRoot = session.Paths?.PackagesPath;
         DatabaseFile = session.DatabaseFile;
-        if (view.Coverage is { } report)
-        {
-            var text = CoverageText.From(report);
-            Coverage = text.Summary;
-            NotCovered = text.NotCovered;
-            NotCounted = text.NotCounted;
-        }
-        else
-        {
-            Coverage = null;
-            NotCovered = [];
-            NotCounted = [];
-        }
     }
 
     private static IReadOnlyList<string> Folders(IReadOnlyList<LibraryRoot> libraries, Category section)

@@ -7,7 +7,6 @@ public sealed record ContentAnalysis(
     IReadOnlyDictionary<string, Category> Categories,
     IReadOnlyList<AirportLink> AirportLinks,
     IReadOnlyDictionary<AirportCode, Airport> Airports,
-    IReadOnlyList<BuiltInReplacement> ReplacesBuiltIn,
     AircraftIndex Aircraft,
     IReadOnlyList<PackageContent> Excluded);
 
@@ -20,13 +19,12 @@ public static class ContentAnalyzer
     /// </summary>
     public static ContentAnalysis Analyze(
         IReadOnlyList<PackageContent> contents,
-        ContentSettings settings,
         AirportLinkOverrides? overrides = null,
         IReadOnlyList<AirportRecord>? remembered = null)
     {
         var aircraft = AircraftIndex.Build(contents);
-        var links = AirportLinker.Link(contents, settings, overrides ?? AirportLinkOverrides.None, remembered);
-        var airports = AirportCatalog.Build(contents, links, settings, remembered);
+        var links = AirportLinker.Link(contents, overrides ?? AirportLinkOverrides.None, remembered);
+        var airports = AirportCatalog.Build(contents, links, remembered);
 
         var categories = new Dictionary<string, Category>(StringComparer.OrdinalIgnoreCase);
         foreach (var c in contents)
@@ -35,11 +33,11 @@ public static class ContentAnalyzer
         }
 
         var excluded = contents
-            .Where(c => c.UsableAirports().Count > 0 && AirportLinker.IsExcluded(c, settings))
+            .Where(c => c.UsableAirports().Count > 0 && AirportLinker.IsExcluded(c))
             .OrderBy(c => c.Name.Value, StringComparer.OrdinalIgnoreCase)
             .ThenBy(c => c.Path, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        return new ContentAnalysis(categories, links, airports, AirportCatalog.ReplacesBuiltIn(contents, links, airports, settings), aircraft, excluded);
+        return new ContentAnalysis(categories, links, airports, aircraft, excluded);
     }
 }

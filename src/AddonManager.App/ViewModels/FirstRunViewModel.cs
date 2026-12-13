@@ -8,7 +8,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AddonManager.App.ViewModels;
 
-/// <summary>The first-run screen: pick the Packages root when it is unknown, add Library folders per section, see the link coverage, press Start.</summary>
+/// <summary>The first-run screen: pick the Packages root when it is unknown, add Library folders per section, press Start.</summary>
 public sealed partial class FirstRunViewModel : ObservableObject
 {
     private readonly IAppSession session;
@@ -30,32 +30,15 @@ public sealed partial class FirstRunViewModel : ObservableObject
     [ObservableProperty]
     private string? startError;
 
-    [ObservableProperty]
-    private string? coverage;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasNotCovered))]
-    private IReadOnlyList<string> notCovered = [];
-
-    /// <summary>Whether the "Not covered" list has entries; a view binds its visibility to this, not to the list's Count.</summary>
-    public bool HasNotCovered => NotCovered.Count > 0;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasNotCounted))]
-    private IReadOnlyList<string> notCounted = [];
-
-    /// <summary>Whether the "Not counted" list has entries; a view binds its visibility to this, not to the list's Count.</summary>
-    public bool HasNotCounted => NotCounted.Count > 0;
-
     public FirstRunViewModel(IAppSession session, Action<Action> post, Func<string?> pickFolder)
     {
         this.session = session;
         this.post = post;
         this.pickFolder = pickFolder;
 
-        Scenery.CollectionChanged += (_, _) => FoldersChanged();
-        Aircraft.CollectionChanged += (_, _) => FoldersChanged();
-        Other.CollectionChanged += (_, _) => FoldersChanged();
+        Scenery.CollectionChanged += (_, _) => StartCommand.NotifyCanExecuteChanged();
+        Aircraft.CollectionChanged += (_, _) => StartCommand.NotifyCanExecuteChanged();
+        Other.CollectionChanged += (_, _) => StartCommand.NotifyCanExecuteChanged();
 
         session.Changed += OnSessionChanged;
         Apply(session.Current);
@@ -66,8 +49,6 @@ public sealed partial class FirstRunViewModel : ObservableObject
     public ObservableCollection<string> Aircraft { get; } = [];
 
     public ObservableCollection<string> Other { get; } = [];
-
-    public string Explanation => "Packages in folders you don't add stay External and are shown locked. A folder another tool also links from, such as Orbx Central's download folder, can be added and switched from both.";
 
     [RelayCommand]
     private void PickPackagesRoot()
@@ -143,7 +124,6 @@ public sealed partial class FirstRunViewModel : ObservableObject
         if (refusal is not null || section.Any(f => PathNormalizer.AreEqual(f, folder)))
             return;
 
-        // The ordered list is appended first: the collection's change notification recomputes from it.
         additions.Add((folder, category));
         section.Add(folder);
     }
@@ -164,28 +144,6 @@ public sealed partial class FirstRunViewModel : ObservableObject
 
     private IReadOnlyList<LibraryRoot> Combined() => FirstRunLibraries.Combine(additions);
 
-    private void FoldersChanged()
-    {
-        StartCommand.NotifyCanExecuteChanged();
-        Recompute();
-    }
-
-    private void Recompute()
-    {
-        if (NeedsPackagesRoot || session.Current.Phase != SessionPhase.FirstRun)
-        {
-            Coverage = null;
-            NotCovered = [];
-            NotCounted = [];
-            return;
-        }
-
-        var text = CoverageText.From(LinkCoverage.Measure(session.ReadCommunity(), Combined()));
-        Coverage = text.Summary;
-        NotCovered = text.NotCovered;
-        NotCounted = text.NotCounted;
-    }
-
     private void OnSessionChanged(SessionView _)
     {
         // Reads session.Current on the UI thread, never the event's argument; the flag is cleared before the read so a later event posts again.
@@ -203,6 +161,5 @@ public sealed partial class FirstRunViewModel : ObservableObject
     {
         NeedsPackagesRoot = view.Phase == SessionPhase.NeedsPackagesRoot;
         StartError = view.Error;
-        Recompute();
     }
 }

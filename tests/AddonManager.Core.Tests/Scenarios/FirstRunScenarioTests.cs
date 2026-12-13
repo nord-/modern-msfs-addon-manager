@@ -1,5 +1,4 @@
 using AddonManager.Core.Community;
-using AddonManager.Core.FirstRun;
 using AddonManager.Core.Packages;
 
 namespace AddonManager.Core.Tests.Scenarios;
@@ -22,15 +21,6 @@ public class FirstRunScenarioTests
 
     private string? CommunityTarget(string name)
         => f.Community.SingleOrDefault(e => string.Equals(e.Name, name, StringComparison.OrdinalIgnoreCase))?.Target;
-
-    [Fact]
-    public void Coverage_of_the_real_community_with_addons_and_orbx_registered()
-    {
-        var report = LinkCoverage.Measure(f.Community, [new(@"C:\Sim\Addons", LibraryRoot.AllSections), new(@"C:\Sim\Orbx Library\msfs", LibraryRoot.AllSections)]);
-
-        Assert.Equal((87, 91), (report.Covered, report.Counted));   // the 4 Neofly junctions are not covered
-        Assert.Equal(7, report.NotCounted.Count);                    // 4 FSDT junctions + 3 SayIntentions symlinks (one broken)
-    }
 
     [Fact]
     public void Classifies_the_real_community()

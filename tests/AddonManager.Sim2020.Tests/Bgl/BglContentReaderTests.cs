@@ -29,7 +29,6 @@ public class BglContentReaderTests
         Assert.Equal(52.31, eham.Position!.Value.Latitude, 1);
         Assert.Equal(4.76, eham.Position!.Value.Longitude, 1);
         Assert.Equal("Schiphol", eham.Name);
-        Assert.Contains(0x03u, scan.SectionTypes);
     }
 
     [Fact]

@@ -9,36 +9,25 @@ A folder with a `manifest.json`, or a GSX profile file. A folder Package is the 
 _Avoid_: Addon, Mod
 
 **Card**:
-The app's group of Packages that belong together, such as all Packages for one Airport or one aircraft. A Package belongs to at most one card. On the card wall it shows an image, the ICAO code and Airport name or the card's name, and a light for its state: red Off, yellow Mixed, green On, or grey with a lock when Locked; its Packages are listed in the card's dialog. Scenery, Aircraft and Other cards are different kinds: only Scenery cards have ICAO codes, and cards are merged only within one menu section. A Package can be split off a card onto a card of its own.
+The app's group of Packages that belong together, such as all Packages for one Airport or one aircraft. A Package belongs to at most one card. On the card wall it shows an image, the ICAO code and Airport name or the card's name, its creator and version, and a switch when anything on it can be switched; its Packages are listed in the card's dialog. Scenery, Aircraft and Other cards are different kinds: only Scenery cards have ICAO codes, and cards are merged only within one menu section. A Package can be split off a card onto a card of its own.
 _Avoid_: Addon, bundle, group, product, tile
 
 **Provisional card**:
 The card of a Package that has no card yet, shown until a completed scan has read it. It offers on/off only and is never stored.
 
-**Not shown**:
-A Package that a completed scan has read but that has no card, because no Library registered for its menu section holds it. It is listed in Settings, where the user can give it a card.
-
 **Not found**:
 A Package whose Library answers but whose folder is gone. It keeps its card and all its user data until the user removes it.
 
 **Built-in part**:
-A part of a card that comes from the sim itself: a built-in Airport, or a Sim-managed aircraft base, livery or attached part of the card's aircraft. It is computed on every analysis, never stored, shown dimmed in the dialog and not counted towards the card's state.
-
-**Tag**:
-A label on a Package taken from the folders between its Library root and the Package, such as "Europe". A card has the tags of all its Packages; an Aircraft card also shows its Type designators as tags.
-_Avoid_: Catalog, folder, group
+A part of a card that comes from the sim itself: a built-in Airport, or a Sim-managed aircraft base, livery or attached part of the card's aircraft. It is computed on every analysis, never stored, shown dimmed after the Packages in the dialog and not counted towards the card's state.
 
 **Uses**:
-A relation from one card to another it needs but doesn't contain, such as an Airport using an Asset pack. Not in the MVP.
+A relation from one card to another it needs but doesn't contain. Not in the MVP.
 _Avoid_: Contains, includes
 
 **Mixed**:
 The displayed state of a card when some of its Packages are on and others are off.
 _Avoid_: Partial
-
-**Asset pack**:
-A Package of shared objects or models that other cards use, such as an object library. It places nothing in the world itself.
-_Avoid_: Library, model library, object library
 
 ## Where Packages live
 
@@ -49,14 +38,8 @@ _Avoid_: Addon folder, repository, store, Library type
 **Library not found**:
 A registered Library whose root doesn't answer, such as an unplugged drive. Nothing changes while it is gone: its Packages keep their cards, choices and links.
 
-**Shipped profile**:
-A GSX profile (`.ini`, with the `.py` files of its ICAO code in the same folder) that a scenery Package carries inside its own folder. It is part of that Package, not a Package of its own, never counts for the Airport's GSX status, and can be copied into the GSX folder.
-
 **Two profiles**:
-The GSX status of an Airport that has two or more active profiles in the GSX folder for its ICAO code. The card gets one warning per such ICAO code.
-
-**GSX files not recognised**:
-Files in the GSX folder that the app can't tie to an Airport: no ICAO code in the name, or an unknown 3-character ICAO code. They are listed, never made Packages.
+The GSX status of an Airport that has two or more `.ini` profiles in the GSX folder for its ICAO code. The card's GSX pill is amber.
 
 **Community**:
 The sim's Community folder. A Package is loaded from here when an entry in Community points to it.
@@ -68,16 +51,16 @@ _Avoid_: Built-in package, official package (official is only one kind)
 ## Community entries
 
 **Following Community**:
-The app's reading of Community at each scan run (startup, a watcher change, F5). It takes Community's current state into memory, so the switches and cards match what the sim will load, without changing any link. The caller saves the result.
+The app's reading of Community at each scan run (startup, F5 and a Library change). It takes Community's current state into memory, so the switches and cards match what the sim will load, without changing any link. The caller saves the result.
 
 **Managed entry**:
 A junction or symlink in Community that points to a Package in a registered Library. The app can create and remove it.
 
 **External entry**:
-A link in Community that points outside every registered Library, or to a Library Package under another name.
+A link in Community that points outside every registered Library, or to a Library Package under another name. It never becomes a card.
 
 **Fixed entry**:
-A real folder in Community that is a Package. It is always on and the app never touches it.
+A real folder in Community that is a Package. It is always on, never becomes a card, and the app never touches it.
 
 **Ignored entry**:
 A folder in Community, or the target of a link, that isn't a Package. The sim ignores it.
@@ -120,23 +103,20 @@ An Airport known only from the sim's generic airport or navigation data, with no
 A Scenery card whose Packages belong to an Airport.
 
 **Landscape**:
-A Scenery card that belongs to no Airport and isn't an Asset pack, such as mesh, landmarks, regions or photo scenery.
+A Scenery card that belongs to no Airport, such as mesh, landmarks, regions or photo scenery.
 _Avoid_: Scenery (as a type), area, regional scenery
 
 **Container**:
 The identity of an aircraft in the sim: the folder name under `SimObjects\Airplanes` that holds its `aircraft.cfg`. Aircraft cards are grouped by Container.
 
 **Type designator**:
-The aircraft's ICAO type from `icao_type_designator` in its `aircraft.cfg`, such as `C152`. Shown as a tag on the Aircraft card; it never decides grouping.
+The aircraft's ICAO type from `icao_type_designator` in its `aircraft.cfg`, such as `C152`. It never decides grouping.
 
 **Livery**:
 An Aircraft Package that repaints an aircraft provided by another Package.
 
 **Mod**:
 A Library Package that provides a Container that a Sim-managed package, a Fixed entry or an External entry also provides.
-
-**Duplicate package**:
-The same Package name both in Community and in the sim's Official folder.
 
 **Duplicate copy**:
 The same Package name present more than once across the Libraries, where at most one copy can be linked into Community.

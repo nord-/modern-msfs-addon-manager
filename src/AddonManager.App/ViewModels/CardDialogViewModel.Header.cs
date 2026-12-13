@@ -207,16 +207,13 @@ public sealed partial class CardDialogViewModel
 
     private Task RemoveCodeAsync(AirportCode code) => SendAsync(() => session.RemoveCodeAsync(cardRef, code));
 
-    /// <summary>Loads the card's image again on every board, so a file that is gone shows the placeholder, and rebuilds the image menu:
-    /// a file the user chose comes first (named by its file name), then each Package thumbnail.</summary>
+    /// <summary>Loads the card's image again on every board, so a file that is gone shows the placeholder, and rebuilds the image menu
+    /// from the Package thumbnails.</summary>
     private void RefreshImages()
     {
         Tab = card.Tab;
         _ = LoadImageAsync(card.ImagePath);
-        var thumbnails = card.Packages.Where(p => p.ThumbnailPath is not null).Select(p => new ImageChoice(p.DisplayName, p.ThumbnailPath!)).ToList();
-        if (card.ImagePath is { } chosen && !thumbnails.Any(t => string.Equals(t.Path, chosen, StringComparison.OrdinalIgnoreCase)))
-            thumbnails.Insert(0, new ImageChoice(System.IO.Path.GetFileName(chosen), chosen));
-        ImageChoices = thumbnails;
+        ImageChoices = [.. card.Packages.Where(p => p.ThumbnailPath is not null).Select(p => new ImageChoice(p.DisplayName, p.ThumbnailPath!))];
         foreach (var choice in ImageChoices)
             _ = LoadChoiceAsync(choice);
     }

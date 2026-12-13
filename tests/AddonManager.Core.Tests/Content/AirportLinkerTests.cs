@@ -6,11 +6,9 @@ namespace AddonManager.Core.Tests.Content;
 
 public class AirportLinkerTests
 {
-    private readonly ContentSettings settings = new();
+    private static IReadOnlyList<AirportLink> Link(params PackageContent[] contents) => AirportLinker.Link(contents, AirportLinkOverrides.None);
 
-    private IReadOnlyList<AirportLink> Link(params PackageContent[] contents) => AirportLinker.Link(contents, settings, AirportLinkOverrides.None);
-
-    private IReadOnlyList<AirportLink> Link(AirportLinkOverrides overrides, params PackageContent[] contents) => AirportLinker.Link(contents, settings, overrides);
+    private static IReadOnlyList<AirportLink> Link(AirportLinkOverrides overrides, params PackageContent[] contents) => AirportLinker.Link(contents, overrides);
 
     private static string[] Codes(IEnumerable<AirportLink> links) => links.Select(l => l.Code.Value).ToArray();
 
@@ -23,13 +21,8 @@ public class AirportLinkerTests
         => Assert.Equal(["EHAM"], Codes(Link(Scenery("brickbybrickdesign-airport-eham-amsterdam", records: ["EHAM"]))));
 
     [Fact]
-    public void More_than_threshold_codes_exclude_the_package_unless_opted_in()
-    {
-        var nav = Scenery("fs-base-nav", records: Many(11), source: PackageSource.SimManaged);
-        Assert.Empty(Link(nav));
-        settings.OptedIn.Add(nav.Name);
-        Assert.Equal(11, Link(nav).Count);
-    }
+    public void More_than_threshold_codes_exclude_the_package()
+        => Assert.Empty(Link(Scenery("fs-base-nav", records: Many(11), source: PackageSource.SimManaged)));
 
     [Fact]
     public void Exactly_threshold_codes_are_counted()
@@ -38,16 +31,6 @@ public class AirportLinkerTests
     [Fact]
     public void Voloport_and_neofly_records_are_excluded()
         => Assert.Empty(Link(Scenery("microsoft-airport-voloport", records: ["VOLC1", "VOLC2"]), Scenery("neofly-neofly-cargo", records: ["NEOF2"])));
-
-    [Fact]
-    public void Opted_in_pattern_package_is_linked()
-    {
-        var volo = Scenery("microsoft-airport-voloport", records: ["VOLC1"]);
-        settings.OptedIn.Add(volo.Name);
-        Assert.False(AirportLinker.IsExcluded(volo, settings));
-        Assert.False(AirportLinker.IsExcludedByPattern(volo, settings));
-        Assert.Equal(["VOLC1"], Codes(Link(volo)));
-    }
 
     [Theory]
     [InlineData("u60-u60", null, "U60")]
@@ -104,7 +87,7 @@ public class AirportLinkerTests
     public void Pattern_excluded_records_are_not_known_codes()
     {
         var volo = Scenery("microsoft-airport-voloport", records: ["VOLC1"], source: PackageSource.SimManaged);
-        Assert.DoesNotContain(Code("VOLC1"), AirportLinker.KnownCodes([volo], settings));
+        Assert.DoesNotContain(Code("VOLC1"), AirportLinker.KnownCodes([volo]));
         Assert.Empty(Link(volo, Scenery("volc1-vertiport", hasBgl: true)));
     }
 
@@ -116,8 +99,8 @@ public class AirportLinkerTests
         var contents = new[] { template, tokenBait };
 
         Assert.Empty(Link(template, tokenBait));
-        Assert.DoesNotContain(Code("ICAO"), AirportLinker.KnownCodes(contents, settings));
-        Assert.DoesNotContain(Code("ICAO"), AirportCatalog.Build(contents, Link(contents), settings).Keys);
+        Assert.DoesNotContain(Code("ICAO"), AirportLinker.KnownCodes(contents));
+        Assert.DoesNotContain(Code("ICAO"), AirportCatalog.Build(contents, Link(contents)).Keys);
     }
 
     [Fact]
@@ -126,12 +109,12 @@ public class AirportLinkerTests
         var island = Scenery("gulf-airport", fullRecords: [Rec("GULF", "Gulf", 0, 0.5)]);
 
         Assert.Equal(["GULF"], Codes(Link(island)));
-        Assert.Contains(Code("GULF"), AirportLinker.KnownCodes([island], settings));
+        Assert.Contains(Code("GULF"), AirportLinker.KnownCodes([island]));
     }
 
     [Fact]
     public void Threshold_excluded_records_are_known_codes()
-        => Assert.Contains(Code("K001"), AirportLinker.KnownCodes([Scenery("fs-base-nav", records: Many(11))], settings));
+        => Assert.Contains(Code("K001"), AirportLinker.KnownCodes([Scenery("fs-base-nav", records: Many(11))]));
 
     [Fact]
     public void Manual_links_win_over_removal_and_removal_drops_automatic_links()
@@ -206,14 +189,14 @@ public class AirportLinkerTests
     {
         var known = new HashSet<AirportCode> { Code("PACK"), Code("U60"), Code("EHAM") };
         var c = Scenery("my-u60-pack", title: "EHAM Pack");
-        var result = AirportLinker.TokenCandidates(c, settings, known).Select(t => (t.Source, t.Code.Value, t.Linked, t.Reason)).ToArray();
+        var result = AirportLinker.TokenCandidates(c, known).Select(t => (t.Source, t.Code.Value, t.Linked, t.Reason)).ToArray();
         Assert.Equal(
             [("name", "U60", false, "not leading"), ("name", "PACK", false, "stop word"), ("title", "EHAM", true, (string?)null), ("title", "PACK", false, "stop word")],
             result);
 
-        Assert.All(AirportLinker.TokenCandidates(Scenery("eham-x", source: PackageSource.SimManaged), settings, known), t => Assert.Equal("sim-managed", t.Reason));
-        Assert.All(AirportLinker.TokenCandidates(Scenery("eham-x", records: ["ABCD"]), settings, known), t => Assert.Equal("counted record", t.Reason));
-        Assert.All(AirportLinker.TokenCandidates(Scenery("eham-x", hasBgl: false), settings, known), t => Assert.Equal("not scenery", t.Reason));
-        Assert.All(AirportLinker.TokenCandidates(Scenery("eham-x", isAirTraffic: true), settings, known), t => Assert.Equal("air traffic", t.Reason));
+        Assert.All(AirportLinker.TokenCandidates(Scenery("eham-x", source: PackageSource.SimManaged), known), t => Assert.Equal("sim-managed", t.Reason));
+        Assert.All(AirportLinker.TokenCandidates(Scenery("eham-x", records: ["ABCD"]), known), t => Assert.Equal("counted record", t.Reason));
+        Assert.All(AirportLinker.TokenCandidates(Scenery("eham-x", hasBgl: false), known), t => Assert.Equal("not scenery", t.Reason));
+        Assert.All(AirportLinker.TokenCandidates(Scenery("eham-x", isAirTraffic: true), known), t => Assert.Equal("air traffic", t.Reason));
     }
 }

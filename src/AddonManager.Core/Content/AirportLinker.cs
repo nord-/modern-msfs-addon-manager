@@ -41,16 +41,15 @@ public static class AirportLinker
     /// <summary><paramref name="remembered"/> records count as known ICAO codes for the name token rule (spec 11).</summary>
     public static IReadOnlyList<AirportLink> Link(
         IReadOnlyList<PackageContent> contents,
-        ContentSettings settings,
         AirportLinkOverrides overrides,
         IReadOnlyList<AirportRecord>? remembered = null)
     {
-        var known = KnownCodes(contents, settings, remembered);
+        var known = KnownCodes(contents, remembered);
         var links = new List<AirportLink>();
         foreach (var content in contents)
         {
             var found = new Dictionary<AirportCode, AirportLinkReason>();
-            var excluded = IsExcluded(content, settings);
+            var excluded = IsExcluded(content);
             var counted = !excluded && content.UsableAirports().Count > 0;
 
             if (!excluded)
@@ -76,7 +75,7 @@ public static class AirportLinker
             }
             else
             {
-                foreach (var candidate in TokenCandidates(content, settings, known).Where(c => c.Linked))
+                foreach (var candidate in TokenCandidates(content, known).Where(c => c.Linked))
                 {
                     Add(found, candidate.Code, AirportLinkReason.Token);
                 }
@@ -108,16 +107,14 @@ public static class AirportLinker
             .ToList();
     }
 
-    /// <summary>More distinct codes than the threshold, or a pattern match, unless the Package is opted in (C4).</summary>
-    public static bool IsExcluded(PackageContent content, ContentSettings settings)
-        => !settings.OptedIn.Contains(content.Name)
-            && (content.UsableAirports().Select(a => a.Code).Distinct().Count() > settings.AirportThreshold || settings.MatchesExclusion(content.Name));
+    /// <summary>More distinct codes than <see cref="ContentSettings.MaxAirportCodes"/>, or a pattern match (C4).</summary>
+    public static bool IsExcluded(PackageContent content)
+        => content.UsableAirports().Select(a => a.Code).Distinct().Count() > ContentSettings.MaxAirportCodes || IsExcludedByPattern(content);
 
-    public static bool IsExcludedByPattern(PackageContent content, ContentSettings settings)
-        => !settings.OptedIn.Contains(content.Name) && settings.MatchesExclusion(content.Name);
+    public static bool IsExcludedByPattern(PackageContent content) => ContentSettings.MatchesExclusion(content.Name);
 
     /// <summary>Every ICAO code in any record except those of Packages excluded by pattern (C4), and every remembered record's.</summary>
-    public static IReadOnlySet<AirportCode> KnownCodes(IReadOnlyList<PackageContent> contents, ContentSettings settings, IReadOnlyList<AirportRecord>? remembered = null)
+    public static IReadOnlySet<AirportCode> KnownCodes(IReadOnlyList<PackageContent> contents, IReadOnlyList<AirportRecord>? remembered = null)
     {
         var known = new HashSet<AirportCode>();
         if (remembered is not null)
@@ -127,7 +124,7 @@ public static class AirportLinker
 
         foreach (var content in contents)
         {
-            if (content.UsableAirports().Count > 0 && !IsExcludedByPattern(content, settings))
+            if (content.UsableAirports().Count > 0 && !IsExcludedByPattern(content))
             {
                 known.UnionWith(content.UsableAirports().Select(a => a.Code));
             }
@@ -136,7 +133,7 @@ public static class AirportLinker
         return known;
     }
 
-    public static IReadOnlyList<TokenCandidate> TokenCandidates(PackageContent content, ContentSettings settings, IReadOnlySet<AirportCode> known)
+    public static IReadOnlyList<TokenCandidate> TokenCandidates(PackageContent content, IReadOnlySet<AirportCode> known)
     {
         string? packageReason = null;
         if (content.Source == PackageSource.SimManaged)
@@ -151,7 +148,7 @@ public static class AirportLinker
         {
             packageReason = "air traffic";
         }
-        else if (!IsExcluded(content, settings) && content.UsableAirports().Count > 0)
+        else if (!IsExcluded(content) && content.UsableAirports().Count > 0)
         {
             packageReason = "counted record";
         }
@@ -174,7 +171,7 @@ public static class AirportLinker
                 }
 
                 var reason = packageReason
-                    ?? (settings.IsStopWord(token) ? "stop word" : token.Length == MinCodeLength && !isFirst ? "not leading" : null);
+                    ?? (ContentSettings.IsStopWord(token) ? "stop word" : token.Length == MinCodeLength && !isFirst ? "not leading" : null);
                 result.Add(new TokenCandidate(source, code, reason is null, reason));
             }
         }

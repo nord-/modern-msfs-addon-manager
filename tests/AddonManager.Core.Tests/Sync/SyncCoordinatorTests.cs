@@ -36,7 +36,7 @@ public class SyncCoordinatorTests
         coordinator = new SyncCoordinator(applier, community, store);
     }
 
-    private static readonly Board NoBoard = new([], [], new Banner([], [], 0, 0, [], []));
+    private static readonly Board NoBoard = new([], new Banner(0, [], []));
 
     private bool StoredOn(PackageName name) => store.Load().IsOn(name);
 
@@ -147,55 +147,6 @@ public class SyncCoordinatorTests
         Assert.False(state.IsOn(Esgg));
         Assert.Equal(@"D:\Elsewhere\esgg", community.TargetOf("esgg"));
         Assert.Empty(fs.Calls);
-    }
-
-    [Fact]
-    public void Pending_from_a_previous_session_is_applied_once_at_start()
-    {
-        coordinator.Start(state, index);
-        SeedPending();
-
-        var reloaded = store.Load();
-        var o = coordinator.Start(reloaded, index);
-        coordinator.Start(store.Load(), index);
-
-        Assert.Equal([Pkg], o.Flushed!.Applied);
-        Assert.Single(fs.Calls);
-        Assert.Empty(store.Load().Pending);
-    }
-
-    [Fact]
-    public void Start_while_the_sim_runs_reports_pending_as_deferred()
-    {
-        coordinator.Start(state, index);
-        SeedPending();
-        sim.IsRunning = true;
-
-        var o = coordinator.Start(state, index);
-
-        Assert.True(o.Flushed!.Deferred);
-        Assert.Empty(fs.Calls);
-        Assert.Null(coordinator.Start(new UserState { Snapshot = [] }, index).Flushed);
-    }
-
-    [Fact]
-    public void Sim_exit_flushes_pending()
-    {
-        coordinator.Start(state, index);
-        SeedPending();
-
-        coordinator.OnSimExited(state, index);
-
-        Assert.Single(fs.Calls);
-        Assert.Empty(state.Pending);
-    }
-
-    /// <summary>Older data can hold a pending change; nothing creates one any more.</summary>
-    private void SeedPending()
-    {
-        state.SetOn(Pkg, true);
-        state.Pending.Add(Pkg);
-        store.Save(state);
     }
 
     private const string OldM = @"C:\Sim\Addons\m";
@@ -317,39 +268,6 @@ public class SyncCoordinatorTests
     }
 
     [Fact]
-    public void A_not_shown_package_that_is_off_with_a_stale_link_changes_nothing_at_any_discovery()
-    {
-        StaleLinkOf(on: false);
-        var board = new Board([], [new NotShownPackage(M, "m", null, Category.Scenery, false)], NoBoard.Banner);
-
-        var first = coordinator.Start(state, index, board);
-        sim.IsRunning = true;
-        var second = coordinator.Start(state, index, board);
-
-        foreach (var o in new[] { first, second })
-        {
-            Assert.Null(o.Repaired);
-            Assert.False(o.RepairsWaiting);
-        }
-        Assert.Empty(fs.Calls);
-        Assert.Equal(OldM, community.TargetOf("m"));
-        Assert.False(state.IsOn(M));
-        Assert.False(StoredOn(M));
-    }
-
-    [Fact]
-    public void A_not_shown_package_that_is_on_with_a_stale_link_is_repaired()
-    {
-        StaleLinkOf(on: true);
-        var board = new Board([], [new NotShownPackage(M, "m", null, Category.Scenery, true)], NoBoard.Banner);
-
-        var o = coordinator.Start(state, index, board);
-
-        Assert.Equal(M, Assert.Single(o.Repaired!.Applied));
-        Assert.True(PathNormalizer.AreEqual(mNew.Path, community.TargetOf("m")!));
-    }
-
-    [Fact]
     public void A_failed_repair_is_reported_and_tried_again()
     {
         StaleLinkOf(on: true);
@@ -464,13 +382,11 @@ public class SyncCoordinatorTests
     {
         var (bB, _, indexB) = StartedWithForeignLink();
         state.Packages[PB] = new PackageState(false, bB.Path);
-        state.Content.OptedIn.Add(PB);
 
         coordinator.RegisterLibrary(state, LibB);
         coordinator.Start(state, indexB);
 
         Assert.Equal(new PackageState(true, bB.Path), state.Packages[PB]);
-        Assert.Contains(PB, state.Content.OptedIn);
     }
 
     [Fact]
@@ -590,22 +506,6 @@ public class SyncCoordinatorTests
     }
 
     [Fact]
-    public void Start_after_registering_leaves_the_stale_entry_of_a_not_shown_off_package()
-    {
-        var (_, indexB) = StartedWithStaleLinkIntoNewFolder();
-        var board = new Board([], [new NotShownPackage(Esgg, "esgg", null, Category.Scenery, false)], NoBoard.Banner);
-
-        coordinator.RegisterLibrary(state, LibB);
-        var o = coordinator.Start(state, indexB, board);
-
-        Assert.Null(o.Repaired);
-        Assert.False(o.RepairsWaiting);
-        Assert.False(state.IsOn(Esgg));
-        Assert.Equal(@"C:\B\esgg", community.TargetOf("esgg"));
-        Assert.Empty(fs.Calls);
-    }
-
-    [Fact]
     public void Start_after_registering_leaves_a_stale_entry_while_the_sim_runs()
     {
         var (_, indexB) = StartedWithStaleLinkIntoNewFolder();
@@ -710,23 +610,6 @@ public class SyncCoordinatorTests
     }
 
     [Fact]
-    public void Removing_a_section_moves_the_unplaced_packages_it_made_eligible_to_not_shown()
-    {
-        var w = new World();
-        w.Library(@"C:\Sim\Addons", Category.Scenery, Category.Other);
-        w.Add(Scenery("eham-x", ["EHAM"]));
-        w.Place();
-        w.State.SetCard(PackageKey.Folder(new PackageName("eham-x")), null);
-        w.State.RemoveEmptyCards();
-
-        coordinator.UnregisterLibrary(w.State, @"C:\Sim\Addons", Category.Scenery);
-
-        var board = BoardBuilder.Build(w.State, w.Input());
-        Assert.Empty(board.Cards);
-        Assert.Equal("eham-x", Assert.Single(board.NotShown).Name.Value);
-    }
-
-    [Fact]
     public void Removing_the_last_section_turns_the_links_external_and_keeps_the_cards()
     {
         var w = new World();
@@ -745,6 +628,72 @@ public class SyncCoordinatorTests
     }
 
     [Fact]
+    public void A_package_without_a_card_keeps_its_link()
+    {
+        // Spec 5: a Package that gets no card (its section is not registered for its Library) is left alone in Community.
+        var aircraftOnly = new LibraryRoot(SimAddons.Path, [Category.Aircraft]);
+        var onlyPkg = IndexOf([pkg], aircraftOnly);
+        state.Libraries.Add(aircraftOnly);
+        community.AddJunction("pkg", pkg.Path);
+        coordinator.Start(state, onlyPkg);
+        var before = state.Packages[Pkg];
+
+        var board = BoardBuilder.Build(state, BoardInput.WithoutContent(onlyPkg, CommunityClassifier.Classify(community.Read(), onlyPkg)));
+        coordinator.Start(state, onlyPkg, board);
+
+        Assert.Empty(board.Cards);
+        Assert.Empty(state.Cards);
+        Assert.Equal(before, state.Packages[Pkg]);
+        Assert.Empty(fs.Calls);
+        var entry = Assert.Single(community.Read());
+        Assert.Equal(pkg.Path, entry.Target);
+    }
+
+    /// <summary>
+    /// Spec 5 case 3: m is off, its section is not registered for its Library so it gets no card, and its link points at its old, vanished
+    /// location. Returns the index and the board the next start takes.
+    /// </summary>
+    private (PackageIndex Index, Board Board) UncardedOffPackageWithAStaleLink()
+    {
+        var aircraftOnly = new LibraryRoot(SimAddons.Path, [Category.Aircraft]);
+        var onlyM = IndexOf([mNew], aircraftOnly);
+        state.Libraries.Add(aircraftOnly);
+        StaleLinkOf(on: false);
+        var board = BoardBuilder.Build(state, BoardInput.WithoutContent(onlyM, CommunityClassifier.Classify(community.Read(), onlyM)));
+        Assert.Empty(board.Cards);
+        return (onlyM, board);
+    }
+
+    [Fact]
+    public void A_stale_link_of_an_off_package_without_a_card_is_re_pointed_and_turns_it_on()
+    {
+        var (onlyM, board) = UncardedOffPackageWithAStaleLink();
+
+        var o = coordinator.Start(state, onlyM, board);
+
+        Assert.Equal([M], o.Repaired!.Applied);
+        Assert.False(o.RepairsWaiting);
+        Assert.Equal(mNew.Path, community.TargetOf("m"));
+        Assert.True(state.IsOn(M));
+        Assert.True(StoredOn(M));
+    }
+
+    [Fact]
+    public void A_stale_link_of_an_off_package_without_a_card_waits_while_the_sim_runs()
+    {
+        var (onlyM, board) = UncardedOffPackageWithAStaleLink();
+        sim.IsRunning = true;
+
+        var o = coordinator.Start(state, onlyM, board);
+
+        Assert.True(o.RepairsWaiting);
+        Assert.Null(o.Repaired);
+        Assert.Empty(fs.Calls);
+        Assert.False(state.IsOn(M));
+        Assert.Equal(OldM, community.TargetOf("m"));
+    }
+
+    [Fact]
     public void At_startup_a_not_found_packages_vanished_link_turns_it_off()
     {
         state.Libraries.Add(SimAddons);
@@ -754,7 +703,7 @@ public class SyncCoordinatorTests
         state.Packages[Pkg] = state.Packages[Pkg] with
         {
             CardId = card.Id,
-            Memo = new PackageMemo(pkg.Path, PackageSource.Library, "Pkg", "SCENERY", null, null, BglPlacement.Places, [], [], AircraftRole.None, []),
+            Memo = new PackageMemo(pkg.Path, PackageSource.Library, "Pkg", "SCENERY", null, null, [], [], AircraftRole.None, []),
         };
 
         // The Package's folder is gone and another tool removed its link; the board built from cached data shows it as Not found.
@@ -773,7 +722,7 @@ public class SyncCoordinatorTests
 /// <summary>Most coordinator tests have no content scan: they pass a board with no Not found Packages.</summary>
 internal static class SyncCoordinatorTestExtensions
 {
-    private static readonly Board NoBoard = new([], [], new Banner([], [], 0, 0, [], []));
+    private static readonly Board NoBoard = new([], new Banner(0, [], []));
 
     public static StartupOutcome Start(this SyncCoordinator coordinator, UserState state, PackageIndex index)
         => coordinator.Start(state, index, NoBoard);

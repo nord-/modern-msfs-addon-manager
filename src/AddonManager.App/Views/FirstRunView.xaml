@@ -31,16 +31,12 @@
                     </Style>
                 </StackPanel.Style>
 
-                <TextBlock Text="{Binding Explanation}" TextWrapping="Wrap" Margin="0,0,0,16" />
-
                 <local:LibrarySection Title="Scenery" Folders="{Binding Scenery}" AddCommand="{Binding AddSceneryCommand}" RemoveCommand="{Binding RemoveSceneryCommand}" />
                 <local:LibrarySection Title="Aircraft" Folders="{Binding Aircraft}" AddCommand="{Binding AddAircraftCommand}" RemoveCommand="{Binding RemoveAircraftCommand}" />
                 <local:LibrarySection Title="Other" Folders="{Binding Other}" AddCommand="{Binding AddOtherCommand}" RemoveCommand="{Binding RemoveOtherCommand}" />
 
                 <TextBlock Text="{Binding LibraryRefusal}" Foreground="#FFB000" TextWrapping="Wrap" Margin="0,0,0,8"
                            Visibility="{Binding LibraryRefusal, Converter={StaticResource Present}}" />
-
-                <local:CoverageView />
 
                 <TextBlock Text="{Binding StartError}" Foreground="#E5484D" TextWrapping="Wrap" Margin="0,0,0,8"
                            Visibility="{Binding StartError, Converter={StaticResource Present}}" />

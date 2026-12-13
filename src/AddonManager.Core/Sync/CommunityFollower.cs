@@ -6,7 +6,7 @@ namespace AddonManager.Core.Sync;
 
 /// <summary>
 /// Community is the truth: the stored choices and the snapshot follow it in memory (plan 5a, D1). Now only the CLI uses it; the app adopts Community at every discovery through the sync check and changes links itself.
-/// The caller saves. Cards, sections and the pending mark are left alone.
+/// The caller saves. Cards and sections are left alone.
 /// </summary>
 public static class CommunityFollower
 {

@@ -7,6 +7,7 @@ using AddonManager.App.ViewModels;
 using AddonManager.Infrastructure;
 using AddonManager.Sim2020;
 using Microsoft.Win32;
+using Wpf.Ui.Appearance;
 
 namespace AddonManager.App;
 
@@ -19,6 +20,9 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        // WPF-UI otherwise takes the accent (switch, drop border) from the Windows setting; fix it to the status green so the look is the same everywhere.
+        ApplicationAccentColorManager.Apply(System.Windows.Media.Color.FromRgb(0x30, 0xA4, 0x6C), ApplicationTheme.Dark);
 
         // An exception on the UI thread would otherwise end the process without a word. Writes no file.
         DispatcherUnhandledException += (_, args) =>

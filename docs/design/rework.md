@@ -192,11 +192,11 @@ Every rule whose outcome in Appendix A is **no** is removed with its code, tests
 
 Five plans, in this order; each leaves an app that builds, passes its tests and runs [R 2026-12-08]:
 
-1. **Remove** every rule whose outcome in Appendix A is no (10), keeping the app working on what is left. Closes #34.
-2. **Community, simpler:** no Community snapshot and no self-check, three cases, taken names, broken links, one apply path, Library not found and unreadable Packages (5, 3.1, 3.2; rules 6, 7, 12, 59, 61–65, 70, 106).
-3. **Libraries:** one list, first run (2.1, 2.2), Settings (2.6), "Linked from other folders", Remove without a scan. Closes #32 and #26.
-4. **Cards, wall and dialog:** the simpler card model (4; rules 24–32, 36, 42), liveries of built-in aircraft, Duplicates (3.3), tabs, search, order, the GSX section and the profile line.
-5. **Storage:** one schema version, start over, the simpler error handling, the `Local\` instance (8).
+1. **Remove** (#37, done) every rule whose outcome in Appendix A is no (10), keeping the app working on what is left. Closes #34.
+2. **Community, simpler** (#39): no Community snapshot and no self-check, three cases, taken names, broken links, one apply path, Library not found and unreadable Packages (5, 3.1, 3.2; rules 6, 7, 12, 59, 61–65, 70, 106).
+3. **Libraries** (#40): one list, first run (2.1, 2.2), Settings (2.6), "Linked from other folders", Remove without a scan. Closes #32 and #26.
+4. **Cards, wall and dialog** (#41): the simpler card model (4; rules 24–32, 36, 42), liveries of built-in aircraft, Duplicates (3.3), tabs, search, order, the GSX section and the profile line.
+5. **Storage** (#42): one schema version, start over, the simpler error handling, the `Local\` instance (8).
 
 Each plan ends with Rickard's manual check on the sim machine. Issue #29 (plan 5f) is closed by this spec. The map is its own issue after the rework, with its own mockups [R 2026-12-08]; rule 116 waits for it.
 

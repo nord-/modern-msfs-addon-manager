@@ -450,7 +450,7 @@ Designen står i `docs/superpowers/specs/2026-12-06-plan-5e-gui-design.md` (issu
 
 ## Omtag 2026-12-08 (#35)
 
-I designsessionen 2026-12-08 (issue #35) gick Rickard och Kjell igenom alla 124 regler i appen och godkände skisser för första start, kortväggen, kortdialogen, Settings, dubbletter och Aircraft. Resultatet står i `docs/superpowers/specs/2026-12-08-rework-design.md`, som ersätter MVP-specen (`2026-10-25-mvp-design.md`) och plan-specarna före den som källa till sanning. Specens Appendix A ger varje regel sitt utfall (keep, yes, simpler, no, replaced, derived, later) och dess ursprung. Det specen inte säger gör appen inte: tystnad betyder det enklaste beteendet, och allt annat är en fråga till Rickard. Omtaget ersätter plan 5f, och issue #29 stängs av specen.
+I designsessionen 2026-12-08 (issue #35) gick Rickard och Kjell igenom alla 124 regler i appen och godkände skisser för första start, kortväggen, kortdialogen, Settings, dubbletter och Aircraft. Resultatet står i `docs/design/rework.md`, som ersätter MVP-specen (`2026-10-25-mvp-design.md`) och plan-specarna före den som källa till sanning. Specens Appendix A ger varje regel sitt utfall (keep, yes, simpler, no, replaced, derived, later) och dess ursprung. Det specen inte säger gör appen inte: tystnad betyder det enklaste beteendet, och allt annat är en fråga till Rickard. Omtaget ersätter plan 5f, och issue #29 stängs av specen.
 
 Fem planer, i den här ordningen, där var och en lämnar en app som bygger, klarar sina tester och går att köra, och slutar med Rickards manuella kontroll på sim-datorn:
 

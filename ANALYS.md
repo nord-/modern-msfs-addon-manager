@@ -450,7 +450,7 @@ Designen står i `docs/superpowers/specs/2026-12-06-plan-5e-gui-design.md` (issu
 
 ## Omtag 2026-12-08 (#35)
 
-I designsessionen 2026-12-08 (issue #35) gick Rickard och Kjell igenom alla 124 regler i appen och godkände skisser för första start, kortväggen, kortdialogen, Settings, dubbletter och Aircraft. Resultatet står i `docs/superpowers/specs/2026-12-08-rework-design.md`, som ersätter MVP-specen (`2026-10-25-mvp-design.md`) och plan-specarna före den som källa till sanning. Specens Appendix A ger varje regel sitt utfall (keep, yes, simpler, no, replaced, derived, later) och dess ursprung. Det specen inte säger gör appen inte: tystnad betyder det enklaste beteendet, och allt annat är en fråga till Rickard. Omtaget ersätter plan 5f, och issue #29 stängs av specen.
+I designsessionen 2026-12-08 (issue #35) gick Rickard och Kjell igenom alla 124 regler i appen och godkände skisser för första start, kortväggen, kortdialogen, Settings, dubbletter och Aircraft. Resultatet står i `docs/design/rework.md`, som ersätter MVP-specen (`2026-10-25-mvp-design.md`) och plan-specarna före den som källa till sanning. Specens Appendix A ger varje regel sitt utfall (keep, yes, simpler, no, replaced, derived, later) och dess ursprung. Det specen inte säger gör appen inte: tystnad betyder det enklaste beteendet, och allt annat är en fråga till Rickard. Omtaget ersätter plan 5f, och issue #29 stängs av specen.
 
 Fem planer, i den här ordningen, där var och en lämnar en app som bygger, klarar sina tester och går att köra, och slutar med Rickards manuella kontroll på sim-datorn:
 
@@ -469,9 +469,9 @@ De viktigaste besluten:
 - **Omstart:** en befintlig `userdata.db` från före omtaget ersätts, utan migrering.
 - **Kartan** blir en egen issue efter omtaget, med egna skisser.
 
-### Plan 1 är implementerad (2026-12-09)
+### Plan 1 är klar (2026-12-13)
 
-Plan 1 (`docs/superpowers/plans/2026-12-08-rework-1-remove.md`) har tagit bort det som fanns av reglerna med utfallet no, med deras kod, tester och texter. Appen skannar nu bara vid start, på F5 och efter en ändring av Libraries, och visar "Scanning…" tills skanningen är klar; en F5 som misslyckas behåller den förra väggen med felet, och felsidan säger "Press F5 to try again.". GSX-mappen läses bara som `.ini`-profiler, och pillret är fortfarande grönt, bärnsten eller rött. Kvar är Rickards manuella kontroll på sim-datorn. Mellanlägen som planerna 2–5 tar hand om, och som inte är fel: External- och Fixed-poster i Community och paket i en sektion som inte är registrerad för sitt Library visas ingenstans förrän plan 3, och deras länkar lämnas som de är; Remove av ett Library skannar fortfarande tills plan 3; flygplanstyper visas ingenstans förrän plan 4; och en gammal `userdata.db` kan stanna på felet om en skadad fil (ett kort på den borttagna fliken Assets), eftersom omtaget börjar om med en ny fil.
+Plan 1 (PR #37, kontrollerad på sim-datorn) har tagit bort det som fanns av reglerna med utfallet no, med deras kod, tester och texter. Appen skannar nu bara vid start, på F5 och efter en ändring av Libraries, och visar "Scanning…" tills skanningen är klar; en F5 som misslyckas behåller den förra väggen med felet, och felsidan säger "Press F5 to try again.". GSX-mappen läses bara som `.ini`-profiler, och pillret är fortfarande grönt, bärnsten eller rött. Kvar är Rickards manuella kontroll på sim-datorn. Mellanlägen som planerna 2–5 tar hand om, och som inte är fel: External- och Fixed-poster i Community och paket i en sektion som inte är registrerad för sitt Library visas ingenstans förrän plan 3, och deras länkar lämnas som de är; Remove av ett Library skannar fortfarande tills plan 3; flygplanstyper visas ingenstans förrän plan 4; och en gammal `userdata.db` kan stanna på felet om en skadad fil (ett kort på den borttagna fliken Assets), eftersom omtaget börjar om med en ny fil.
 
 ## Komponenter och bedömd svårighet
 

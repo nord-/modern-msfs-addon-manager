@@ -43,14 +43,21 @@ public sealed class CardStatusTests
     [InlineData(true, true, CardState.On)]
     [InlineData(false, false, CardState.Off)]
     [InlineData(true, false, CardState.Mixed)]
-    public void State_follows_the_stored_choices(bool a, bool b, CardState expected)
+    public void State_follows_the_links_in_community(bool a, bool b, CardState expected)
     {
         var w = NewWorld();
         w.Add(Scenery("pkg-a", ["EHAM"]));
         w.Add(Scenery("pkg-b", ["EHAM"]));
         Manual(w, "pkg-a", "pkg-b");
-        w.State.SetOn(Name("pkg-a"), a);
-        w.State.SetOn(Name("pkg-b"), b);
+        if (a)
+        {
+            w.Linked("pkg-a");
+        }
+
+        if (b)
+        {
+            w.Linked("pkg-b");
+        }
 
         var card = Assert.Single(Wall(w).Cards);
 
@@ -60,48 +67,68 @@ public sealed class CardStatusTests
     }
 
     [Fact]
-    public void Not_found_and_library_not_found_packages_count_with_their_stored_choice_but_cannot_be_switched()
+    public void A_not_found_package_is_off_does_not_count_and_cannot_be_switched()
     {
         var w = NewWorld();
-        var library = w.State.Libraries[0];
         w.Add(Scenery("pkg-m", ["EHAM"]));
-        w.Add(Scenery("pkg-o", ["EHAM"]), library: library);
+        w.Linked("pkg-m");
         Manual(w, "pkg-m");
-        Manual(w, "pkg-o");
-        w.State.SetOn(Name("pkg-m"), true);
-        w.State.SetOn(Name("pkg-o"), true);
         Wall(w);
 
         w.Without("pkg-m");
-        var notFound = PackageOf(BoardBuilder.Build(w.State, w.Input()), "pkg-m");
-        Assert.True(notFound.On);
+        var board = BoardBuilder.Build(w.State, w.Input());
+
+        var notFound = PackageOf(board, "pkg-m");
+        Assert.False(notFound.On);
         Assert.False(notFound.CanSwitch);
         Assert.Equal(@"Not found — C:\Sim\Addons\pkg-m is gone", notFound.DisabledReason);
-
-        w.Unreachable(library);
-        var board = BoardBuilder.Build(w.State, w.Input());
-        var libraryNotFound = PackageOf(board, "pkg-o");
-        Assert.Equal(CardState.On, CardOf(board, "pkg-o").State);
-        Assert.False(libraryNotFound.CanSwitch);
-        Assert.Equal(@"Library not found — C:\Sim\Addons can't be reached", libraryNotFound.DisabledReason);
+        Assert.Equal(CardState.Locked, CardOf(board, "pkg-m").State);
     }
 
     [Fact]
-    public void A_name_taken_package_counts_as_off_and_names_its_holder()
+    public void A_package_is_on_when_any_link_points_to_its_copy()
     {
         var w = NewWorld();
-        w.Add(Scenery("x", ["EHAM"]));
-        w.Ignored("x");
-        Manual(w, "x");
-        w.State.SetOn(Name("x"), true);
+        var copy = w.Add(Scenery("foo", ["EHAM"]));
+        w.LinkTo("foo-linker", copy.Path);
+        Manual(w, "foo");
+
+        var card = CardOf(Wall(w), "foo");
+
+        Assert.True(Assert.Single(card.Packages).On);
+        Assert.Equal(CardState.On, card.State);
+        Assert.True(CardSwitch.IsOn(card));
+    }
+
+    [Fact]
+    public void A_taken_name_is_switchable_and_off()
+    {
+        var w = NewWorld();
+        w.Add(Scenery("foo", ["EHAM"]));
+        w.RealFolder("foo");
+        Manual(w, "foo");
 
         var board = Wall(w);
 
-        var package = PackageOf(board, "x");
+        var package = PackageOf(board, "foo");
+        Assert.True(package.CanSwitch);
         Assert.False(package.On);
-        Assert.False(package.CanSwitch);
-        Assert.Equal("Name taken by Ignored entry 'x' in Community", package.DisabledReason);
-        Assert.Equal(CardState.Off, CardOf(board, "x").State);
+        Assert.Null(package.DisabledReason);
+        Assert.Equal(CardState.Off, CardOf(board, "foo").State);
+    }
+
+    [Fact]
+    public void A_broken_link_counts_as_off()
+    {
+        var w = NewWorld();
+        w.Add(Scenery("foo", ["EHAM"]));
+        w.LinkTo("foo", @"E:\Gone\foo", targetExists: false);
+        Manual(w, "foo");
+
+        var package = PackageOf(Wall(w), "foo");
+
+        Assert.False(package.On);
+        Assert.True(package.CanSwitch);
     }
 
     // ---- built-in parts ----
@@ -251,47 +278,6 @@ public sealed class CardStatusTests
         Assert.Equal([new CardWarning(WarningKind.DuplicateCopy, Name("dc"))], card.Warnings);
     }
 
-    [Fact]
-    public void A_completed_scan_names_unreadable_packages()
-    {
-        var w = NewWorld();
-        w.Add(Scenery("pkg-a", ["EHAM"]));
-        w.Add(Scenery("pkg-b", ["EHRD"]));
-
-        var discovery = Wall(w, place: false, scanComplete: false).Banner;
-        Assert.Equal(2, discovery.Provisional);
-        Assert.Empty(discovery.Unreadable);
-
-        w.WithoutContent("pkg-b");
-        var done = Wall(w, place: false, scanComplete: true).Banner;
-        Assert.Equal(2, done.Provisional);
-        Assert.Equal([Name("pkg-b")], done.Unreadable);
-    }
-
-    [Fact]
-    public void A_package_without_content_is_unreadable()
-    {
-        var w = NewWorld();
-        w.Add(Scenery("pkg-a", ["EHAM"]));
-        w.WithoutContent("pkg-a");
-
-        var banner = Wall(w, place: false).Banner;
-
-        Assert.Equal([Name("pkg-a")], banner.Unreadable);
-    }
-
-    [Fact]
-    public void A_failed_package_with_an_old_cached_row_is_unreadable()
-    {
-        var w = NewWorld();
-        var content = w.Add(Scenery("pkg-a", ["EHAM"]));
-        var input = w.Input() with { Failed = new HashSet<string>([PathNormalizer.Normalize(content.Path)], StringComparer.OrdinalIgnoreCase) };
-
-        var banner = BoardBuilder.Build(w.State, input).Banner;
-
-        Assert.Equal([Name("pkg-a")], banner.Unreadable);
-    }
-
     // ---- Not found, Library not found, Unreadable (spec 6.1, 6.3, 6.7, 10) ----
 
     [Fact]
@@ -300,7 +286,6 @@ public sealed class CardStatusTests
         var w = NewWorld();
         w.Add(Scenery("eham-x", ["EHAM"], title: "Schiphol"));
         Manual(w, "eham-x").Name = "My Schiphol";
-        w.State.SetOn(Name("eham-x"), true);
         Wall(w);
 
         w.Without("eham-x");
@@ -311,7 +296,7 @@ public sealed class CardStatusTests
         var package = Assert.Single(card.Packages);
         Assert.Equal(Presence.NotFound, package.Presence);
         Assert.Equal("Schiphol", package.DisplayName);
-        Assert.True(package.On);
+        Assert.False(package.On);
         Assert.False(package.CanSwitch);
         Assert.True(package.Removable);
         Assert.Equal([new CardWarning(WarningKind.NotFound, Name("eham-x"))], card.Warnings);
@@ -346,29 +331,6 @@ public sealed class CardStatusTests
     }
 
     [Fact]
-    public void A_package_in_a_library_that_does_not_answer_keeps_its_card_and_cannot_be_switched()
-    {
-        var w = NewWorld();
-        var library = w.State.Libraries[0];
-        w.Add(Scenery("eham-x", ["EHAM"]));
-        Manual(w, "eham-x").Name = "My Schiphol";
-        w.State.SetOn(Name("eham-x"), true);
-        Wall(w);
-
-        w.Unreachable(library);
-        var board = BoardBuilder.Build(w.State, w.Input());
-
-        var card = Assert.Single(board.Cards);
-        Assert.Equal("My Schiphol", card.Name);
-        var package = Assert.Single(card.Packages);
-        Assert.Equal(Presence.LibraryNotFound, package.Presence);
-        Assert.True(package.On);
-        Assert.False(package.CanSwitch);
-        Assert.False(package.Removable);
-        Assert.Empty(card.Warnings);
-    }
-
-    [Fact]
     public void A_package_is_in_no_registered_library_unless_a_run_has_looked_for_it()
     {
         var w = NewWorld();
@@ -393,8 +355,8 @@ public sealed class CardStatusTests
         var w = NewWorld();
         var elsewhere = w.Library(@"D:\Elsewhere", Category.Scenery);
         var copy = w.Add(Scenery("x", ["EHAM"]), library: elsewhere);
+        w.Linked("x");
         Manual(w, "x");
-        w.State.SetOn(Name("x"), true);
         Wall(w);
 
         w.State.Libraries.Remove(elsewhere);
@@ -417,7 +379,6 @@ public sealed class CardStatusTests
         var copy = w.Add(Scenery("x", ["EHAM"]));
         w.Linked("x");
         Manual(w, "x");
-        w.State.SetOn(Name("x"), true, copy.Path);
         Wall(w);
 
         w.State.Libraries.Clear();
@@ -426,7 +387,7 @@ public sealed class CardStatusTests
 
         var package = PackageOf(board, "x");
         Assert.Equal(LockReason.NotInRegisteredLibrary, package.Lock);
-        Assert.Null(package.Holder);
+        Assert.False(package.On);
         Assert.Equal("Not in a registered Library", package.DisabledReason);
         Assert.False(package.CanSwitch);
         Assert.True(package.Removable);
@@ -438,51 +399,35 @@ public sealed class CardStatusTests
     }
 
     [Fact]
-    public void Packages_that_are_not_found_count_with_their_stored_choice()
+    public void Packages_that_are_not_found_do_not_count_toward_the_card_state()
     {
-        CardState StateWith(bool goneOn, bool otherOn)
+        CardState StateWith(bool otherOn)
         {
             var w = NewWorld();
             w.Add(Scenery("a-gone", ["EHAM"]));
             w.Add(Scenery("b-here", ["EHAM"]));
+            w.Linked("a-gone");
+            if (otherOn)
+            {
+                w.Linked("b-here");
+            }
+
             Manual(w, "a-gone", "b-here");
-            w.State.SetOn(Name("a-gone"), goneOn);
-            w.State.SetOn(Name("b-here"), otherOn);
             Wall(w);
             w.Without("a-gone");
             return CardOf(BoardBuilder.Build(w.State, w.Input()), "a-gone").State;
         }
 
-        Assert.Equal(CardState.On, StateWith(goneOn: true, otherOn: true));
-        Assert.Equal(CardState.Mixed, StateWith(goneOn: true, otherOn: false));
-        Assert.Equal(CardState.Mixed, StateWith(goneOn: false, otherOn: true));
-        Assert.Equal(CardState.Off, StateWith(goneOn: false, otherOn: false));
+        Assert.Equal(CardState.On, StateWith(otherOn: true));
+        Assert.Equal(CardState.Off, StateWith(otherOn: false));
     }
 
     [Fact]
-    public void The_banner_lists_libraries_not_found()
-    {
-        var w = NewWorld();
-        var drive = w.Library(@"E:\Addons", Category.Scenery);
-        var other = w.Library(@"D:\Other", Category.Scenery);
-        w.Add(Scenery("x", ["EHAM"]), library: drive);
-        w.Add(Scenery("y", ["EHRD"]), library: other);
-        Wall(w);
-
-        w.Unreachable(other);
-        w.Unreachable(drive);
-        var banner = BoardBuilder.Build(w.State, w.Input()).Banner;
-
-        Assert.Equal([other, drive], banner.LibrariesNotFound);
-    }
-
-    [Fact]
-    public void A_package_under_a_folder_discovery_could_not_read_is_unreadable_never_not_found()
+    public void A_package_under_a_folder_discovery_could_not_read_is_not_found_and_removable()
     {
         var w = NewWorld();
         w.Add(Scenery("x", ["EHAM"]), folder: @"Locked\x");
         Manual(w, "x");
-        w.State.SetOn(Name("x"), true);
         Wall(w);
 
         w.Without("x");
@@ -491,34 +436,13 @@ public sealed class CardStatusTests
 
         var card = Assert.Single(board.Cards);
         var package = Assert.Single(card.Packages);
-        Assert.Equal(Presence.Unreadable, package.Presence);
-        Assert.Equal(@"Unreadable — C:\Sim\Addons\Locked can't be read", package.DisabledReason);
-        Assert.True(package.On);
+        Assert.Equal(Presence.NotFound, package.Presence);
+        Assert.Equal(@"Not found — C:\Sim\Addons\Locked\x is gone", package.DisabledReason);
+        Assert.False(package.On);
         Assert.False(package.CanSwitch);
-        Assert.False(package.Removable);
-        Assert.Equal(CardState.On, card.State);
-        Assert.Empty(card.Warnings);
-        Assert.Equal([Name("x")], board.Banner.Unreadable);
-    }
-
-    [Fact]
-    public void A_cardless_package_under_an_unreadable_folder_is_a_provisional_card()
-    {
-        var w = new World();
-        w.Library(@"C:\Sim\Addons", Category.Scenery);
-        var path = @"C:\Sim\Addons\Locked\x";
-        w.State.Packages[Name("x")] = new PackageState(true, path)
-        {
-            Memo = new PackageMemo(path, PackageSource.Library, "X", "SCENERY", null, null, [Code("EHAM")], [], AircraftRole.None, []),
-        };
-        w.Inaccessible(@"C:\Sim\Addons\Locked");
-
-        var board = BoardBuilder.Build(w.State, w.Input());
-
-        var card = Assert.Single(board.Cards);
-        Assert.Equal(PackageKey.Folder(Name("x")), card.ProvisionalPackage);
-        Assert.Equal(Category.Scenery, card.Section);
-        Assert.Equal(Presence.Unreadable, Assert.Single(card.Packages).Presence);
+        Assert.True(package.Removable);
+        Assert.Equal(CardState.Locked, card.State);
+        Assert.Equal([new CardWarning(WarningKind.NotFound, Name("x"))], card.Warnings);
     }
 
     [Fact]

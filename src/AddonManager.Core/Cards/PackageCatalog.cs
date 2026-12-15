@@ -1,4 +1,3 @@
-using AddonManager.Core.Community;
 using AddonManager.Core.Content;
 using AddonManager.Core.Packages;
 using AddonManager.Core.State;
@@ -46,7 +45,7 @@ public static class PackageCatalog
             var current = state.Packages.GetValueOrDefault(name);
             if (current is null || !memo.SameAs(current.Memo))
             {
-                state.Packages[name] = (current ?? new PackageState(false)) with { Memo = memo };
+                state.Packages[name] = (current ?? new PackageState()) with { Memo = memo };
                 changed = true;
             }
         }
@@ -59,7 +58,6 @@ public static class PackageCatalog
         private readonly UserState state;
         private readonly BoardInput input;
         private readonly Dictionary<string, PackageContent> contentByPath = new(StringComparer.OrdinalIgnoreCase);
-        private readonly Dictionary<PackageName, ClassifiedEntry> entries = [];
         private readonly HashSet<PackageName> simManaged = [];
         private readonly Dictionary<string, List<AirportCode>> codesByPath = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, List<AirportCode>> ownCodesByPath = new(StringComparer.OrdinalIgnoreCase);
@@ -75,11 +73,6 @@ public static class PackageCatalog
                 {
                     simManaged.Add(content.Name);
                 }
-            }
-
-            foreach (var entry in input.Community)
-            {
-                entries.TryAdd(entry.Name, entry);
             }
 
             foreach (var group in AirportCatalog.RealLinks(input.Analysis.AirportLinks).SelectMany(g => g)
@@ -104,73 +97,35 @@ public static class PackageCatalog
 
         public PackageSummary? Summarise(PackageName name)
         {
-            entries.TryGetValue(name, out var entry);
-            var package = state.Packages.GetValueOrDefault(name);
-            var memo = package?.Memo;
+            var memo = state.Packages.GetValueOrDefault(name)?.Memo;
             var copyPaths = input.Index.CopiesOf(name).Select(c => c.Path).Order(StringComparer.OrdinalIgnoreCase).ToList();
 
-            var taken = entry?.Class is EntryClass.Ignored or EntryClass.Stray or EntryClass.Fixed or EntryClass.External;
-            var takenLock = taken ? LockReason.NameTaken : LockReason.None;
-            var takenBy = taken ? entry : null;
-
-            // A stored copy on an unreachable Library isn't indexed; it is still the Package's copy, so a reachable duplicate
-            // must not lend it its path, Library or content (Review Focus 2: a Library-not-found Package keeps its card).
-            var stored = package?.ActiveCopyPath;
-            // The same holds for a stored copy in a folder discovery could not read: a duplicate elsewhere must not take it over.
-            if (stored is not null && input.Index.IsInaccessible(stored))
-            {
-                return Make(name, stored, memo?.Source ?? PackageSource.Library, Presence.Unreadable, takenLock, takenBy, null, null, memo, copyPaths);
-            }
-
-            if (stored is not null && input.Index.IsUnreachable(stored))
-            {
-                return Make(name, stored, PackageSource.Library, Presence.LibraryNotFound, takenLock, takenBy, Content(stored), null, memo, copyPaths);
-            }
-
-            var copy = PackageFacts.ActiveCopy(state, name, input.Index, input.Community);
+            // The copy Community links to, else the first in Library order; Community is read at every scan and always wins (spec 5).
+            var copy = PackageFacts.ActiveCopy(name, input.Index, input.Community);
             if (copy is not null)
             {
-                var libraryNotFound = PackageFacts.IsLibraryNotFound(state, name, input.Index, input.Community)
-                              || PackageFacts.IsLibraryNotFound(state, name, input.Index, input.Community, copy.Path);
-                return Make(name, copy.Path, PackageSource.Library, libraryNotFound ? Presence.LibraryNotFound : Presence.Found,
-                    takenLock, takenBy, Content(copy.Path), copy, memo, copyPaths);
-            }
-
-            // Discovery could not read the folder that held the copy (by the stored path or the memo's, as Settlement's Forget checks both):
-            // the Package is neither gone nor seen. It stays, Unreadable, and Settlement keeps its choices.
-            var unreadable = new[] { stored, memo?.Path }.OfType<string>().FirstOrDefault(input.Index.IsInaccessible);
-            if (unreadable is not null)
-            {
-                return Make(name, unreadable, memo?.Source ?? PackageSource.Library, Presence.Unreadable, takenLock, takenBy, null, null, memo, copyPaths);
-            }
-
-            if (memo is null)
-            {
-                return null;
-            }
-
-            if (input.Index.IsUnreachable(memo.Path) || entry?.Class == EntryClass.Offline)
-            {
-                return Make(name, memo.Path, memo.Source, Presence.LibraryNotFound, takenLock, takenBy, null, null, memo, copyPaths);
+                return Make(name, copy.Path, PackageSource.Library, Presence.Found, LockReason.None, Content(copy.Path), copy, memo, copyPaths);
             }
 
             // A Package that is on no card and has no copy has vanished; it gets no summary so Settlement forgets it.
-            if (state.CardOf(PackageKey.Folder(name)) is null)
+            if (memo is null || state.CardOf(PackageKey.Folder(name)) is null)
             {
                 return null;
             }
 
+            // A carded Package no copy of which is indexed is Not found, whatever the reason: a deleted folder, a Library whose drive is not connected,
+            // or a folder discovery could not read (spec 3.1, 4.4; rule 6).
             if (LibraryRoots.Innermost(state.Libraries, memo.Path) is not null)
             {
-                return Make(name, memo.Path, memo.Source, Presence.NotFound, takenLock, takenBy, null, null, memo, copyPaths);
+                return Make(name, memo.Path, memo.Source, Presence.NotFound, LockReason.None, null, null, memo, copyPaths);
             }
 
-            // No registered Library holds it: it is still there (off and locked) when the folder exists, or when a run hasn't looked yet
-            // (the startup board); else it is gone, since the app can't tell an unplugged drive outside the Libraries from a deleted folder (spec 6.1).
+            // No registered Library holds it: it is still there (off and locked) when the folder exists, or when the input has no list of present folders
+            // (a test input; every board from a completed run has one); else it is gone, since the app can't tell an unplugged drive outside the Libraries from a deleted folder (spec 6.1).
             var present = input.PresentOutsideLibraries is not { } outside || outside.Contains(PathNormalizer.Normalize(memo.Path));
             return present
-                ? Make(name, memo.Path, memo.Source, Presence.Found, LockReason.NotInRegisteredLibrary, null, Content(memo.Path), null, memo, copyPaths)
-                : Make(name, memo.Path, memo.Source, Presence.NotFound, takenLock, takenBy, null, null, memo, copyPaths);
+                ? Make(name, memo.Path, memo.Source, Presence.Found, LockReason.NotInRegisteredLibrary, Content(memo.Path), null, memo, copyPaths)
+                : Make(name, memo.Path, memo.Source, Presence.NotFound, LockReason.None, null, null, memo, copyPaths);
         }
 
         private PackageContent? Content(string? path) => path is null ? null : contentByPath.GetValueOrDefault(PathNormalizer.Normalize(path));
@@ -181,7 +136,6 @@ public static class PackageCatalog
             PackageSource source,
             Presence presence,
             LockReason lockReason,
-            ClassifiedEntry? holder,
             PackageContent? content,
             PackageCopy? copy,
             PackageMemo? memo,
@@ -193,16 +147,11 @@ public static class PackageCatalog
             var title = manifest?.Title;
             var onLibrary = source == PackageSource.Library;
 
-            // The section rules (R4): the fixed section first, then what the content read says, then the manifest (the remembered content type for a Not found Package).
-            var manifestSection = CategoryRules.Provisional(manifest?.ContentType ?? remembered?.ContentType, null);
-            var fixedSection = state.Packages.GetValueOrDefault(name)?.Section;
-            Category? contentCategory = content is null ? null
-                : input.Analysis.Categories.TryGetValue(content.Path, out var c) ? c : CategoryRules.Final(content.Manifest.ContentType, content.HasBgl, content.IsAirTraffic);
-            var section = fixedSection ?? contentCategory ?? manifestSection;
+            // The section follows the content type at every read; nothing about it is stored (spec 3.2). A Not found Package uses the remembered content type.
+            var section = CategoryRules.Final(manifest?.ContentType ?? remembered?.ContentType);
 
-            // Every copy's Libraries decide eligibility; with no indexed copy, the stored copy's (else the memo's) Libraries do.
-            var storedPath = state.Packages.GetValueOrDefault(name)?.ActiveCopyPath;
-            IEnumerable<string> libraryPaths = copyPaths.Count > 0 ? copyPaths : [storedPath ?? memo?.Path ?? path];
+            // Every copy's Libraries decide eligibility; with no indexed copy, the memo's Libraries do.
+            IEnumerable<string> libraryPaths = copyPaths.Count > 0 ? copyPaths : [memo?.Path ?? path];
             IReadOnlyList<Category> librarySections = onLibrary
                 ? [.. libraryPaths.SelectMany(p => LibraryRoots.SectionsOf(state.Libraries, p)).Distinct().Order()]
                 : [];
@@ -220,10 +169,7 @@ public static class PackageCatalog
                 source,
                 presence,
                 lockReason,
-                holder,
                 content is not null,
-                manifestSection,
-                fixedSection,
                 section,
                 manifest?.ContentType ?? remembered?.ContentType,
                 manifest?.PackageVersion ?? remembered?.Version,

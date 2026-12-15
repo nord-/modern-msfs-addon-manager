@@ -45,8 +45,6 @@ internal sealed class FakeContentReader : IPackageContentReader
         return vanished.Contains(name) ? null : new ChangeMarker(versions.GetValueOrDefault(name), 0, null, null);
     }
 
-    public bool? HasBgl(string packagePath) => null;
-
     public PackageContent? Read(ScanTarget target, ChangeMarker marker)
     {
         var name = NameOf(target.Path);

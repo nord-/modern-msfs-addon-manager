@@ -21,16 +21,5 @@ public sealed record BuiltInPart(PackageName Name, string DisplayName, AirportCo
     public string? Version { get; init; }
 }
 
-/// <summary>
-/// What the banner above the wall shows (spec 10). <c>Provisional</c> counts every provisional card on the wall;
-/// <c>Unreadable</c> names Found Packages that still have no content after a completed scan, and Packages under a folder
-/// discovery could not read; <c>LibrariesNotFound</c> lists the registered Libraries that don't answer, by path.
-/// </summary>
-public sealed record Banner(
-    int Provisional,
-    IReadOnlyList<PackageName> Unreadable,
-    IReadOnlyList<LibraryRoot> LibrariesNotFound)
-{
-    /// <summary>The GSX folder does not exist, so its profiles are Library not found (spec 8).</summary>
-    public bool GsxFolderMissing { get; init; }
-}
+/// <summary>What the banner above the wall shows from the board (spec 10). <c>GsxFolderMissing</c>: the GSX folder does not exist while a profile is stored on a card (spec 8).</summary>
+public sealed record Banner(bool GsxFolderMissing);

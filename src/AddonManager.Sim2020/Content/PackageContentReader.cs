@@ -31,8 +31,6 @@ public sealed class PackageContentReader(AirportNames airportNames) : IPackageCo
         return new ChangeMarker(manifest.Ticks, manifest.Size, layout?.Ticks, layout?.Size);
     }
 
-    public bool? HasBgl(string packagePath) => LayoutReader.Read(packagePath)?.Any(IsBgl);
-
     public PackageContent? Read(ScanTarget target, ChangeMarker marker)
     {
         if (!PackageExists(target.Path))

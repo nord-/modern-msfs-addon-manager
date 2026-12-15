@@ -1,19 +1,18 @@
-using AddonManager.Core.Community;
 using AddonManager.Core.Content;
 using AddonManager.Core.Packages;
 
 namespace AddonManager.Core.Cards;
 
 /// <summary>
-/// <c>Unreadable</c>: discovery could not read the folder the Package lies in, so it is neither gone nor seen.
+/// <c>NotFound</c>: the Package's folder is gone, whatever the reason (a deleted folder, a Library whose drive is not connected, a folder that cannot be read); it keeps its card until the user removes it (spec 4.4).
 /// </summary>
-public enum Presence { Found, LibraryNotFound, NotFound, Unreadable }
+public enum Presence { Found, NotFound }
 
 /// <summary>
 /// <c>NotInRegisteredLibrary</c>: no registered Library holds the Package any more; it is off and locked until a Library holds it again (spec 6.1).
 /// <c>GsxProfile</c>: switching profiles is Later, so a profile is locked and never counted (spec 6.3, 8).
 /// </summary>
-public enum LockReason { None, NameTaken, NotInRegisteredLibrary, GsxProfile }
+public enum LockReason { None, NotInRegisteredLibrary, GsxProfile }
 
 /// <summary>Everything the board, placement and editor need to know about one Package (spec 6.1 to 6.4).</summary>
 /// <param name="Path">The active copy, or the last known path.</param>
@@ -21,9 +20,7 @@ public enum LockReason { None, NameTaken, NotInRegisteredLibrary, GsxProfile }
 /// <param name="OwnCodes">The ICAO codes the Package's own content gives it (BGL records and name or title tokens), whatever its card says; what the memo stores.</param>
 /// <param name="Copies">Every Library copy path, for the Duplicate copy choice.</param>
 /// <param name="Airports">The records (name and position) of the Airports among <paramref name="Codes"/>, sorted by ICAO code; an ICAO code with neither is absent.</param>
-/// <param name="ManifestSection">The section the manifest's <c>content_type</c> gives, before any content is read.</param>
-/// <param name="FixedSection">The section the first settled read fixed (rule R4); null until then.</param>
-/// <param name="Section">The fixed section, else the category of the content read, else the manifest section.</param>
+/// <param name="Section">The section the manifest's <c>content_type</c> gives, computed at every read and never stored (spec 3.2); the remembered content type for a Not found Package.</param>
 /// <param name="TypeDesignators">The distinct ICAO type designators of the Package's <c>aircraft.cfg</c> files, sorted; the memo's for a Package whose content isn't read.</param>
 /// <param name="LibrarySections">The sections of every Library holding a copy; empty for a Package that is not a Library Package.</param>
 public sealed record PackageSummary(
@@ -33,10 +30,7 @@ public sealed record PackageSummary(
     PackageSource Source,
     Presence Presence,
     LockReason Lock,
-    ClassifiedEntry? Holder,
     bool HasContent,
-    Category ManifestSection,
-    Category? FixedSection,
     Category Section,
     string? ContentType,
     string? Version,
@@ -64,7 +58,7 @@ public sealed record PackageSummary(
     public bool IsEligible(Category section) => Source is PackageSource.GsxFolder || LibrarySections.Contains(section);
 }
 
-/// <summary>The facts last seen for a Package, kept so a Not found or Library-not-found Package still shows them (spec 11).</summary>
+/// <summary>The facts last seen for a Package, kept so a Not found Package still shows them (spec 11).</summary>
 public sealed record PackageMemo(
     string Path,
     PackageSource Source,

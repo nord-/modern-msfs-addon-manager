@@ -15,14 +15,12 @@ public sealed class ContentScanner(IPackageContentReader reader, IScanCache cach
 
     /// <param name="targets">Must have distinct normalised paths.</param>
     /// <param name="cached">What the caller loaded with <c>cache.LoadAll()</c>; the scanner only writes to the cache.</param>
-    /// <param name="forceRead">Normalised paths that are read even when their marker is unchanged (Packages without a fixed section).</param>
     /// <param name="keepUnder">Roots that are unreachable right now (offline Libraries): cached content under them is kept and returned.</param>
     public ContentScanResult Scan(
         IReadOnlyList<ScanTarget> targets,
         IReadOnlyList<PackageContent> cached,
         IReadOnlyList<string> keepUnder,
         bool full,
-        IReadOnlySet<string> forceRead,
         IProgress<ScanProgress>? progress,
         CancellationToken cancellationToken)
     {
@@ -46,7 +44,7 @@ public sealed class ContentScanner(IPackageContentReader reader, IScanCache cach
                 targetPaths.Add(path);
                 cachedByPath.TryGetValue(path, out var old);
 
-                var (kind, content) = ScanOne(target, path, old, full, forceRead);
+                var (kind, content) = ScanOne(target, path, old, full);
                 switch (kind)
                 {
                     case Outcome.Reused:
@@ -107,7 +105,7 @@ public sealed class ContentScanner(IPackageContentReader reader, IScanCache cach
         return new ContentScanResult(contents, read, reused, failed, failedPaths);
     }
 
-    private (Outcome Kind, PackageContent? Content) ScanOne(ScanTarget target, string path, PackageContent? old, bool full, IReadOnlySet<string> forceRead)
+    private (Outcome Kind, PackageContent? Content) ScanOne(ScanTarget target, string path, PackageContent? old, bool full)
     {
         try
         {
@@ -115,7 +113,7 @@ public sealed class ContentScanner(IPackageContentReader reader, IScanCache cach
             if (marker is null)
                 return (Outcome.Vanished, null);
             // The marker only covers the manifest and layout, so a row with unreadable BGLs is read again.
-            if (!full && !forceRead.Contains(path) && old is not null && old.Marker == marker && old.UnreadableBglCount == 0)
+            if (!full && old is not null && old.Marker == marker && old.UnreadableBglCount == 0)
                 return (Outcome.Reused, Adopt(old, target, path));
 
             var content = reader.Read(target, marker);

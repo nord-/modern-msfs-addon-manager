@@ -9,14 +9,11 @@ public sealed class UserState
 {
     public List<LibraryRoot> Libraries { get; set; } = [];
 
-    /// <summary>Choices per Package, kept also while a Package can't be found (spec 6.1).</summary>
+    /// <summary>What is stored per Package (its card and the facts last seen), kept also while a Package can't be found (spec 11).</summary>
     public Dictionary<PackageName, PackageState> Packages { get; set; } = [];
 
     /// <summary>What is stored per GSX profile Package, by file name; a separate kind from <see cref="Packages"/>, so a folder and a profile of one name are two Packages (rule R1).</summary>
     public Dictionary<PackageName, PackageState> Profiles { get; set; } = [];
-
-    /// <summary>The last accepted Community snapshot; <c>null</c> means never reconciled (first run).</summary>
-    public List<SnapshotEntry>? Snapshot { get; set; }
 
     /// <summary>Stored cards; a Package is on at most one, and a card has at least one Package (rule R2).</summary>
     public List<CardRecord> Cards { get; set; } = [];
@@ -68,11 +65,11 @@ public sealed class UserState
             .OrderBy(k => k.Name.Value, StringComparer.OrdinalIgnoreCase)
             .ThenBy(k => k.Kind)];
 
-    /// <summary>Puts a Package on a card, or takes it off with <c>null</c>; a Package without a stored state gets an Off one.</summary>
+    /// <summary>Puts a Package on a card, or takes it off with <c>null</c>; no on/off is stored.</summary>
     public void SetCard(PackageKey package, long? cardId)
     {
         var states = StatesOf(package.Kind);
-        var current = states.GetValueOrDefault(package.Name) ?? new PackageState(false);
+        var current = states.GetValueOrDefault(package.Name) ?? new PackageState();
         states[package.Name] = current with { CardId = cardId };
     }
 
@@ -83,16 +80,7 @@ public sealed class UserState
         Cards.RemoveAll(c => !used.Contains(c.Id));
     }
 
-    public bool IsOn(PackageName name) => Packages.TryGetValue(name, out var s) && s.On;
-
-    /// <summary>Stores a choice, keeping the other fields; <paramref name="activeCopyPath"/> replaces the stored copy when given.</summary>
-    public void SetOn(PackageName name, bool on, string? activeCopyPath = null)
-    {
-        var current = Packages.GetValueOrDefault(name) ?? new PackageState(false);
-        Packages[name] = current with { On = on, ActiveCopyPath = activeCopyPath ?? current.ActiveCopyPath };
-    }
-
-    /// <summary>Forgets everything stored for a Package, and the card it leaves empty. The link choices belong to folder Packages only.</summary>
+    /// <summary>Forgets everything stored for a Package, and the card it leaves empty.</summary>
     public void Forget(PackageKey package)
     {
         if (package.Kind == PackageKind.Folder)

@@ -10,7 +10,7 @@ public static class CardRecords
     /// <summary>A found, switchable Package that is on.</summary>
     public static CardPackage Package(string name) => new(
         PackageKind.Folder, new PackageName(name), name, @"C:\Lib\" + name, null, null, PackageSource.Library, Presence.Found, LockReason.None,
-        null, AircraftRole.None, [], [], true, true, null, false);
+        AircraftRole.None, [], [], true, true, null, false);
 
     /// <summary>A card of the given Packages.</summary>
     public static Card Card(params CardPackage[] packages) => new(

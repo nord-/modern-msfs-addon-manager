@@ -15,23 +15,17 @@ public class CategoryRulesTests
     [InlineData(null, null, Category.Other)]
     public void Provisional(string? type, bool? hasBgl, Category expected) => Assert.Equal(expected, CategoryRules.Provisional(type, hasBgl));
 
+    // The menu section follows the content type alone: no BGL files and air traffic do not change it (spec 3.2).
     [Theory]
-    [InlineData("AIRCRAFT", false, true, Category.Other)] // fsltl-traffic-base: isAirTraffic=1
-    [InlineData("AIRCRAFT", false, false, Category.Aircraft)] // no aircraft.cfg, matched to nothing: stays Aircraft
-    [InlineData("INSTRUMENTS", false, false, Category.Aircraft)]
-    [InlineData("SCENERY", false, false, Category.Other)]
-    [InlineData("SCENERY", true, false, Category.Scenery)]
-    [InlineData("SCENERY", true, true, Category.Other)] // scenery that ships AI aircraft
-    public void Final(string type, bool hasBgl, bool airTraffic, Category expected)
-        => Assert.Equal(expected, CategoryRules.Final(type, hasBgl, airTraffic));
-
-    [Fact]
-    public void Instruments_are_aircraft()
-        => Assert.Equal(Category.Aircraft, CategoryRules.Final("INSTRUMENTS", hasBgl: false, isAirTraffic: false));
-
-    [Fact]
-    public void An_aircraft_package_without_an_aircraft_stays_aircraft()
-        => Assert.Equal(Category.Aircraft, CategoryRules.Final("AIRCRAFT", false, false));
+    [InlineData("SCENERY", Category.Scenery)] // fsdreamteam-gsx-pro, neofly-neofly-smokes: no BGL files, still Scenery
+    [InlineData("scenery", Category.Scenery)]
+    [InlineData("AIRCRAFT", Category.Aircraft)] // fsltl-traffic-base: air traffic, still Aircraft
+    [InlineData("LIVERY", Category.Aircraft)]
+    [InlineData("INSTRUMENTS", Category.Aircraft)]
+    [InlineData("MISC", Category.Other)]
+    [InlineData("TOOL", Category.Other)]
+    [InlineData(null, Category.Other)]
+    public void Final(string? type, Category expected) => Assert.Equal(expected, CategoryRules.Final(type));
 
     [Theory]
     [InlineData("INSTRUMENTS", true)]

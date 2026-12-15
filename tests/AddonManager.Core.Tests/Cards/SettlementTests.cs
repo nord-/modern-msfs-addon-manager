@@ -51,21 +51,18 @@ public sealed class SettlementTests
     }
 
     [Fact]
-    public void A_settled_read_fixes_the_section_and_it_never_changes()
+    public void A_package_is_placed_by_its_content_section()
     {
         var w = NewWorld();
         w.Add(Scenery("a", hasBgl: false));
+        w.Add(Build("misc", "MISC"));
+        w.Add(Aircraft("plane", [("Plane", null)]));
 
         Settlement.Apply(w.State, w.Input(), World.Now);
-        Assert.Equal(Category.Other, w.State.Packages[Name("a")].Section);
 
-        // The next scan finds BGL files: the section stays Other.
-        w.Reread(Scenery("a", ["EHAM"]));
-        Settlement.Apply(w.State, w.Input(), World.Now);
-
-        Assert.Equal(Category.Other, w.State.Packages[Name("a")].Section);
-        Assert.Equal(Category.Other, PackageCatalog.Build(w.State, w.Input())[Name("a")].FixedSection);
-        Assert.Equal(Category.Other, Assert.Single(w.State.Cards).Section);
+        Assert.Equal(Category.Scenery, w.State.CardOf(Key("a"))!.Section);
+        Assert.Equal(Category.Other, w.State.CardOf(Key("misc"))!.Section);
+        Assert.Equal(Category.Aircraft, w.State.CardOf(Key("plane"))!.Section);
     }
 
     [Fact]
@@ -81,11 +78,7 @@ public sealed class SettlementTests
         Settlement.Apply(w.State, input, World.Now);
 
         Assert.Empty(w.State.Cards);
-        Assert.All(["a", "b"], n =>
-        {
-            Assert.Null(w.State.Packages.GetValueOrDefault(Name(n))?.Section);
-            Assert.Null(w.State.Packages.GetValueOrDefault(Name(n))?.Memo);
-        });
+        Assert.All(["a", "b"], n => Assert.Null(w.State.Packages.GetValueOrDefault(Name(n))?.Memo));
         var board = BoardBuilder.Build(w.State, input);
         Assert.Equal(2, board.Cards.Count(c => c.ProvisionalPackage is not null));
     }
@@ -95,7 +88,7 @@ public sealed class SettlementTests
     {
         var w = NewWorld(Category.Scenery);
         w.Add(Scenery("a", ["EHAM"]));
-        w.State.Packages[Name("a")] = new PackageState(false) { Section = Category.Scenery };
+        w.State.Packages[Name("a")] = new PackageState();
         var input = w.Input() with { Failed = Paths(Path.Combine(Addons, "a")) };
 
         Settlement.Apply(w.State, input, World.Now);
@@ -152,7 +145,7 @@ public sealed class SettlementTests
     public void A_package_without_a_card_that_disappears_is_forgotten()
     {
         var w = NewWorld();
-        w.State.Packages[Name("gone")] = new PackageState(true, Path.Combine(Addons, "gone")) { Memo = MemoAt(Path.Combine(Addons, "gone")) };
+        w.State.Packages[Name("gone")] = new PackageState { Memo = MemoAt(Path.Combine(Addons, "gone")) };
 
         var changed = Settlement.Apply(w.State, w.Input(), World.Now);
 
@@ -166,15 +159,12 @@ public sealed class SettlementTests
         var w = new World();
         var library = w.Library(@"D:\Unplugged");
         var path = @"D:\Unplugged\away";
-        w.State.Packages[Name("away")] = new PackageState(true, path) { Memo = MemoAt(path) };
+        w.State.Packages[Name("away")] = new PackageState { Memo = MemoAt(path) };
         w.Unreachable(library);
 
         Settlement.Apply(w.State, w.Input(), World.Now);
 
         Assert.True(w.State.Packages.ContainsKey(Name("away")));
-        var card = Assert.Single(BoardBuilder.Build(w.State, w.Input()).Cards);
-        Assert.Equal(Key("away"), card.ProvisionalPackage);
-        Assert.Equal(Presence.LibraryNotFound, Assert.Single(card.Packages).Presence);
     }
 
     [Fact]
@@ -182,16 +172,13 @@ public sealed class SettlementTests
     {
         var w = NewWorld();
         var path = Path.Combine(Addons, "Locked", "x");
-        w.State.Packages[Name("x")] = new PackageState(true, path) { Memo = MemoAt(path) };
+        w.State.Packages[Name("x")] = new PackageState { Memo = MemoAt(path) };
         w.Inaccessible(Path.Combine(Addons, "Locked"));
         var input = w.Input();
 
         Settlement.Apply(w.State, input, World.Now);
 
-        var kept = w.State.Packages[Name("x")];
-        Assert.True(kept.On);
-        Assert.Equal(path, kept.ActiveCopyPath);
-        Assert.Single(BoardBuilder.Build(w.State, input).Cards);
+        Assert.Equal(path, w.State.Packages[Name("x")].Memo!.Path);
     }
 
     [Fact]

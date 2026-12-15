@@ -101,8 +101,8 @@ public sealed class GsxProfileTests
         var w = NewWorld();
         w.Add(Scenery("zz-eham", ["EHAM"], title: "Schiphol Pro"));
         w.Profile("aa-eham", "EHAM");
+        w.Linked("zz-eham");
         w.Place();
-        w.State.SetOn(new PackageName("zz-eham"), true);
 
         var card = Assert.Single(BoardBuilder.Build(w.State, w.Input()).Cards);
 
@@ -128,22 +128,41 @@ public sealed class GsxProfileTests
         Assert.Equal(CardState.Locked, card.State);
     }
 
-    [Fact]
-    public void A_deleted_profile_is_not_found_and_removable()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_carded_profile_whose_file_is_gone_is_not_shown(bool gsxFolderFound)
     {
         var w = NewWorld();
-        w.Profile("lpma", "LPMA");
+        w.Add(Scenery("eham-x", ["EHAM"]));
+        w.Profile("EHAM-a", "EHAM");
         w.Place();
-        w.WithoutProfile("lpma");
+        var card = Assert.Single(w.State.Cards);
+        Assert.Contains(Profile("EHAM-a"), w.State.PackagesOn(card.Id));
 
-        var changed = w.Place();
-        var board = BoardBuilder.Build(w.State, w.Input());
+        w.WithoutProfile("EHAM-a");
+        w.GsxFolderFound = gsxFolderFound;
+        var input = w.Input();
+        var board = BoardBuilder.Build(w.State, input);
 
-        Assert.False(changed);
-        var row = ProfileRow(board, "lpma");
-        Assert.Equal((Presence.NotFound, true, "lpma", @"C:\GSX\lpma.ini"), (row.Presence, row.Removable, row.DisplayName, row.Path));
-        Assert.Equal([Code("LPMA")], row.Codes);
-        Assert.Contains(w.State.Profiles, p => p.Key == new PackageName("lpma"));
+        Assert.DoesNotContain(ProfileCatalog.Build(w.State, input), p => p.Name == new PackageName("EHAM-a"));
+        Assert.Null(board.CardOf(Profile("EHAM-a")));
+        Assert.Equal([Folder("eham-x")], Assert.Single(board.Cards).Packages.Select(p => new PackageKey(p.Kind, p.Name)));
+    }
+
+    [Fact]
+    public void A_carded_profile_whose_file_is_gone_is_forgotten_with_the_card_it_leaves_empty()
+    {
+        var w = NewWorld();
+        w.Profile("ESSA-a", "ESSA");
+        w.Place();
+        Assert.Single(w.State.Cards);
+
+        w.WithoutProfile("ESSA-a");
+
+        Assert.True(w.Place());
+        Assert.Empty(w.State.Profiles);
+        Assert.Empty(w.State.Cards);
     }
 
     [Fact]
@@ -159,8 +178,6 @@ public sealed class GsxProfileTests
         var board = BoardBuilder.Build(w.State, w.Input());
 
         Assert.False(changed);
-        Assert.Equal(Presence.LibraryNotFound, ProfileRow(board, "lpma").Presence);
-        Assert.False(ProfileRow(board, "lpma").Removable);
         Assert.True(board.Banner.GsxFolderMissing);
         Assert.Single(w.State.Cards);
         Assert.Single(w.State.Profiles);
@@ -297,28 +314,27 @@ public sealed class GsxProfileTests
     {
         var w = NewWorld();
         w.Add(Scenery("LPMA", ["LPMA"]));
-        w.Linked("LPMA");
         w.Profile("lpma", "LPMA");
         w.Place();
-        w.WithoutProfile("lpma");
+        w.Without("LPMA");
         var community = new FakeCommunity();
-        community.AddJunction("LPMA", @"C:\Sim\Addons\LPMA");
+        community.AddJunction("LPMA", @"C:\Sim\Addons\LPMA", targetExists: false);
         var fs = new FakeLinkFileSystem(community);
         var store = new InMemoryUserStateStore();
         var sim = new FakeSim();
-        var remover = new PackageRemover(new ChangeApplier(fs, community, store, sim, @"C:\MSFS\Community"), community, sim, store);
+        var remover = new PackageRemover(new ChangeApplier(fs, community, sim, @"C:\MSFS\Community"), community, sim, store);
         var input = w.Input();
         var card = Assert.Single(w.State.Cards);
 
         Assert.Equal([Folder("LPMA"), Profile("lpma")], w.State.PackagesOn(card.Id));
 
-        remover.Remove(w.State, BoardBuilder.Build(w.State, input), input.Index, Profile("lpma"));
+        remover.Remove(w.State, BoardBuilder.Build(w.State, input), input.Index, Folder("LPMA"));
 
-        Assert.Empty(w.State.Profiles);
-        Assert.Contains(w.State.Packages, p => p.Key == new PackageName("LPMA"));
-        Assert.Equal([Folder("LPMA")], w.State.PackagesOn(card.Id));
-        Assert.Empty(fs.Calls);
-        Assert.True(community.Has("LPMA"));
+        Assert.DoesNotContain(w.State.Packages, p => p.Key == new PackageName("LPMA"));
+        Assert.Contains(w.State.Profiles, p => p.Key == new PackageName("lpma"));
+        Assert.Equal([Profile("lpma")], w.State.PackagesOn(card.Id));
+        Assert.Equal(FsCallKind.Remove, Assert.Single(fs.Calls).Kind);
+        Assert.False(community.Has("LPMA"));
     }
 
     [Fact]
@@ -344,7 +360,6 @@ public sealed class GsxProfileTests
         Assert.True(Settlement.Apply(w.State, w.Input(), World.Now));
 
         var state = w.State.Profiles[new PackageName("lpma")];
-        Assert.Equal(Category.Scenery, state.Section);
         Assert.NotNull(state.CardId);
         Assert.Equal((@"C:\GSX\lpma.ini", PackageSource.GsxFolder), (state.Memo!.Path, state.Memo.Source));
         Assert.Equal([Code("LPMA")], state.Memo.Codes);
@@ -372,8 +387,6 @@ public sealed class GsxProfileTests
     public void Forgetting_a_profile_touches_only_the_profiles()
     {
         var state = new UserState();
-        var name = new PackageName("lpma");
-        state.SetOn(name, true);
         var card = state.NewCard(Category.Scenery, CardTab.Airports, [], World.Now);
         state.SetCard(Profile("lpma"), card.Id);
         state.SetCard(Folder("lpma"), card.Id);
@@ -381,7 +394,7 @@ public sealed class GsxProfileTests
         state.Forget(Profile("lpma"));
 
         Assert.Empty(state.Profiles);
-        Assert.True(state.IsOn(name));
+        Assert.True(state.Packages.ContainsKey(new PackageName("lpma")));
         Assert.Equal([Folder("lpma")], state.PackagesOn(card.Id));
         Assert.Single(state.Cards);
     }

@@ -45,20 +45,6 @@ public sealed class CardSwitchTests
     }
 
     [Fact]
-    public void Switch_one_rejects_a_package_that_cannot_be_switched()
-    {
-        var card = MixedCard();
-
-        var rejected = CardSwitch.One(card, PackageKey.Folder(Name("pkg-m")), true);
-        var accepted = CardSwitch.One(card, PackageKey.Folder(Name("pkg-a")), false);
-
-        Assert.Empty(rejected.Choices);
-        Assert.Equal("pkg-m", Assert.Single(rejected.Skipped).Name.Value);
-        Assert.Equal([new KeyValuePair<PackageName, bool>(Name("pkg-a"), false)], accepted.Choices);
-        Assert.Empty(accepted.Skipped);
-    }
-
-    [Fact]
     public void A_provisional_card_switches_its_one_package()
     {
         var w = new World();
@@ -68,7 +54,6 @@ public sealed class CardSwitchTests
 
         Assert.Equal(PackageKey.Folder(Name("pkg-a")), card.ProvisionalPackage);
         Assert.Equal([new KeyValuePair<PackageName, bool>(Name("pkg-a"), true)], CardSwitch.All(card, true).Choices);
-        Assert.Equal([new KeyValuePair<PackageName, bool>(Name("pkg-a"), true)], CardSwitch.One(card, PackageKey.Folder(Name("pkg-a")), true).Choices);
     }
 
     /// <summary>One card with the Packages <c>pkg-a</c> and <c>pkg-b</c>; <c>pkg-b</c> is Not found when <paramref name="bGone"/>.</summary>
@@ -79,9 +64,17 @@ public sealed class CardSwitchTests
         w.Add(Scenery("pkg-a", ["EHAM"]));
         w.Add(Scenery("pkg-b", ["EHAM"]));
         w.Group(Category.Scenery, CardTab.Landscapes, "pkg-a", "pkg-b");
+        if (aOn)
+        {
+            w.Linked("pkg-a");
+        }
+
+        if (bOn)
+        {
+            w.Linked("pkg-b");
+        }
+
         Wall(w);
-        w.State.Packages[Name("pkg-a")] = w.State.Packages[Name("pkg-a")] with { On = aOn };
-        w.State.Packages[Name("pkg-b")] = w.State.Packages[Name("pkg-b")] with { On = bOn };
         if (bGone)
         {
             w.Without("pkg-b");

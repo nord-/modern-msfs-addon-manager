@@ -4,7 +4,7 @@ using AddonManager.Core.Packages;
 
 namespace AddonManager.Infrastructure;
 
-/// <summary>Lists the Package folders to scan in the order the sim loads them: Community, Libraries, then Sim-managed.</summary>
+/// <summary>Lists the Package folders to scan in the order the sim loads them: Community, Libraries, then Sim-managed. Entries are told apart by their facts and case, so no per-entry state is needed.</summary>
 public static class ScanTargetCollector
 {
     public static IReadOnlyList<ScanTarget> Collect(
@@ -25,21 +25,21 @@ public static class ScanTargetCollector
 
         void AddCopy(PackageCopy copy) => Add(copy.Name, copy.Path, PackageSource.Library, copy.Manifest);
 
-        IEnumerable<ClassifiedEntry> Group(EntryClass entryClass)
-            => community.Where(e => e.Class == entryClass).OrderBy(e => e.Entry.Name, StringComparer.OrdinalIgnoreCase);
+        IEnumerable<ClassifiedEntry> Where(Func<ClassifiedEntry, bool> predicate)
+            => community.Where(predicate).OrderBy(e => e.Entry.Name, StringComparer.OrdinalIgnoreCase);
 
-        foreach (var entry in Group(EntryClass.Fixed))
+        // A real folder with a manifest is scanned where it is.
+        foreach (var entry in Where(e => e.Entry.Kind == EntryKind.Directory && e.Entry.HasManifest))
             AddFolder(entry.Name, Path.Combine(communityPath, entry.Entry.Name), PackageSource.Community);
 
-        foreach (var entry in Group(EntryClass.External))
+        // A link to a folder outside every Library is scanned where it points; a link into a Library copy is scanned once, as that copy, below.
+        foreach (var entry in Where(e => e.Case == EntryCase.Other && e.Entry.IsLink && e.Entry.TargetExists && e.Entry.HasManifest))
         {
-            // A link into a Library copy under another name is scanned once, as that copy.
-            if (entry.Entry.Target is { } target && entry.Entry.HasManifest
-                && index.FindByPath(target) is null)
+            if (entry.Entry.Target is { } target && index.FindByPath(target) is null)
                 AddFolder(entry.Name, target, PackageSource.Community);
         }
 
-        foreach (var entry in Group(EntryClass.Managed))
+        foreach (var entry in Where(e => e.Case == EntryCase.Linked))
         {
             if (entry.Package is { } copy)
                 AddCopy(copy);

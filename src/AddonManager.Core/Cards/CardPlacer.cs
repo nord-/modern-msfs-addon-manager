@@ -101,7 +101,7 @@ public static class CardPlacer
         return placed;
     }
 
-    /// <summary>Gives every Found profile a stored state with its memo, and Scenery as its section on first placement (rule R4). Returns true when anything changed.</summary>
+    /// <summary>Gives every Found profile a stored state with its memo; a profile's section is always Scenery and is not stored (spec 3.2). Returns true when anything changed.</summary>
     private static bool StoreProfiles(UserState state, List<PackageSummary> found)
     {
         var changed = false;
@@ -109,12 +109,12 @@ public static class CardPlacer
         {
             var memo = ProfileCatalog.MemoOf(profile);
             var current = state.Profiles.GetValueOrDefault(profile.Name);
-            if (current is not null && memo.SameAs(current.Memo) && current.Section is not null)
+            if (current is not null && memo.SameAs(current.Memo))
             {
                 continue;
             }
 
-            state.Profiles[profile.Name] = (current ?? new PackageState(false)) with { Memo = memo, Section = current?.Section ?? Category.Scenery };
+            state.Profiles[profile.Name] = (current ?? new PackageState()) with { Memo = memo };
             changed = true;
         }
 

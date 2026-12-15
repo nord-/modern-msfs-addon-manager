@@ -28,7 +28,7 @@ internal sealed class World
     public UserState State { get; } = new();
 
     /// <summary>
-    /// Settles a completed scan, as the app does: remembers facts, fixes sections and places the Packages that qualify.
+    /// Settles a completed scan, as the app does: remembers facts and places the Packages that qualify.
     /// Returns whether <see cref="Settlement.Apply"/> changed anything.
     /// </summary>
     public bool Place() => Settlement.Apply(State, Input(), Now);
@@ -64,25 +64,23 @@ internal sealed class World
         return placed;
     }
 
-    /// <summary>A Managed junction named after the Package, pointing at its first copy.</summary>
+    /// <summary>A junction named after the Package, pointing at its first copy: Community links to it.</summary>
     public void Linked(string name)
     {
         var copy = copies.First(c => c.Name == new PackageName(name));
         entries.Add(new CommunityEntryInfo(name, EntryKind.Junction, copy.Path, true, true));
     }
 
-    /// <summary>A junction named <paramref name="name"/> to any target; it is classified like a real one.</summary>
-    public void LinkTo(string name, string target) => entries.Add(new CommunityEntryInfo(name, EntryKind.Junction, target, true, true));
+    /// <summary>A junction named <paramref name="name"/> to any target; it is classified like a real one (Linked, Other or, when its target is gone, Broken).</summary>
+    public void LinkTo(string name, string target, bool targetExists = true)
+        => entries.Add(new CommunityEntryInfo(name, EntryKind.Junction, target, targetExists, targetExists));
 
     public void SimManaged(PackageContent content)
         => contents.Add(content with { Path = @"C:\Sim\Official\" + content.Name.Value, Source = PackageSource.SimManaged });
 
-    /// <summary>A real folder with a manifest in Community.</summary>
-    public void FixedFolder(string name)
+    /// <summary>A real folder in Community: it holds the name, and is never touched.</summary>
+    public void RealFolder(string name)
         => entries.Add(new CommunityEntryInfo(name, EntryKind.Directory, null, false, true));
-
-    public void Ignored(string name)
-        => entries.Add(new CommunityEntryInfo(name, EntryKind.Directory, null, false, false));
 
     /// <summary>The Package's folder can't be read: its copy stays, but the scan produced no content for it.</summary>
     public void WithoutContent(string name) => contents.RemoveAll(c => c.Name == new PackageName(name));
@@ -127,7 +125,7 @@ internal sealed class World
         copies.RemoveAll(c => c.Name == package);
         contents.RemoveAll(c => c.Name == package);
 
-        // A vanished link target leaves a link whose target is gone (Broken); only a Fixed folder disappears with its Package.
+        // A vanished link target leaves a link whose target is gone (Broken); only a real folder disappears with its Package.
         for (var i = 0; i < entries.Count; i++)
         {
             var e = entries[i];

@@ -25,14 +25,12 @@ public class FirstRunScenarioTests
     [Fact]
     public void Classifies_the_real_community()
     {
-        var counts = CommunityClassifier.Classify(f.Community, index).GroupBy(e => e.Class).ToDictionary(g => g.Key, g => g.Count());
+        var counts = CommunityClassifier.Classify(f.Community, index).GroupBy(e => e.Case).ToDictionary(g => g.Key, g => g.Count());
 
-        Assert.Equal(95, counts[EntryClass.Managed]);
-        Assert.Equal(2, counts[EntryClass.External]);
-        Assert.Equal(1, counts[EntryClass.Broken]);
-        Assert.Equal(16, counts[EntryClass.Fixed]);
-        Assert.Equal(3, counts[EntryClass.Ignored]);
-        Assert.Equal(1, counts[EntryClass.Stray]);
+        // 95 junctions into the Libraries are Linked; the 19 real folders, the 3 symlinks (never touched, even when broken) and the 1 file are Other.
+        Assert.Equal(95, counts[EntryCase.Linked]);
+        Assert.Equal(23, counts[EntryCase.Other]);
+        Assert.False(counts.ContainsKey(EntryCase.Broken));
         Assert.Equal(118, f.Community.Count);
     }
 

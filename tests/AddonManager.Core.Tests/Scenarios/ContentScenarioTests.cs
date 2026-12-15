@@ -84,17 +84,17 @@ public class ContentScenarioTests
         => Assert.Contains(A.AirportLinks, l => l.Code.Value == "YALR1" && l.Reason == AirportLinkReason.Record);
 
     [Fact]
-    public void Other_category_cases()
+    public void Scenery_without_bgl_is_still_scenery()
     {
-        Assert.Equal(Category.Other, Cat("fsdreamteam-gsx-pro"));
-        Assert.Equal(Category.Other, Cat("neofly-neofly-smokes"));
+        Assert.Equal(Category.Scenery, Cat("fsdreamteam-gsx-pro"));
+        Assert.Equal(Category.Scenery, Cat("neofly-neofly-smokes"));
     }
 
     [Theory, InlineData("pms50-instrument-gtn750-pro"), InlineData("sky4sim-os"), InlineData("orbx-volanta-aerocaches")]
     public void These_are_aircraft(string name) => Assert.Equal(Category.Aircraft, Cat(name));
 
     [Fact]
-    public void Air_traffic_stays_other() => Assert.Equal(Category.Other, Cat("fsltl-traffic-base"));
+    public void Air_traffic_follows_its_content_type() => Assert.Equal(Category.Aircraft, Cat("fsltl-traffic-base"));
 
     [Fact]
     public void Sal1800_packages_share_one_group()

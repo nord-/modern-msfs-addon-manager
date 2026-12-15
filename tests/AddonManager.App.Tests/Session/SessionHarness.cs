@@ -61,14 +61,6 @@ public abstract class SessionHarness : IDisposable
         public bool IsRunning => Running;
     }
 
-    /// <summary>A sim that reports running from its <c>from</c>-th read on: it starts between a check and the next call.</summary>
-    protected sealed class SimStartingAtRead(int from) : ISimProcessMonitor
-    {
-        private int reads;
-
-        public bool IsRunning => Interlocked.Increment(ref reads) >= from;
-    }
-
     /// <summary>The real link writer, except that a junction to a target under <c>failUnder</c> cannot be made.</summary>
     protected sealed class FailingLinks(string failUnder) : ILinkFileSystem
     {
@@ -173,7 +165,7 @@ public abstract class SessionHarness : IDisposable
     protected void AssertLinkedTo(string name, string library)
         => Assert.True(PathNormalizer.AreEqual(Path.Combine(machine.Root, library, name), LinkTarget(name) ?? ""), $"'{name}' points to {LinkTarget(name)}.");
 
-    /// <summary>A Package linked from Lib and then moved to Lib2: its link is Stale and the first run can repair it.</summary>
+    /// <summary>A Package linked from Lib and then moved to Lib2: its link is Broken and a scan repairs it.</summary>
     protected (string Lib, string Lib2) MovedAddOn(string name = "a")
     {
         var lib = machine.AddLibrary();

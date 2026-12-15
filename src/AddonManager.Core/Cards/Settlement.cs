@@ -5,8 +5,8 @@ using AddonManager.Core.State;
 namespace AddonManager.Core.Cards;
 
 /// <summary>
-/// What runs after every completed scan (spec 6.1, 6.4, 6.5): remembers what was seen, fixes each Package's menu section once,
-/// forgets Packages that vanished without ever being on a card, and places the Packages that qualify for a card.
+/// What runs after every completed scan (spec 6.1, 6.4, 6.5): remembers what was seen, forgets Packages that vanished without ever
+/// being on a card, and places the Packages that qualify for a card.
 /// </summary>
 public static class Settlement
 {
@@ -30,11 +30,8 @@ public static class Settlement
 
         var summaries = PackageCatalog.Build(state, input);
         var changed = PackageCatalog.Remember(state, summaries, input);
-        changed |= FixSections(state, input, summaries);
         changed |= Forget(state, input, summaries);
 
-        // The sections and the forgotten Packages changed the summaries, so placement sees the current ones.
-        summaries = PackageCatalog.Build(state, input);
         var candidates = summaries.Values
             .Where(s => IsCandidate(state, input, s))
             .Select(s => s.Name)
@@ -45,26 +42,8 @@ public static class Settlement
         return changed;
     }
 
-    /// <summary>Rule R4: a settled read of a Found Package with content fixes its section, once.</summary>
-    private static bool FixSections(UserState state, BoardInput input, IReadOnlyDictionary<PackageName, PackageSummary> summaries)
-    {
-        var changed = false;
-        foreach (var (name, s) in summaries)
-        {
-            if (s.Presence != Presence.Found || !s.HasContent || !input.IsSettled(s.Path) || s.FixedSection is not null)
-            {
-                continue;
-            }
-
-            state.Packages[name] = (state.Packages.GetValueOrDefault(name) ?? new PackageState(false)) with { Section = s.Section };
-            changed = true;
-        }
-
-        return changed;
-    }
-
     /// <summary>
-    /// Forgets every Package that is on no card and has no summary, unless its stored copy or memo sits on an unreachable Library or
+    /// Forgets every Package that is on no card and has no summary, unless its memo sits on an unreachable Library or
     /// in a folder discovery could not read: those may come back.
     /// </summary>
     private static bool Forget(UserState state, BoardInput input, IReadOnlyDictionary<PackageName, PackageSummary> summaries)
@@ -76,7 +55,7 @@ public static class Settlement
         foreach (var (name, package) in state.Packages.ToList())
         {
             var key = PackageKey.Folder(name);
-            if (state.CardOf(key) is not null || summaries.ContainsKey(name) || MayReturn(package.ActiveCopyPath) || MayReturn(package.Memo?.Path))
+            if (state.CardOf(key) is not null || summaries.ContainsKey(name) || MayReturn(package.Memo?.Path))
             {
                 continue;
             }
@@ -89,8 +68,9 @@ public static class Settlement
     }
 
     /// <summary>
-    /// Forgets every stored profile that is on no card and has no summary (its file is gone, or no longer a Package). While the GSX folder is
-    /// missing nothing is forgotten: the profiles may come back (spec 8).
+    /// Forgets every stored profile that has no summary (its file is gone, or no longer a Package), also one on a card, and the card it leaves
+    /// empty: a profile exists only while its file does, and a card nothing resolves to is invisible yet would keep its codes. While the GSX
+    /// folder is missing nothing is forgotten: the profiles may come back (spec 8).
     /// </summary>
     private static bool ForgetProfiles(UserState state, BoardInput input, IReadOnlyList<PackageSummary> profiles)
     {
@@ -103,10 +83,9 @@ public static class Settlement
         var changed = false;
         foreach (var name in state.Profiles.Keys.ToList())
         {
-            var key = new PackageKey(PackageKind.GsxProfile, name);
-            if (state.CardOf(key) is null && !shown.Contains(name))
+            if (!shown.Contains(name))
             {
-                state.Forget(key);
+                state.Forget(new PackageKey(PackageKind.GsxProfile, name));
                 changed = true;
             }
         }
@@ -114,13 +93,12 @@ public static class Settlement
         return changed;
     }
 
-    /// <summary>Spec 6.1, 6.5: a card comes only from a scan that read the Package without errors, once its section is fixed and a Library registered for it holds it.</summary>
+    /// <summary>Spec 6.1, 6.5: a card comes only from a scan that read the Package without errors, when a Library registered for its section holds it.</summary>
     private static bool IsCandidate(UserState state, BoardInput input, PackageSummary s)
         => s.Presence == Presence.Found
            && s.Source != PackageSource.SimManaged
            && s.HasContent
            && input.IsSettled(s.Path)
-           && s.FixedSection is { } fixedSection
-           && s.IsEligible(fixedSection)
+           && s.IsEligible(s.Section)
            && state.CardOf(PackageKey.Folder(s.Name)) is null;
 }

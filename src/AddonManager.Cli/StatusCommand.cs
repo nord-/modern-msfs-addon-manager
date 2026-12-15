@@ -1,6 +1,5 @@
 using AddonManager.Core.Community;
 using AddonManager.Core.Packages;
-using AddonManager.Core.Sync;
 using AddonManager.Infrastructure;
 using AddonManager.Sim2020;
 
@@ -80,7 +79,7 @@ internal static class StatusCommand
 
         output.WriteLine($"Packages in Libraries: {discovery.Packages.Count}");
         output.WriteLine($"Community entries: {entries.Count}");
-        foreach (var group in classified.GroupBy(e => e.Class).OrderBy(g => g.Key))
+        foreach (var group in classified.GroupBy(e => e.Case).OrderBy(g => g.Key))
             output.WriteLine($"  {group.Key,-9} {group.Count()}");
         output.WriteLine();
 
@@ -88,8 +87,8 @@ internal static class StatusCommand
         output.WriteLine($"Duplicate copies: {duplicates.Count}");
         foreach (var name in duplicates)
         {
-            var communityTarget = classified.FirstOrDefault(e => e.Name == name && e.Class == EntryClass.Managed)?.Entry.Target;
-            var active = ActiveCopySelector.Select(name, index, communityTarget, state.Packages.GetValueOrDefault(name)?.ActiveCopyPath);
+            var communityTarget = CommunityLinks.LinksTo(classified, name).FirstOrDefault()?.Entry.Target;
+            var active = ActiveCopySelector.Select(name, index, communityTarget, chosenPath: null);
             output.WriteLine($"  {name}");
             foreach (var copy in index.CopiesOf(name))
                 output.WriteLine($"    {(copy == active ? "*" : " ")} {copy.Path}");
@@ -100,21 +99,8 @@ internal static class StatusCommand
         foreach (var library in discovery.Unreachable)
             output.WriteLine($"  {library.Path}");
 
-        foreach (var e in classified.Where(e => e.Class is EntryClass.Broken or EntryClass.Stray or EntryClass.Stale or EntryClass.Offline))
-            output.WriteLine($"{e.Class}: {e.Entry.Name}{(e.Entry.Target is null ? "" : " -> " + e.Entry.Target)}");
-
-        if (state.Snapshot is null)
-        {
-            output.WriteLine("No accepted snapshot yet (first run): Community would be adopted as is.");
-        }
-        else
-        {
-            // `status` has no content scan, so it knows no Not found Packages.
-            var rows = Reconciler.Diff(state, classified, index, new HashSet<PackageName>());
-            output.WriteLine($"Changes to adopt from Community: {rows.Count}");
-            foreach (var row in rows)
-                output.WriteLine($"  {row.Package}: {row.Reason}{(row.NewTarget is null ? "" : " -> " + row.NewTarget)}");
-        }
+        foreach (var e in classified.Where(e => e.Case == EntryCase.Broken))
+            output.WriteLine($"Broken: {e.Entry.Name}{(e.Entry.Target is null ? "" : " -> " + e.Entry.Target)}");
 
         return 0;
     }

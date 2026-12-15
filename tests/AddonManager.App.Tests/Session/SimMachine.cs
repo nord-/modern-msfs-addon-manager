@@ -53,9 +53,10 @@ public sealed class SimMachine : IDisposable
         return path;
     }
 
-    public void Link(string name, string library = "Lib")
+    /// <summary>Links a Package of a Library in Community, under its own name or under <paramref name="linkName"/> (as another tool would).</summary>
+    public void Link(string name, string library = "Lib", string? linkName = null)
     {
-        links.CreateJunction(Path.Combine(Community, name), Path.Combine(temp.Root, library, name));
+        links.CreateJunction(Path.Combine(Community, linkName ?? name), Path.Combine(temp.Root, library, name));
     }
 
     public void Unlink(string name)
@@ -63,7 +64,7 @@ public sealed class SimMachine : IDisposable
         links.RemoveLink(Path.Combine(Community, name));
     }
 
-    /// <summary>Moves a Package folder to another Library, so a link to its old place is left Stale.</summary>
+    /// <summary>Moves a Package folder to another Library, so a link to its old place is left Broken.</summary>
     public void MovePackage(string name, string fromLibrary, string toLibrary)
     {
         var target = Path.Combine(temp.Root, toLibrary, name);

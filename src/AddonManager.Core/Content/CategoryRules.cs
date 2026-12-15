@@ -14,9 +14,12 @@ public static class CategoryRules
         return IsAircraftType(contentType) || IsInstruments(contentType) ? Category.Aircraft : Category.Other;
     }
 
-    /// <summary>The category after the content pass. Air traffic is always Other.</summary>
-    public static Category Final(string? contentType, bool hasBgl, bool isAirTraffic)
-        => isAirTraffic ? Category.Other : Provisional(contentType, hasBgl);
+    /// <summary>
+    /// The menu section of a Package, from its manifest <c>content_type</c> alone and computed at every read (rework spec 3.2):
+    /// <c>SCENERY</c> gives Scenery, <c>AIRCRAFT</c>, <c>LIVERY</c> and <c>INSTRUMENTS</c> give Aircraft, everything else gives Other.
+    /// Whether BGL files are there and whether the Package is air traffic do not decide it.
+    /// </summary>
+    public static Category Final(string? contentType) => Provisional(contentType, null);
 
     /// <summary>True for <c>INSTRUMENTS</c>: shown under Aircraft, but never part of Livery or attachment matching.</summary>
     public static bool IsInstruments(string? contentType) => IsType(contentType, "INSTRUMENTS");

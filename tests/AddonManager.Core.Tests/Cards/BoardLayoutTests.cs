@@ -110,45 +110,6 @@ public sealed class BoardLayoutTests
     }
 
     [Fact]
-    public void A_library_not_found_package_keeps_its_card_place_name_and_image()
-    {
-        var w = new World();
-        var drive = w.Library(@"E:\Addons", Category.Scenery);
-        w.Add(Scenery("eham-x", fullRecords: [Rec("EHAM", "Schiphol")]) with { ThumbnailPath = @"C:\t.png" });
-        var before = Assert.Single(Wall(w).Cards);
-
-        w.Unreachable(drive);
-        var board = BoardBuilder.Build(w.State, w.Input());
-
-        var after = Assert.Single(board.Cards);
-        Assert.Equal(before.Name, after.Name);
-        Assert.Equal((before.Section, before.Tab, before.ImagePath), (after.Section, after.Tab, after.ImagePath));
-        Assert.Equal(Presence.LibraryNotFound, Assert.Single(after.Packages).Presence);
-    }
-
-    [Fact]
-    public void A_library_not_found_stored_copy_keeps_its_card_shown_when_its_duplicate_lies_in_a_library_without_the_section()
-    {
-        var w = new World();
-        var aircraftOnly = w.Library(@"C:\Sim\Aircraft", Category.Aircraft);
-        var drive = w.Library(@"E:\Addons", Category.Scenery);
-        w.Add(Scenery("eham-x", fullRecords: [Rec("EHAM", "Schiphol")]), library: aircraftOnly);
-        var stored = w.Add(Scenery("eham-x", fullRecords: [Rec("EHAM", "Schiphol")]) with { ThumbnailPath = @"E:\t.png" }, library: drive);
-        w.State.SetOn(new PackageName("eham-x"), true, stored.Path);
-        var before = Assert.Single(Wall(w).Cards);
-
-        w.Unreachable(drive);
-        var board = BoardBuilder.Build(w.State, w.Input());
-
-        var after = Assert.Single(board.Cards);
-        Assert.Equal((before.Id, before.Section, before.Tab, before.Name, before.ImagePath), (after.Id, after.Section, after.Tab, after.Name, after.ImagePath));
-        var package = Assert.Single(after.Packages);
-        Assert.Equal(Presence.LibraryNotFound, package.Presence);
-        Assert.Equal(stored.Path, package.Path);
-        Assert.Equal(@"Library not found — E:\Addons can't be reached", package.DisabledReason);
-    }
-
-    [Fact]
     public void A_gone_package_of_an_unregistered_library_stays_on_its_card_as_not_found()
     {
         var w = NewWorld(Category.Scenery);
@@ -587,9 +548,9 @@ public sealed class BoardLayoutTests
     }
 
     [Fact]
-    public void A_provisional_card_sits_in_its_manifest_section()
+    public void A_provisional_card_sits_in_its_content_section()
     {
-        // The manifest says SCENERY, but the BGL files are missing: the content pass would say Other. Until a read fixes the section the card sits where the manifest puts it.
+        // The manifest says SCENERY and the BGL files are missing: the section follows the content type alone (spec 3.2).
         var w = NewWorld(Category.Scenery);
         w.Add(Scenery("sc-x", hasBgl: false));
 
@@ -597,7 +558,6 @@ public sealed class BoardLayoutTests
 
         var card = Assert.Single(board.Cards);
         Assert.Equal((Category.Scenery, CardTab.Landscapes), (card.Section, card.Tab));
-        Assert.Equal(1, board.Banner.Provisional);
     }
 
     [Fact]

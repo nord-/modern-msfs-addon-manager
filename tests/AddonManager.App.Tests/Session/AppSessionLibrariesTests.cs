@@ -1,6 +1,5 @@
 using AddonManager.App.Session;
 using AddonManager.Core.Cards;
-using AddonManager.Core.Community;
 using AddonManager.Core.Content;
 using AddonManager.Core.Packages;
 using AddonManager.Core.State;
@@ -15,6 +14,13 @@ public sealed class AppSessionLibrariesTests : SessionHarness
     private const string Official = "This folder is, holds or lies inside the sim's Official folder.";
 
     private static LibraryRoot Section(string path) => new(path, [Category.Other]);
+
+    /// <summary>
+    /// Creates a Package whose content type maps to Other by default, so it belongs to the Other section these Libraries are registered for:
+    /// a Package's section is the mapping of its content type alone (rework spec 3.2), and <c>SCENERY</c> would make it Scenery.
+    /// </summary>
+    private string AddPackage(string name, string library = "Lib", string contentType = "MISC")
+        => machine.AddPackage(name, library, contentType);
 
     private async Task<AppSession> ReadyAsync(AppSession session, params LibraryRoot[] roots)
     {
@@ -42,16 +48,11 @@ public sealed class AppSessionLibrariesTests : SessionHarness
 
     private static string Fingerprint(UserState state)
         => string.Join("\n", state.Packages.OrderBy(p => p.Key.Value, StringComparer.Ordinal)
-                .Select(p => $"{p.Key.Value}|{p.Value.On}|{p.Value.ActiveCopyPath}|{p.Value.CardId}|{p.Value.Section}")
-                .Concat(state.Cards.Select(c => $"card {c.Id}|{c.Section}|{c.Tab}|{c.Name}"))
-                .Append($"snapshot {string.Join(",", (state.Snapshot ?? []).Select(e => e.Name).Order())}"));
+                .Select(p => $"{p.Key.Value}|{p.Value.CardId}")
+                .Concat(state.Cards.Select(c => $"card {c.Id}|{c.Section}|{c.Tab}|{c.Name}")));
 
-    /// <summary>What the user stored for a Package; the memo is left out, since a run may refresh it.</summary>
-    private static (bool On, string? ActiveCopy, long? Card, Category? Section) Choice(UserState state, string name)
-    {
-        var stored = state.Packages[PackageName(name)];
-        return (stored.On, stored.ActiveCopyPath, stored.CardId, stored.Section);
-    }
+    /// <summary>The card the user's data puts a Package on; the memo is left out, since a run may refresh it.</summary>
+    private static long? CardIdOf(UserState state, string name) => state.Packages[PackageName(name)].CardId;
 
     private static CardPackage Pack(SessionView view, string name)
         => CardOf(view, name).Packages.Single(p => p.Name.Value == name);
@@ -69,13 +70,13 @@ public sealed class AppSessionLibrariesTests : SessionHarness
     }
 
     [Fact]
-    public async Task Add_saves_the_list_changes_nothing_else_and_its_run_adopts_the_new_folder()
+    public async Task Add_saves_the_list_changes_nothing_else_and_its_run_scans_the_new_folder()
     {
         var lib = machine.AddLibrary();
-        machine.AddPackage("a");
+        AddPackage("a");
         var lib2 = machine.AddLibrary("Lib2");
-        machine.AddPackage("b", "Lib2");
-        machine.AddPackage("c", "Lib2");
+        AddPackage("b", "Lib2");
+        AddPackage("c", "Lib2");
         var session = await ReadyAsync(NewSession(gateCache: true), Section(lib));
         machine.Link("b", "Lib2");
         var before = Fingerprint(Reload());
@@ -102,7 +103,7 @@ public sealed class AppSessionLibrariesTests : SessionHarness
     {
         var lib = machine.AddLibrary();
         var lib2 = machine.AddLibrary("Lib2");
-        machine.AddPackage("b", "Lib2");
+        AddPackage("b", "Lib2");
         var session = await ReadyAsync(NewSession(gateCache: true), Section(lib));
         gatedCache!.Close();
 
@@ -138,8 +139,8 @@ public sealed class AppSessionLibrariesTests : SessionHarness
     public async Task Add_of_a_known_folder_to_a_second_section_keeps_its_position_and_gives_the_newly_eligible_packages_cards()
     {
         var lib = machine.AddLibrary();
-        machine.AddPackage("s");
-        machine.AddPackage("ac", contentType: "AIRCRAFT");
+        AddPackage("s");
+        AddPackage("ac", contentType: "AIRCRAFT");
         var lib2 = machine.AddLibrary("Lib2");
         var session = await ReadyAsync(NewSession(), Section(lib), Section(lib2));
         Assert.Null(session.Current.Board!.CardOf(Pkg("ac")));
@@ -156,7 +157,7 @@ public sealed class AppSessionLibrariesTests : SessionHarness
     public async Task Add_of_the_same_folder_with_another_case_or_a_trailing_backslash_is_the_known_folder()
     {
         var lib = machine.AddLibrary();
-        machine.AddPackage("a");
+        AddPackage("a");
         var session = await ReadyAsync(NewSession(), Section(lib));
         var start = Views().Count;
 
@@ -210,14 +211,14 @@ public sealed class AppSessionLibrariesTests : SessionHarness
     public async Task Remove_from_one_of_two_sections_keeps_the_cards_and_gives_a_new_package_of_that_section_no_card()
     {
         var lib = machine.AddLibrary();
-        machine.AddPackage("s");
-        machine.AddPackage("ac", contentType: "AIRCRAFT");
+        AddPackage("s");
+        AddPackage("ac", contentType: "AIRCRAFT");
         var session = await ReadyAsync(NewSession(), new LibraryRoot(lib, [Category.Aircraft, Category.Other]));
         var cards = Reload().Cards.Count;
-        machine.AddPackage("late", contentType: "AIRCRAFT");
+        AddPackage("late", contentType: "AIRCRAFT");
         await Bounded(session.RescanAsync(false));
         Assert.NotNull(session.Current.Board!.CardOf(Pkg("late")));
-        machine.AddPackage("later", contentType: "AIRCRAFT");
+        AddPackage("later", contentType: "AIRCRAFT");
 
         Assert.Null(await RunAfterAsync(session, () => session.RemoveLibraryAsync(lib, Category.Aircraft)));
 
@@ -232,11 +233,11 @@ public sealed class AppSessionLibrariesTests : SessionHarness
     public async Task Remove_of_the_last_section_locks_carded_packages_forgets_uncarded_ones_and_gives_a_linked_uncarded_package_no_card()
     {
         var lib = machine.AddLibrary();
-        machine.AddPackage("linked");
-        machine.AddPackage("unlinked");
-        machine.AddPackage("gone");
-        machine.AddPackage("plane", contentType: "AIRCRAFT");
-        machine.AddPackage("plane2", contentType: "AIRCRAFT");
+        AddPackage("linked");
+        AddPackage("unlinked");
+        AddPackage("gone");
+        AddPackage("plane", contentType: "AIRCRAFT");
+        AddPackage("plane2", contentType: "AIRCRAFT");
         machine.Link("linked");
         machine.Link("plane");
         var session = await ReadyAsync(NewSession(), Section(lib));
@@ -269,8 +270,8 @@ public sealed class AppSessionLibrariesTests : SessionHarness
     public async Task Remove_of_a_library_that_is_not_found_marks_carded_packages_not_found_forgets_the_rest_and_its_links_broken()
     {
         var lib = machine.AddLibrary();
-        machine.AddPackage("a");
-        machine.AddPackage("plane", contentType: "AIRCRAFT");
+        AddPackage("a");
+        AddPackage("plane", contentType: "AIRCRAFT");
         machine.Link("a");
         var session = await ReadyAsync(NewSession(), Section(lib));
         Assert.Contains(PackageName("plane"), Reload().Packages.Keys);
@@ -289,8 +290,8 @@ public sealed class AppSessionLibrariesTests : SessionHarness
     {
         var lib = machine.AddLibrary();
         var lib2 = machine.AddLibrary("Lib2");
-        machine.AddPackage("d");
-        machine.AddPackage("d", "Lib2");
+        AddPackage("d");
+        AddPackage("d", "Lib2");
         machine.Link("d");
         var session = await ReadyAsync(NewSession(), Section(lib), Section(lib2));
         AssertLinkedTo("d", "Lib");
@@ -307,8 +308,8 @@ public sealed class AppSessionLibrariesTests : SessionHarness
     {
         var lib = machine.AddLibrary();
         var lib2 = machine.AddLibrary("Lib2");
-        machine.AddPackage("a");
-        machine.AddPackage("b", "Lib2");
+        AddPackage("a");
+        AddPackage("b", "Lib2");
         machine.Link("a");
         machine.Link("b", "Lib2");
         var session = await ReadyAsync(NewSession(), Section(lib), Section(lib2));
@@ -330,15 +331,15 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         var lib2 = machine.AddLibrary("Lib2");
         foreach (var name in new[] { "d1", "d2" })
         {
-            machine.AddPackage(name);
-            machine.AddPackage(name, "Lib2");
+            AddPackage(name);
+            AddPackage(name, "Lib2");
             machine.Link(name, "Lib2");
         }
 
         var session = await ReadyAsync(NewSession(), Section(lib), Section(lib2));
         Assert.Null(await Bounded(session.SwitchCardAsync(CardRef.Of(CardOf(session.Current, "d1")))));
         Assert.False(Pack(session.Current, "d1").On);
-        Assert.True(PathNormalizer.IsUnder(Reload().Packages[PackageName("d1")].ActiveCopyPath ?? "", lib2));
+        Assert.Null(LinkTarget("d1"));
 
         Assert.Null(await RunAfterAsync(session, () => session.RemoveLibraryAsync(lib2, Category.Other)));
 
@@ -349,15 +350,15 @@ public sealed class AppSessionLibrariesTests : SessionHarness
     }
 
     [Fact]
-    public async Task Remove_of_an_inner_folder_held_by_an_outer_library_changes_no_choice_no_active_copy_and_no_lock()
+    public async Task Remove_of_an_inner_folder_held_by_an_outer_library_changes_no_card_and_no_lock()
     {
         var inner = machine.AddLibrary(@"Outer\Inner");
         var outer = machine.AddLibrary("Outer");
-        machine.AddPackage("s", @"Outer\Inner", "AIRCRAFT");
+        AddPackage("s", @"Outer\Inner", "AIRCRAFT");
         machine.Link("s", @"Outer\Inner");
         var session = await ReadyAsync(NewSession(), new LibraryRoot(outer, [Category.Other]), new LibraryRoot(inner, [Category.Aircraft]));
-        machine.AddPackage("late", @"Outer\Inner", "AIRCRAFT");
-        var before = Choice(Reload(), "s");
+        AddPackage("late", @"Outer\Inner", "AIRCRAFT");
+        var before = CardIdOf(Reload(), "s");
 
         Assert.Null(await RunAfterAsync(session, () => session.RemoveLibraryAsync(inner, Category.Aircraft)));
 
@@ -366,7 +367,7 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         Assert.True(s.On);
         Assert.True(Holds(Reload().Libraries, outer));
         Assert.Null(session.Current.Board!.CardOf(Pkg("late")));
-        Assert.Equal(before, Choice(Reload(), "s"));
+        Assert.Equal(before, CardIdOf(Reload(), "s"));
     }
 
     [Fact]
@@ -376,10 +377,10 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         var lib2 = machine.AddLibrary(@"Outer\Lib2");
         var inner = machine.AddLibrary(@"Lib\Inner");
         var outer = machine.AddLibrary("Outer");
-        machine.AddPackage("e", @"Lib\Inner");
-        machine.AddPackage("e", @"Outer\Lib2");
-        machine.AddPackage("f");
-        machine.AddPackage("f", @"Outer\Lib2");
+        AddPackage("e", @"Lib\Inner");
+        AddPackage("e", @"Outer\Lib2");
+        AddPackage("f");
+        AddPackage("f", @"Outer\Lib2");
         machine.Link("f", @"Outer\Lib2");
         var session = await ReadyAsync(NewSession(), Section(lib), Section(lib2));
         var e = Pack(session.Current, "e").Path;
@@ -399,8 +400,8 @@ public sealed class AppSessionLibrariesTests : SessionHarness
     public async Task Removing_the_last_library_leaves_no_managed_package()
     {
         var lib = machine.AddLibrary();
-        machine.AddPackage("a");
-        machine.AddPackage("b");
+        AddPackage("a");
+        AddPackage("b");
         machine.Link("a");
         machine.WriteGsx("EHAM-Test.ini");
         var session = await ReadyAsync(NewSession(), Section(lib));
@@ -414,7 +415,6 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         Assert.Equal("Not in a registered Library", folders.Single(p => p.Name.Value == "a").DisabledReason);
         AssertLinkedTo("a", "Lib");
         Assert.Equal(LockReason.NotInRegisteredLibrary, folders.Single(p => p.Name.Value == "b").Lock);
-        Assert.DoesNotContain(packages, p => p.Holder?.Class == EntryClass.Managed);
         Assert.Contains(packages, p => p.Kind == PackageKind.GsxProfile);
         Assert.Equal(2, folders.Count);
     }
@@ -424,7 +424,7 @@ public sealed class AppSessionLibrariesTests : SessionHarness
     {
         var lib = machine.AddLibrary();
         var lib2 = machine.AddLibrary("Lib2");
-        machine.AddPackage("a");
+        AddPackage("a");
         var session = await ReadyAsync(NewSession(), Section(lib), Section(lib2));
         var start = Views().Count;
 
@@ -437,12 +437,12 @@ public sealed class AppSessionLibrariesTests : SessionHarness
     }
 
     [Fact]
-    public async Task Add_and_remove_work_while_the_sim_runs_and_the_stale_entry_waits_with_the_banner_line()
+    public async Task Add_and_remove_work_while_the_sim_runs_and_the_broken_link_waits_for_a_scan_after_it()
     {
         var sim = new ToggleSim();
         var lib = machine.AddLibrary();
         var lib2 = machine.AddLibrary("Lib2");
-        machine.AddPackage("a");
+        AddPackage("a");
         machine.Link("a");
         var session = await ReadyAsync(NewSession(sim: sim), Section(lib));
         sim.Running = true;
@@ -451,7 +451,7 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         Assert.Null(await RunAfterAsync(session, () => session.AddLibraryAsync(lib2, Category.Other)));
 
         Assert.True(Holds(Reload().Libraries, lib, lib2));
-        Assert.True(session.Current.LinksWaiting);
+        Assert.Null(session.Current.Error);
         AssertLinkedTo("a", "Lib");
 
         sim.Running = false;
@@ -539,12 +539,12 @@ public sealed class AppSessionLibrariesTests : SessionHarness
     }
 
     [Fact]
-    public async Task A_crash_between_save_and_run_is_adopted_at_the_next_start()
+    public async Task A_crash_between_save_and_run_is_picked_up_at_the_next_start()
     {
         var lib = machine.AddLibrary();
         var lib2 = machine.AddLibrary("Lib2");
-        machine.AddPackage("a");
-        machine.AddPackage("b", "Lib2");
+        AddPackage("a");
+        AddPackage("b", "Lib2");
         machine.Link("b", "Lib2");
         var session = await ReadyAsync(NewSession(gateCache: true), Section(lib));
         gatedCache!.Close();

@@ -25,7 +25,7 @@ public sealed class PackageRemoverTests
     public PackageRemoverTests()
     {
         fs = new FakeLinkFileSystem(community);
-        var applier = new ChangeApplier(fs, community, store, sim, @"C:\MSFS\Community");
+        var applier = new ChangeApplier(fs, community, sim, @"C:\MSFS\Community");
         remover = new PackageRemover(applier, community, sim, store);
         w.Library(LibPath);
     }
@@ -47,7 +47,7 @@ public sealed class PackageRemoverTests
     }
 
     [Fact]
-    public void Remove_forgets_a_not_found_package_and_removes_its_broken_link()
+    public void Remove_deletes_the_broken_link_of_the_same_name_then_forgets()
     {
         NotFoundPackage();
 
@@ -65,14 +65,14 @@ public sealed class PackageRemoverTests
     }
 
     [Fact]
-    public void Removing_a_broken_package_commits_the_link_removal_and_the_forgetting_once()
+    public void Removing_a_broken_package_saves_the_forgetting_once()
     {
         NotFoundPackage();
 
         Remove();
 
-        // RemoveBrokenLink and Remove both save, inside one change.
-        Assert.Equal(2, store.SaveCount);
+        // The link removal saves nothing: only the forgetting is saved, inside one change.
+        Assert.Equal(1, store.SaveCount);
         Assert.Equal(1, store.CommitCount);
     }
 
@@ -144,7 +144,7 @@ public sealed class PackageRemoverTests
         NotFoundPackage();
         var input = w.Input();
         var board = BoardBuilder.Build(w.State, input);
-        var failing = new PackageRemover(new ChangeApplier(new LockedFileSystem(), community, store, sim, @"C:\MSFS\Community"), community, sim, store);
+        var failing = new PackageRemover(new ChangeApplier(new LockedFileSystem(), community, sim, @"C:\MSFS\Community"), community, sim, store);
 
         Assert.Throws<IOException>(() => failing.Remove(w.State, board, input.Index, Eham));
 

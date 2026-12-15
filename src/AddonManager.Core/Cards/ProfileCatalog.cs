@@ -13,43 +13,23 @@ public static class ProfileCatalog
     private static readonly StringComparer Names = StringComparer.OrdinalIgnoreCase;
 
     /// <summary>
-    /// A summary for every profile file that is a Package, plus one for every stored profile on a card whose file is gone (Not found, or
-    /// Library not found while the GSX folder is missing), sorted by name. A profile that is on a card stays a Package, whether or not its ICAO code is known. A file whose ICAO code has 3 characters that the analysis does not
-    /// know is not a Package: it is looked at again on every call, since a later scan can make the ICAO code known (spec 8).
+    /// A summary for every profile file that is a Package, sorted by name. A profile exists only while its <c>.ini</c> file does: one whose
+    /// file is gone is on no card and in no dialog, whether or not the GSX folder is there (Rickard 2026-12-14); its stored row is left as it is.
+    /// A profile that is on a card stays a Package, whether or not its ICAO code is known. A file whose ICAO code has 3 characters that the
+    /// analysis does not know is not a Package: it is looked at again on every call, since a later scan can make the ICAO code known (spec 8).
     /// </summary>
     public static IReadOnlyList<PackageSummary> Build(UserState state, BoardInput input)
     {
         var present = new Dictionary<PackageName, GsxProfile>();
-        var ignored = new HashSet<PackageName>();
         foreach (var profile in input.Profiles.OrderBy(p => p.Name.Value, Names).ThenBy(p => p.Path, Names))
         {
             if (IsKept(profile, state, input))
             {
                 present.TryAdd(profile.Name, profile);
             }
-            else
-            {
-                ignored.Add(profile.Name);
-            }
         }
 
-        var result = present.Values
-            .Select(p => Make(p.Name, p.Name.Value, p.Path, Presence.Found, p.Code, state.Profiles.GetValueOrDefault(p.Name)?.Section, p.Creator))
-            .ToList();
-
-        // A stored profile that is no longer a file stays while it is on a card, so the card keeps it (spec 8: deleted means Not found).
-        var gone = input.GsxFolderFound ? Presence.NotFound : Presence.LibraryNotFound;
-        foreach (var (name, stored) in state.Profiles)
-        {
-            if (present.ContainsKey(name) || ignored.Contains(name) || stored.Memo is not { } memo || state.CardOf(new PackageKey(PackageKind.GsxProfile, name)) is null)
-            {
-                continue;
-            }
-
-            result.Add(Make(name, memo.DisplayName, memo.Path, gone, memo.Codes.FirstOrDefault(), stored.Section));
-        }
-
-        return [.. result.OrderBy(s => s.Name.Value, Names)];
+        return [.. present.Values.Select(Make).OrderBy(s => s.Name.Value, Names)];
     }
 
     /// <summary>The summaries of Packages of both kinds by key; a key with no summary is left out.</summary>
@@ -64,7 +44,7 @@ public static class ProfileCatalog
             .OfType<PackageSummary>()];
     }
 
-    /// <summary>The facts <see cref="CardPlacer.Place"/> stores for a Found profile, so the board can show it when it is gone.</summary>
+    /// <summary>The facts <see cref="CardPlacer.Place"/> stores for a Found profile.</summary>
     internal static PackageMemo MemoOf(PackageSummary profile)
         => new(profile.Path, PackageSource.GsxFolder, profile.DisplayName, null, null, null, [.. profile.OwnCodes], [], AircraftRole.None, []);
 
@@ -75,20 +55,17 @@ public static class ProfileCatalog
     private static bool IsPackage(GsxProfile profile, ContentAnalysis analysis)
         => profile.Code != default && (profile.Code.Value.Length != 3 || analysis.Airports.ContainsKey(profile.Code));
 
-    private static PackageSummary Make(PackageName name, string displayName, string path, Presence presence, AirportCode code, Category? fixedSection, string? creator = null)
+    private static PackageSummary Make(GsxProfile profile)
     {
-        IReadOnlyList<AirportCode> codes = code == default ? [] : [code];
+        IReadOnlyList<AirportCode> codes = profile.Code == default ? [] : [profile.Code];
         return new PackageSummary(
-            name,
-            displayName,
-            path,
+            profile.Name,
+            profile.Name.Value,
+            profile.Path,
             PackageSource.GsxFolder,
-            presence,
+            Presence.Found,
             LockReason.GsxProfile,
-            null,
-            presence == Presence.Found,
-            Category.Scenery,
-            fixedSection,
+            true,
             Category.Scenery,
             null,
             null,
@@ -104,7 +81,7 @@ public static class ProfileCatalog
             [])
         {
             Kind = PackageKind.GsxProfile,
-            Creator = creator,
+            Creator = profile.Creator,
         };
     }
 }

@@ -19,7 +19,6 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
 {
     private const string NextCardIdKey = "next_card_id";
     private const string PackagesRootKey = "packages_root";
-    private const string SnapshotAcceptedKey = "snapshot_accepted";
 
     // The scan cache's options plus enum names: a reordered enum must not change a stored memo, and an unknown name or a number is damage.
     private static readonly JsonSerializerOptions Json = new(ContentJson.Options)
@@ -49,13 +48,12 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
         => db.Write(WriteScope.User, (c, tx) =>
         {
             // Children first: foreign keys are on.
-            foreach (var table in new[] { "package", "card_code", "card", "library", "snapshot_entry", "setting" })
+            foreach (var table in new[] { "package", "card_code", "card", "library", "setting" })
                 Run(c, tx, $"DELETE FROM {table}");
 
             InsertLibraries(c, tx, state);
             InsertCards(c, tx, state);
             InsertPackages(c, tx, state);
-            InsertSnapshot(c, tx, state);
             InsertSettings(c, tx, state);
             return 0;
         });
@@ -86,15 +84,6 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
             state.Packages[package] = state.Packages[package] with { CardId = null };
         foreach (var package in state.Profiles.Keys.ToList().Where(k => state.Profiles[k].CardId is { } id && !onCards.Contains(id)))
             state.Profiles[package] = state.Profiles[package] with { CardId = null };
-
-        if (settings.GetValueOrDefault(SnapshotAcceptedKey) == "1")
-        {
-            state.Snapshot = [.. Rows(c, "SELECT name, kind, target, target_was_package FROM snapshot_entry ORDER BY rowid", r => new SnapshotEntry(
-                r.GetString(0),
-                ParseEnum<EntryKind>(r.GetString(1), "snapshot"),
-                r.IsDBNull(2) ? null : r.GetString(2),
-                r.IsDBNull(3) ? null : r.GetInt64(3) != 0))];
-        }
 
         state.PackagesRoot = settings.GetValueOrDefault(PackagesRootKey);
 
@@ -145,14 +134,13 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
 
     private void ReadPackages(SqliteConnection c, UserState state)
     {
-        foreach (var r in Rows(c, "SELECT kind, name, card_id, section, is_on, active_copy, memo FROM package", r => (
-            Kind: r.GetString(0), Name: r.GetString(1), CardId: r.IsDBNull(2) ? (long?)null : r.GetInt64(2), Section: r.IsDBNull(3) ? null : r.GetString(3),
-            On: r.GetInt64(4) != 0, Copy: r.IsDBNull(5) ? null : r.GetString(5), Memo: r.IsDBNull(6) ? null : r.GetString(6))))
+        // is_on, section and active_copy are not read: an older file may still hold them, and storage is plan 5's.
+        foreach (var r in Rows(c, "SELECT kind, name, card_id, memo FROM package", r => (
+            Kind: r.GetString(0), Name: r.GetString(1), CardId: r.IsDBNull(2) ? (long?)null : r.GetInt64(2), Memo: r.IsDBNull(3) ? null : r.GetString(3))))
         {
-            var package = new PackageState(r.On, r.Copy)
+            var package = new PackageState
             {
                 CardId = r.CardId,
-                Section = r.Section is null ? null : ParseEnum<Category>(r.Section, "package"),
                 Memo = r.Memo is null ? null : JsonSerializer.Deserialize<PackageMemo>(r.Memo, Json) ?? throw Damaged($"The memo of '{r.Name}' is empty."),
             };
             (ParseEnum<PackageKind>(r.Kind, "package") == PackageKind.Folder ? state.Packages : state.Profiles)[new PackageName(r.Name)] = package;
@@ -200,7 +188,8 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
 
     private static void InsertPackages(SqliteConnection c, SqliteTransaction tx, UserState state)
     {
-        using var cmd = Command(c, tx, "INSERT INTO package(kind, name_key, name, card_id, section, is_on, active_copy, memo) VALUES ($kind, $key, $name, $card, $section, $on, $copy, $memo)");
+        // The DDL keeps is_on, section and active_copy until plan 5; they are written as Off, no section and no copy.
+        using var cmd = Command(c, tx, "INSERT INTO package(kind, name_key, name, card_id, section, is_on, active_copy, memo) VALUES ($kind, $key, $name, $card, NULL, 0, NULL, $memo)");
         var cardIds = state.Cards.Select(card => card.Id).ToHashSet();
         foreach (var (kind, states) in new[] { (PackageKind.Folder, state.Packages), (PackageKind.GsxProfile, state.Profiles) })
         {
@@ -211,25 +200,9 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
                 Set(cmd, "$name", name.Value);
                 // A Package pointing at a card that is not stored would break the foreign key; it is saved without a card.
                 Set(cmd, "$card", package.CardId is { } id && cardIds.Contains(id) ? id : null);
-                Set(cmd, "$section", package.Section?.ToString());
-                Set(cmd, "$on", package.On ? 1 : 0);
-                Set(cmd, "$copy", package.ActiveCopyPath);
                 Set(cmd, "$memo", package.Memo is null ? null : JsonSerializer.Serialize(package.Memo, Json));
                 cmd.ExecuteNonQuery();
             }
-        }
-    }
-
-    private static void InsertSnapshot(SqliteConnection c, SqliteTransaction tx, UserState state)
-    {
-        using var cmd = Command(c, tx, "INSERT INTO snapshot_entry(name, kind, target, target_was_package) VALUES ($name, $kind, $target, $was)");
-        foreach (var entry in state.Snapshot ?? [])
-        {
-            Set(cmd, "$name", entry.Name);
-            Set(cmd, "$kind", entry.Kind.ToString());
-            Set(cmd, "$target", entry.Target);
-            Set(cmd, "$was", entry.TargetWasPackage is { } was ? (was ? 1 : 0) : null);
-            cmd.ExecuteNonQuery();
         }
     }
 
@@ -247,7 +220,6 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
 
         Put(NextCardIdKey, state.NextCardId.ToString(CultureInfo.InvariantCulture));
         Put(PackagesRootKey, state.PackagesRoot);
-        Put(SnapshotAcceptedKey, state.Snapshot is null ? null : "1");
     }
 
     private UserDataDamagedException Damaged(string detail) => new(db.FilePath, [], detail);

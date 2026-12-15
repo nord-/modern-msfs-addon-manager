@@ -3,7 +3,6 @@ using AddonManager.Core.Cards;
 using AddonManager.Core.Content;
 using AddonManager.Core.Linking;
 using AddonManager.Core.State;
-using AddonManager.Core.Sync;
 using AddonManager.Infrastructure;
 using AddonManager.Sim2020;
 using AddonManager.Sim2020.Content;
@@ -11,7 +10,7 @@ using AddonManager.Sim2020.Content;
 namespace AddonManager.App;
 
 /// <summary>The composed write path: every Community change and every card edit goes through these.</summary>
-public sealed record AppLinks(ChangeApplier Applier, SyncCoordinator Sync, PackageRemover Remover, ISimProcessMonitor Sim, CardEditor Editor);
+public sealed record AppLinks(ChangeApplier Applier, LibraryEditor Libraries, PackageRemover Remover, ISimProcessMonitor Sim, CardEditor Editor);
 
 /// <summary>
 /// The composition root: the only place the app creates services. It opens the user database and
@@ -76,8 +75,8 @@ public sealed class AppServices : IDisposable
         Scans = scans;
 
         var community = new CommunityReader(paths.CommunityPath);
-        var applier = new ChangeApplier(LinkFileSystem(), community, Store, Sim, paths.CommunityPath);
-        Links = new AppLinks(applier, new SyncCoordinator(applier, community, Store), new PackageRemover(applier, community, Sim, Store), Sim,
+        var applier = new ChangeApplier(LinkFileSystem(), community, Sim, paths.CommunityPath);
+        Links = new AppLinks(applier, new LibraryEditor(Store), new PackageRemover(applier, community, Sim, Store), Sim,
             new CardEditor(Store, TimeProvider.System));
     }
 

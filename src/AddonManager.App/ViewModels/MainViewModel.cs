@@ -241,7 +241,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         CanRetry = view.CanRetry;
         ErrorText = view.Phase == SessionPhase.Ready ? null : view.Error;
-        sessionLines = BannerText.Lines(board?.Banner, view.Progress, view.Error, gsxFolder, view.LinksWaiting);
+        sessionLines = BannerText.Lines(board?.Banner, view.Progress, view.Error, gsxFolder);
         UpdateBanner();
         Phase = view.Phase;
         if (CardDialog is { } dialog && (view.Phase != SessionPhase.Ready || (boardChanged && !dialog.Update(lastBoard!))))

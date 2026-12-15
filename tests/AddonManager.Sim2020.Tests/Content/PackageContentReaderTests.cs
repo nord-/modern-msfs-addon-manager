@@ -214,17 +214,6 @@ public sealed class PackageContentReaderTests : IDisposable
     }
 
     [Fact]
-    public void Has_bgl_follows_the_layout_and_is_null_without_one()
-    {
-        var pkg = Package("p");
-        Assert.Null(_reader.HasBgl(pkg));
-        WriteLayout(pkg, "readme.txt");
-        Assert.False(_reader.HasBgl(pkg));
-        WriteLayout(pkg, "readme.txt", "scenery\\A.BGL");
-        Assert.True(_reader.HasBgl(pkg));
-    }
-
-    [Fact]
     public void Missing_parent_throws_instead_of_vanishing()
     {
         var pkg = Package("p");

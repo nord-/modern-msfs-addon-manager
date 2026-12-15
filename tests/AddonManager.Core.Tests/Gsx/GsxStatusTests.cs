@@ -58,7 +58,7 @@ public sealed class GsxStatusTests
     }
 
     [Fact]
-    public void A_not_found_profile_does_not_count()
+    public void A_profile_whose_file_is_gone_does_not_count()
     {
         var w = NewWorld();
         w.Profile("lpma", "LPMA");
@@ -68,7 +68,7 @@ public sealed class GsxStatusTests
         var profiles = Profiles(w);
         var airport = At("LPMA", profiles);
 
-        Assert.Equal(Presence.NotFound, Assert.Single(profiles).Presence);
+        Assert.Empty(profiles);
         Assert.Equal(GsxMark.Missing, airport.Status);
         Assert.Empty(airport.Active);
     }

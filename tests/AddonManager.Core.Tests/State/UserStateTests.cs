@@ -1,5 +1,4 @@
 using AddonManager.Core.Cards;
-using AddonManager.Core.Community;
 using AddonManager.Core.Content;
 using AddonManager.Core.Packages;
 using AddonManager.Core.State;
@@ -9,21 +8,11 @@ namespace AddonManager.Core.Tests.State;
 
 public class UserStateTests
 {
-    [Fact]
-    public void SetOn_keeps_the_other_fields_and_ignores_case()
-    {
-        var state = new UserState();
-        state.Packages[new("X")] = new PackageState(On: false, ActiveCopyPath: @"C:\a\x");
-
-        state.SetOn(new("x"), true);
-
-        Assert.True(state.IsOn(new("X")));
-        Assert.Equal(new PackageState(true, @"C:\a\x"), state.Packages[new("x")]);
-    }
-
     private static readonly DateTimeOffset Now = new(2026, 10, 30, 12, 0, 0, TimeSpan.Zero);
 
     private static PackageKey Key(string name) => PackageKey.Folder(new PackageName(name));
+
+    private static readonly PackageMemo Memo = new(@"C:\Lib\b", PackageSource.Library, "B", null, null, null, [], [], AircraftRole.None, []);
 
     [Fact]
     public void Forget_removes_a_card_left_without_packages()
@@ -76,17 +65,17 @@ public class UserStateTests
     }
 
     [Fact]
-    public void SetCard_adds_an_off_state_for_a_package_without_one_and_keeps_the_choice_of_one_with()
+    public void SetCard_adds_a_state_for_a_package_without_one_and_keeps_the_other_fields_of_one_with()
     {
         var state = new UserState();
         var card = state.NewCard(Category.Other, CardTab.Other, [], Now);
-        state.SetOn(new("b"), true);
+        state.Packages[new("b")] = new PackageState { Memo = Memo };
 
         state.SetCard(Key("a"), card.Id);
         state.SetCard(Key("b"), card.Id);
 
-        Assert.Equal(new PackageState(false) { CardId = card.Id }, state.Packages[new("a")]);
-        Assert.True(state.IsOn(new("b")));
+        Assert.Equal(new PackageState { CardId = card.Id }, state.Packages[new("a")]);
+        Assert.Equal(new PackageState { Memo = Memo, CardId = card.Id }, state.Packages[new("b")]);
         Assert.Equal([Key("a"), Key("b")], state.PackagesOn(card.Id));
     }
 
@@ -125,21 +114,13 @@ public class UserStateTests
     }
 
     [Fact]
-    public void Forget_removes_the_choice()
+    public void Forget_removes_the_stored_state()
     {
         var state = new UserState();
-        state.SetOn(new("x"), true);
+        state.Packages[new("x")] = new PackageState { Memo = Memo };
 
         state.Forget(Key("X"));
 
         Assert.Empty(state.Packages);
-    }
-
-    [Fact]
-    public void Snapshot_entries_keep_name_kind_target_and_whether_the_target_was_a_package()
-    {
-        var snapshot = SnapshotEntry.From([new CommunityEntryInfo("pkg", EntryKind.Junction, @"C:\lib\pkg", true, true)]);
-
-        Assert.Equal([new SnapshotEntry("pkg", EntryKind.Junction, @"C:\lib\pkg", TargetWasPackage: true)], snapshot);
     }
 }

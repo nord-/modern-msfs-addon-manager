@@ -13,8 +13,9 @@ public sealed class PackageRemover(ChangeApplier applier, ICommunitySource commu
 {
     /// <summary>
     /// Forgets everything stored for the Package and the card it leaves empty, and saves. A Broken link of a folder Package is removed
-    /// first; when that fails the Package stays. Throws <see cref="InvalidOperationException"/> when the board does not offer Remove for
-    /// it; <see cref="SimRunningException"/> while the sim runs, before anything else (Community is not changed then). <paramref name="board"/> must be built from the current state.
+    /// first; when that fails the Package stays and the failure is thrown as an <see cref="IOException"/>. Throws
+    /// <see cref="InvalidOperationException"/> when the board does not offer Remove for it; <see cref="SimRunningException"/> while the sim
+    /// runs, before anything else (Community is not changed then). <paramref name="board"/> must be built from the current state.
     /// </summary>
     public void Remove(UserState state, Board board, PackageIndex index, PackageKey package)
     {
@@ -31,9 +32,13 @@ public sealed class PackageRemover(ChangeApplier applier, ICommunitySource commu
 
         // Only a folder Package has an entry in Community.
         if (package.Kind == PackageKind.Folder && CommunityClassifier.Classify(community.Read(), index)
-                .Any(e => e.Name == package.Name && e.Class == EntryClass.Broken))
+                .Any(e => e.Name == package.Name && e.Case == EntryCase.Broken))
         {
-            applier.RemoveBrokenLink(state, index, package.Name.Value);
+            var removed = applier.RemoveBrokenLink(index, package.Name);
+            if (removed.Failed.Count > 0)
+            {
+                throw new IOException(removed.Failed[0].Error);
+            }
         }
 
         state.Forget(package);

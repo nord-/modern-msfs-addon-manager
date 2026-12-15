@@ -2,7 +2,6 @@ using AddonManager.Core.Cards;
 using AddonManager.Core.Content;
 using AddonManager.Core.Gsx;
 using AddonManager.Core.Packages;
-using AddonManager.Core.Sync;
 using AddonManager.Infrastructure;
 
 namespace AddonManager.Cli;
@@ -12,7 +11,7 @@ internal static class CardsCommand
 {
     public const string Usage = "Usage: AddonManager.Cli cards [--full] [--packages] [--library <path>[=sections]]"
         + " (prints the card wall; writes only the cache tables of userdata.db."
-        + " The CLI never stores sections, so Packages without a stored section are re-read on every run.)";
+        + " Only Packages with unreadable BGL files are re-read on every run.)";
 
     public static int Run(string[] args, TextWriter output, TextWriter error)
     {
@@ -47,15 +46,13 @@ internal static class CardsCommand
             return exitCode;
 
         var (outcome, state) = run;
-        var discovery = outcome.Discovery;
-
         output.WriteLine("Libraries:");
         foreach (var library in state.Libraries)
             output.WriteLine($"  {library.Path} [{string.Join(", ", library.Sections)}]");
 
         // The scan has completed (rule A5). Everything below changes the in-memory state only; it is never saved.
-        // Following Community in memory gives the cards the same states as the app does on the same userdata.db.
-        CommunityFollower.Follow(state, discovery.Community, discovery.Index);
+        // The board reads Community itself. The CLI writes no links, so a link the app would re-point at its next scan (a moved add-on)
+        // is shown as it is on disk, a Broken link, and its card as Off.
         var input = outcome.ToBoardInput().Reanalyze(state);
         Settlement.Apply(state, input, DateTimeOffset.UtcNow);
 
@@ -73,12 +70,8 @@ internal static class CardsCommand
         }
 
         var banner = board.Banner;
-        foreach (var library in banner.LibrariesNotFound)
-            output.WriteLine($"Library not found: {library.Path}");
         if (banner.GsxFolderMissing)
             output.WriteLine($"GSX folder missing: {ExportContentCommand.ReplaceProfile(AppPaths.GsxProfileFolder, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile))}");
-        if (banner.Unreadable.Count > 0)
-            output.WriteLine($"Unreadable ({banner.Unreadable.Count}): {string.Join(", ", banner.Unreadable)}");
         return 0;
     }
 

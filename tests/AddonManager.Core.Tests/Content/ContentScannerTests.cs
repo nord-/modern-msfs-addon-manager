@@ -19,10 +19,9 @@ public class ContentScannerTests
 
     private static List<ScanTarget> Many(int count) => [.. Enumerable.Range(0, count).Select(i => T($"p{i}"))];
 
-    private ContentScanResult Scan(IReadOnlyList<ScanTarget> targets, IReadOnlyList<string> keepUnder, bool full, IProgress<ScanProgress>? progress = null, CancellationToken token = default, IReadOnlySet<string>? forceRead = null)
-        => new ContentScanner(reader, cache).Scan(targets, cache.LoadAll(), keepUnder, full, forceRead ?? Empty, progress, token);
+    private ContentScanResult Scan(IReadOnlyList<ScanTarget> targets, IReadOnlyList<string> keepUnder, bool full, IProgress<ScanProgress>? progress = null, CancellationToken token = default)
+        => new ContentScanner(reader, cache).Scan(targets, cache.LoadAll(), keepUnder, full, progress, token);
 
-    private static readonly IReadOnlySet<string> Empty = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     private static readonly string Path0 = PathNormalizer.Normalize(@"C:\Sim\Addons\a");
 
     [Fact]

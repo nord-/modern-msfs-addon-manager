@@ -75,7 +75,6 @@ internal sealed class InMemoryUserStateStore : IUserStateStore
         Libraries = [.. s.Libraries],
         Packages = s.Packages.ToDictionary(kv => kv.Key, kv => kv.Value with { Memo = CopyMemo(kv.Value.Memo) }),
         Profiles = s.Profiles.ToDictionary(kv => kv.Key, kv => kv.Value with { Memo = CopyMemo(kv.Value.Memo) }),
-        Snapshot = s.Snapshot?.ToList(),
         Cards = [.. s.Cards.Select(c => c.Clone())],
         NextCardId = s.NextCardId,
         PackagesRoot = s.PackagesRoot,

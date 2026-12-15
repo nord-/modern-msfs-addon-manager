@@ -64,8 +64,6 @@ public sealed class ScanServiceTests : IDisposable
 
     private static IEnumerable<string> Names(ScanOutcome outcome) => outcome.Content.Contents.Select(c => c.Name.Value);
 
-    private static AirportCode Code(string text) => AirportCode.TryParse(text, out var code) ? code : throw new ArgumentException(text);
-
     [Fact]
     public async Task A_run_reads_the_gsx_folder()
     {
@@ -92,23 +90,6 @@ public sealed class ScanServiceTests : IDisposable
         Assert.True(input.ScanComplete);
         Assert.Equal("eham", Assert.Single(input.Profiles).Name.Value);
         Assert.Equal(outcome.Discovery.PresentOutsideLibraries, input.PresentOutsideLibraries);
-    }
-
-    [Fact]
-    public async Task The_discovered_input_is_built_from_the_cache()
-    {
-        IReadOnlyList<PackageContent>? cachedRows = null;
-        ContentAnalysis? cachedAnalysis = null;
-        BoardInput? input = null;
-
-        await Bounded(service.RunAsync(state, false, new ScanCallbacks(
-            OnCached: (rows, analysis) => (cachedRows, cachedAnalysis) = (rows, analysis),
-            OnDiscovered: d => input = d.ToBoardInput(cachedRows!, cachedAnalysis!, GsxFolderContent.Missing))));
-
-        Assert.NotNull(input);
-        Assert.False(input.ScanComplete);
-        Assert.Same(cachedRows, input.Contents);
-        Assert.False(input.GsxFolderFound);
     }
 
     [Fact]
@@ -140,48 +121,6 @@ public sealed class ScanServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Provisional_category_uses_layout_bgl_presence()
-    {
-        var gsx = Package("lib", "gsx-pro");
-        reader.HasBglResult["gsx-pro"] = false;
-        reader.HasBglResult["p1"] = true;
-
-        var d = (await Bounded(service.RunAsync(state, false))).Discovery;
-
-        Assert.Equal(Category.Other, d.ProvisionalCategories[Key(gsx)]);
-        Assert.Equal(Category.Scenery, d.ProvisionalCategories[Key(Path.Combine(LibPath("lib"), "p1"))]);
-        // No layout.json (null) keeps Scenery.
-        Assert.Equal(Category.Scenery, d.ProvisionalCategories[Key(Path.Combine(LibPath("lib"), "p2"))]);
-    }
-
-    [Fact]
-    public async Task Provisional_category_uses_content_type()
-    {
-        var plane = Package("lib", "plane", "AIRCRAFT");
-        var misc = Package("lib", "misc", "MISC");
-
-        var d = (await Bounded(service.RunAsync(state, false))).Discovery;
-
-        Assert.Equal(Category.Aircraft, d.ProvisionalCategories[Key(plane)]);
-        Assert.Equal(Category.Other, d.ProvisionalCategories[Key(misc)]);
-    }
-
-    [Fact]
-    public async Task Provisional_category_prefers_loaded_content_over_the_reader()
-    {
-        reader.HasBglResult["p1"] = false;
-        await Bounded(service.RunAsync(state, false));
-        var callsAfterFirstRun = reader.HasBglCallsFor("p1");
-        reader.HasBglResult["p1"] = true;
-
-        var d = (await Bounded(service.RunAsync(state, false))).Discovery;
-
-        // The cached row says no BGL; the reader (now saying yes) isn't asked.
-        Assert.Equal(Category.Other, d.ProvisionalCategories[Key(Path.Combine(LibPath("lib"), "p1"))]);
-        Assert.Equal(callsAfterFirstRun, reader.HasBglCallsFor("p1"));
-    }
-
-    [Fact]
     public async Task A_call_during_a_run_joins_it()
     {
         reader.Gate = new SemaphoreSlim(0);
@@ -198,28 +137,9 @@ public sealed class ScanServiceTests : IDisposable
         Assert.Equal(1, cache.LoadCount);
     }
 
-    private void FixSections(params string[] names)
-    {
-        foreach (var name in names)
-            state.Packages[new PackageName(name)] = new PackageState(false) { Section = Category.Scenery };
-    }
-
     [Fact]
-    public async Task Packages_without_a_fixed_section_are_read_again_on_every_run()
+    public async Task A_package_whose_marker_is_unchanged_is_reused()
     {
-        await Bounded(service.RunAsync(state, false));
-        var afterFirst = reader.ReadCalls;
-
-        await Bounded(service.RunAsync(state, false));
-
-        // p1-p3 have no section and are read again; the Sim-managed Package is reused.
-        Assert.Equal(3, reader.ReadCalls - afterFirst);
-    }
-
-    [Fact]
-    public async Task Packages_with_a_fixed_section_are_reused()
-    {
-        FixSections("p1", "p2", "p3");
         await Bounded(service.RunAsync(state, false));
         var afterFirst = reader.ReadCalls;
 
@@ -234,10 +154,10 @@ public sealed class ScanServiceTests : IDisposable
     {
         var outside = Package("elsewhere", "away");
         var inside = Path.Combine(LibPath("lib"), "p1");
-        state.Packages[new PackageName("away")] = new PackageState(true) { CardId = 1, Memo = MemoAt(outside) };
-        state.Packages[new PackageName("p1")] = new PackageState(true) { CardId = 2, Memo = MemoAt(inside) };
-        state.Packages[new PackageName("no-card")] = new PackageState(true) { Memo = MemoAt(outside) };
-        state.Packages[new PackageName("gone")] = new PackageState(true) { CardId = 3, Memo = MemoAt(Path.Combine(temp.Root, "missing", "gone")) };
+        state.Packages[new PackageName("away")] = new PackageState { CardId = 1, Memo = MemoAt(outside) };
+        state.Packages[new PackageName("p1")] = new PackageState { CardId = 2, Memo = MemoAt(inside) };
+        state.Packages[new PackageName("no-card")] = new PackageState { Memo = MemoAt(outside) };
+        state.Packages[new PackageName("gone")] = new PackageState { CardId = 3, Memo = MemoAt(Path.Combine(temp.Root, "missing", "gone")) };
 
         var present = (await Bounded(service.RunAsync(state, false))).Discovery.PresentOutsideLibraries;
 
@@ -334,54 +254,11 @@ public sealed class ScanServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task A_has_bgl_io_error_does_not_fail_discovery()
+    public async Task Sim_managed_targets_are_scanned()
     {
-        var x = Package("lib", "x");
-        reader.HasBglThrows["x"] = new IOException();
-        Package("lib", "y");
-        reader.HasBglThrows["y"] = new UnauthorizedAccessException();
-
-        var d = (await Bounded(service.RunAsync(state, false))).Discovery;
-
-        // null (unknown) keeps Scenery.
-        Assert.Equal(Category.Scenery, d.ProvisionalCategories[Key(x)]);
-        Assert.Equal(Category.Scenery, d.ProvisionalCategories[Key(Path.Combine(LibPath("lib"), "y"))]);
-    }
-
-    [Fact]
-    public async Task Cached_analysis_is_reported_before_discovery()
-    {
-        Package("lib", "ehamscen");
-        reader.Airports["ehamscen"] = [new AirportRecord(Code("EHAM"), "Schiphol", null)];
-
-        ContentAnalysis? firstCached = null;
-        await Bounded(service.RunAsync(state, false, new ScanCallbacks(OnCached: (_, a) => firstCached = a)));
-        Assert.NotNull(firstCached);
-        Assert.Empty(firstCached.Airports);   // nothing cached yet
-
-        var seq = 0;
-        int cachedAt = 0, discoveredAt = 0;
-        ContentAnalysis? cached = null;
-        IReadOnlyList<PackageContent>? cachedContents = null;
-        await Bounded(service.RunAsync(state, false, new ScanCallbacks(
-            OnCached: (c, a) => { cachedContents = c; cached = a; cachedAt = ++seq; },
-            OnDiscovered: _ => discoveredAt = ++seq)));
-
-        Assert.True(cachedAt > 0 && cachedAt < discoveredAt);
-        Assert.True(cached!.Airports.ContainsKey(Code("EHAM")));
-        Assert.Contains(cachedContents!, c => c.Name.Value == "ehamscen");
-    }
-
-    [Fact]
-    public async Task Provisional_categories_skip_sim_managed_targets()
-    {
-        reader.HasBglResult["asobo-sim"] = false;
-
         var outcome = await Bounded(service.RunAsync(state, false));
         var d = outcome.Discovery;
 
-        Assert.Equal(0, reader.HasBglCallsFor(simPackage));
-        Assert.False(d.ProvisionalCategories.ContainsKey(Key(simPackage)));
         Assert.Contains("asobo-sim", Names(outcome));
         Assert.Contains(d.Targets, t => t.Source == PackageSource.SimManaged);
     }
@@ -450,7 +327,6 @@ public sealed class ScanServiceTests : IDisposable
 
         store.Save(state);
         Assert.Equal(stateBefore, Dump(userData));
-        Assert.Null(state.Snapshot);
         Assert.Empty(state.Packages);
         Assert.Equal(communityBefore, Describe(community));
     }
@@ -464,7 +340,6 @@ public sealed class ScanServiceTests : IDisposable
         var d = (await Bounded(service.RunAsync(state, false))).Discovery;
 
         Assert.Equal("fixed-pkg", d.Targets[0].Name.Value);
-        Assert.Contains(Key(Path.Combine(community, "fixed-pkg")), d.ProvisionalCategories.Keys);
     }
 
     [Fact]
@@ -511,7 +386,7 @@ public sealed class ScanServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task A_link_into_a_folder_discovery_could_not_list_is_offline_in_the_outcome()
+    public async Task A_link_into_a_folder_discovery_could_not_list_is_Other_in_the_outcome()
     {
         var hidden = Package(@"lib\closed", "hidden");
         new JunctionFileSystem().CreateJunction(Path.Combine(community, "hidden"), hidden);
@@ -530,7 +405,7 @@ public sealed class ScanServiceTests : IDisposable
             var outcome = await Bounded(service.RunAsync(state, false));
 
             Assert.Equal([Key(closed.FullName)], outcome.Discovery.Inaccessible);
-            Assert.Equal(EntryClass.Offline, outcome.Discovery.Community.Single(e => e.Entry.Name == "hidden").Class);
+            Assert.Equal(EntryCase.Other, outcome.Discovery.Community.Single(e => e.Entry.Name == "hidden").Case);
         }
         finally
         {

@@ -9,12 +9,12 @@ public class ContentAnalyzerTests
     private static PackageContent AirTraffic(string name) => Scenery(name, isAirTraffic: true);
 
     [Fact]
-    public void Gsx_pro_without_bgl_is_other_and_air_traffic_is_other()
+    public void Categories_follow_the_content_type_whatever_the_bgl_files_or_air_traffic_say()
     {
-        var a = ContentAnalyzer.Analyze([Scenery("fsdreamteam-gsx-pro", hasBgl: false), AirTraffic("fsltl-traffic-base")]);
+        var a = ContentAnalyzer.Analyze([Scenery("fsdreamteam-gsx-pro", hasBgl: false), AirTraffic("some-traffic")]);
 
         Assert.Equal(2, a.Categories.Count);
-        Assert.All(a.Categories.Values, c => Assert.Equal(Category.Other, c));
+        Assert.All(a.Categories.Values, c => Assert.Equal(Category.Scenery, c));
     }
 
     [Fact]

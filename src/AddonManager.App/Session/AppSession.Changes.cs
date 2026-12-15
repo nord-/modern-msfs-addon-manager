@@ -18,7 +18,7 @@ public sealed partial class AppSession
             return null;
 
         var plan = CardSwitch.Toggle(found);
-        return plan.Choices.Count == 0 ? null : links.Applier.SetChoices(State, latestDiscovery!.Index, plan.Choices);
+        return plan.Choices.Count == 0 ? null : links.Applier.SetChoices(latestDiscovery!.Index, plan.Choices);
     }));
 
     public Task<string?> RemoveAsync(CardRef card, PackageKey package) => Task.Run(() => Change(links =>

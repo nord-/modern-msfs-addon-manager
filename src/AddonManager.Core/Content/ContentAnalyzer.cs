@@ -29,7 +29,7 @@ public static class ContentAnalyzer
         var categories = new Dictionary<string, Category>(StringComparer.OrdinalIgnoreCase);
         foreach (var c in contents)
         {
-            categories[c.Path] = CategoryRules.Final(c.Manifest.ContentType, c.HasBgl, c.IsAirTraffic);
+            categories[c.Path] = CategoryRules.Final(c.Manifest.ContentType);
         }
 
         var excluded = contents

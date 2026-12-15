@@ -336,7 +336,7 @@ public sealed class CardEditorTests
 
         editor.MoveToSection(w.State, w.Input(), card.Id, Category.Aircraft);
 
-        Assert.Equal(Category.Scenery, w.State.Packages[new PackageName("eham-x")].Section);
+        Assert.Equal(Category.Scenery, PackageCatalog.Build(w.State, w.Input())[new PackageName("eham-x")].Section);
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using AddonManager.App.Session;
+using AddonManager.App.ViewModels;
 using AddonManager.Core.Cards;
 using AddonManager.Core.Content;
 using AddonManager.Core.Linking;
@@ -315,8 +316,7 @@ public sealed class AppSessionTests : SessionHarness
         var board = session.Current.Board!;
         Assert.Equal(CardState.On, CardOf(session.Current, "pkg").State);
         Assert.Null(board.CardOf(PackageKey.Folder(new PackageName("fresh"))));
-        Assert.Equal(banner.Provisional, board.Banner.Provisional);
-        Assert.Equal(banner.Unreadable, board.Banner.Unreadable);
+        Assert.Equal(banner, board.Banner);
     }
 
     [Fact]
@@ -336,7 +336,6 @@ public sealed class AppSessionTests : SessionHarness
 
         Assert.Null(message);
         Assert.Empty(machine.ListCommunity());
-        Assert.False(session.State.IsOn(new PackageName("a")));
         gated.Open();
         await Bounded(rescan);
         Assert.Equal(CardState.Off, CardOf(session.Current, "a").State);
@@ -352,8 +351,6 @@ public sealed class AppSessionTests : SessionHarness
         public volatile bool Broken;
 
         public ChangeMarker? ReadMarker(string packagePath) => Broken ? throw new InvalidOperationException(Message) : inner.ReadMarker(packagePath);
-
-        public bool? HasBgl(string packagePath) => inner.HasBgl(packagePath);
 
         public PackageContent? Read(ScanTarget target, ChangeMarker marker) => inner.Read(target, marker);
     }
@@ -380,12 +377,10 @@ public sealed class AppSessionTests : SessionHarness
     {
         var lib = machine.AddLibrary();
         machine.AddPackage("pkg");
-        machine.Link("pkg");
         var session = NewSession(flakyStore: true);
         await Bounded(session.StartAsync());
         await Bounded(session.CompleteFirstRunAsync(Libraries(lib)));
-        Assert.True(Reload().IsOn(new PackageName("pkg")));
-        machine.Unlink("pkg");
+        machine.AddPackage("fresh");
         store!.ArmSaveFailure(new UserDataUnavailableException(machine.DatabaseFile, "disk full", new IOException()));
 
         await Bounded(session.RescanAsync(false));
@@ -394,9 +389,9 @@ public sealed class AppSessionTests : SessionHarness
 
         await Bounded(session.RescanAsync(false));
 
-        // The discovery is not lost: the next one adopts the link that was removed.
+        // The card the failed save made is saved by the next step.
         Assert.Null(session.Current.Error);
-        Assert.False(Reload().IsOn(new PackageName("pkg")));
+        Assert.NotNull(Reload().FindCard(CardOf(session.Current, "fresh").Id!.Value));
     }
 
     [Fact]
@@ -412,13 +407,12 @@ public sealed class AppSessionTests : SessionHarness
         await Bounded(session.RescanAsync(false));
 
         Assert.Equal(CardState.Off, CardOf(session.Current, "pkg").State);
-        Assert.False(Reload().IsOn(new PackageName("pkg")));
         Assert.Null(LinkTarget("pkg"));
         Assert.Null(session.Current.Error);
     }
 
     [Fact]
-    public async Task An_unreachable_library_is_skipped()
+    public async Task A_package_in_an_unreachable_library_is_not_found()
     {
         var one = machine.AddLibrary("LibOne");
         var two = machine.AddLibrary("LibTwo");
@@ -430,10 +424,8 @@ public sealed class AppSessionTests : SessionHarness
         await Bounded(session.RescanAsync(false));
 
         Assert.Equal(SessionPhase.Ready, session.Current.Phase);
-        var missing = Assert.Single(session.Current.Board!.Banner.LibrariesNotFound);
-        Assert.Equal(two, missing.Path, ignoreCase: true);
-        Assert.NotNull(CardOf(session.Current, "two"));
-        Assert.NotNull(CardOf(session.Current, "one"));
+        Assert.Equal(Presence.NotFound, CardOf(session.Current, "two").Packages.Single().Presence);
+        Assert.Equal(Presence.Found, CardOf(session.Current, "one").Packages.Single().Presence);
     }
 
     [Fact]
@@ -457,7 +449,7 @@ public sealed class AppSessionTests : SessionHarness
         await Bounded(session.RescanAsync(false));
 
         Assert.Null(session.Current.Error);
-        Assert.True(Reload().IsOn(new PackageName("pkg")));
+        Assert.Equal(CardState.On, CardOf(session.Current, "pkg").State);
     }
 
     [Fact]
@@ -485,24 +477,23 @@ public sealed class AppSessionTests : SessionHarness
     }
 
     [Fact]
-    public async Task A_link_removed_by_another_tool_is_adopted_at_the_next_scan()
+    public async Task A_scan_repoints_a_link_to_a_moved_package()
     {
         var lib = machine.AddLibrary();
-        machine.AddPackage("a");
-        machine.Link("a");
+        machine.AddPackage("foo");
+        machine.AddPackage("foo", "Old");
+        machine.Link("foo", "Old");
+        DeletePackage("foo", "Old");
+
         var session = await StartedAsync(lib);
 
-        machine.Unlink("a");
-        await Bounded(session.RescanAsync(true));
-
-        Assert.Equal(CardState.Off, CardOf(session.Current, "a").State);
-        Assert.False(session.Current.LinksWaiting);
-        Assert.Null(LinkTarget("a"));
-        Assert.False(Reload().IsOn(new PackageName("a")));
+        AssertLinkedTo("foo", "Lib");
+        Assert.Equal(CardState.On, CardOf(session.Current, "foo").State);
+        Assert.Null(session.Current.Error);
     }
 
     [Fact]
-    public async Task A_link_to_a_moved_add_on_of_an_off_package_is_re_pointed_and_turned_on()
+    public async Task A_link_to_a_package_moved_while_the_app_runs_is_repointed_at_the_next_scan()
     {
         var lib = machine.AddLibrary();
         var lib2 = machine.AddLibrary("Lib2");
@@ -517,8 +508,6 @@ public sealed class AppSessionTests : SessionHarness
 
         AssertLinkedTo("a", "Lib2");
         Assert.Equal(CardState.On, CardOf(session.Current, "a").State);
-        Assert.True(Reload().IsOn(new PackageName("a")));
-        Assert.False(session.Current.LinksWaiting);
     }
 
     [Fact]
@@ -529,25 +518,26 @@ public sealed class AppSessionTests : SessionHarness
         var session = await StartedAsync(lib, lib2);
 
         AssertLinkedTo("a", "Lib2");
-        Assert.False(session.Current.LinksWaiting);
         Assert.Null(session.Current.Error);
     }
 
     [Fact]
-    public async Task A_repair_waits_while_the_sim_runs_and_is_done_after()
+    public async Task A_scan_while_the_sim_runs_repairs_nothing_and_shows_no_line()
     {
         var (lib, lib2) = MovedAddOn();
         var sim = new ToggleSim { Running = true };
         var session = await StartedAsync(NewSession(sim: sim), lib, lib2);
 
         AssertLinkedTo("a", "Lib");
-        Assert.True(session.Current.LinksWaiting);
+        Assert.Null(session.Current.Error);
+        Assert.Empty(BannerText.Lines(session.Current.Board!.Banner, null, session.Current.Error, machine.Gsx));
 
         sim.Running = false;
         await Bounded(session.RescanAsync(false));
 
         AssertLinkedTo("a", "Lib2");
-        Assert.False(session.Current.LinksWaiting);
+        Assert.Null(session.Current.Error);
+        Assert.Equal(CardState.On, CardOf(session.Current, "a").State);
     }
 
     [Fact]
@@ -575,24 +565,6 @@ public sealed class AppSessionTests : SessionHarness
     }
 
     [Fact]
-    public async Task A_waiting_repair_survives_the_runs_completion()
-    {
-        var (lib, lib2) = MovedAddOn();
-        var session = NewSession(useGate: true, sim: new ToggleSim { Running = true });
-        await Bounded(session.StartAsync());
-        gated!.Close();
-
-        var first = session.CompleteFirstRunAsync(Libraries(lib, lib2));
-        await Until(() => gated.Waiting > 0);
-        Assert.Equal(SessionPhase.Scanning, session.Current.Phase);
-        gated.Open();
-        await Bounded(first);
-
-        Assert.Equal(SessionPhase.Ready, session.Current.Phase);
-        Assert.True(session.Current.LinksWaiting);
-    }
-
-    [Fact]
     public async Task A_link_repaired_at_the_discovery_shows_on_the_board_after_the_scan()
     {
         var lib = machine.AddLibrary();
@@ -615,7 +587,7 @@ public sealed class AppSessionTests : SessionHarness
     }
 
     [Fact]
-    public async Task While_the_sim_runs_a_removed_link_is_adopted_without_waiting()
+    public async Task While_the_sim_runs_a_removed_link_turns_the_card_off()
     {
         var lib = machine.AddLibrary();
         machine.AddPackage("a");
@@ -628,22 +600,7 @@ public sealed class AppSessionTests : SessionHarness
         await Bounded(session.RescanAsync(false));
 
         Assert.Equal(CardState.Off, CardOf(session.Current, "a").State);
-        Assert.False(Reload().IsOn(new PackageName("a")));
-        Assert.False(session.Current.LinksWaiting);
         Assert.Null(LinkTarget("a"));
-    }
-
-    [Fact]
-    public async Task A_sim_start_during_a_repair_waits_instead_of_failing()
-    {
-        var (lib, lib2) = MovedAddOn();
-
-        var session = await StartedAsync(NewSession(sim: new SimStartingAtRead(2)), lib, lib2);
-
-        Assert.Equal(SessionPhase.Ready, session.Current.Phase);
-        Assert.Null(session.Current.Error);
-        Assert.True(session.Current.LinksWaiting);
-        AssertLinkedTo("a", "Lib");
     }
 
     [Fact]
@@ -682,7 +639,6 @@ public sealed class AppSessionTests : SessionHarness
         Assert.Null(message);
         AssertLinkedTo("a", "Lib");
         Assert.Equal(CardState.On, CardOf(session.Current, "a").State);
-        Assert.True(session.State.IsOn(new PackageName("a")));
     }
 
     [Fact]
@@ -697,7 +653,6 @@ public sealed class AppSessionTests : SessionHarness
 
         Assert.Equal(CardState.On, CardOf(session.Current, "a").State);
         AssertLinkedTo("a", "Lib");
-        Assert.False(session.Current.LinksWaiting);
     }
 
     [Fact]
@@ -714,24 +669,7 @@ public sealed class AppSessionTests : SessionHarness
 
         Assert.Equal(SimRunningException.Text, message);
         Assert.Empty(machine.ListCommunity());
-        Assert.False(session.State.IsOn(new PackageName("a")));
         Assert.Equal(CardState.Off, CardOf(session.Current, "a").State);
-    }
-
-    [Fact]
-    public async Task A_locked_database_refuses_the_switch_before_any_link()
-    {
-        var lib = machine.AddLibrary();
-        machine.AddPackage("a");
-        var session = NewSession(flakyStore: true);
-        await StartedAsync(session, lib);
-        var card = CardRef.Of(CardOf(session.Current, "a"));
-        store!.FailBeginCall = store.BeginCalls + 1;
-
-        var message = await Bounded(session.SwitchCardAsync(card));
-
-        Assert.Contains("userdata.db", message);
-        Assert.Empty(machine.ListCommunity());
     }
 
     [Fact]
@@ -749,7 +687,6 @@ public sealed class AppSessionTests : SessionHarness
 
         Assert.Null(message);
         Assert.Equal(before, machine.ListCommunity());
-        Assert.False(session.State.IsOn(new PackageName("a")));
         await Bounded(session.RescanAsync(false));
         var row = session.Current.Board!.Find(card.Id!.Value)!.Packages.Single();
         Assert.NotNull(row.DisabledReason);
@@ -806,8 +743,75 @@ public sealed class AppSessionTests : SessionHarness
 
         Assert.Null(message);
         AssertLinkedTo("a", "Lib");
-        Assert.True(session.State.IsOn(new PackageName("a")));
         Assert.Equal(CardState.On, CardOf(session.Current, "a").State);
+    }
+
+    [Fact]
+    public async Task A_package_is_on_when_another_tool_links_it()
+    {
+        var lib = machine.AddLibrary();
+        machine.AddPackage("foo");
+        machine.Link("foo", linkName: "foo-linker");
+
+        var session = await StartedAsync(lib);
+
+        var card = CardOf(session.Current, "foo");
+        Assert.Equal(CardState.On, card.State);
+        Assert.True(CardSwitch.IsOn(card));
+
+        Assert.Null(await Bounded(session.SwitchCardAsync(CardRef.Of(card))));
+
+        Assert.Empty(machine.ListCommunity());
+        Assert.Equal(CardState.Off, CardOf(session.Current, "foo").State);
+    }
+
+    [Fact]
+    public async Task Switching_on_over_a_taken_name_shows_the_error_and_stays_off()
+    {
+        var lib = machine.AddLibrary();
+        machine.AddPackage("foo");
+        var taken = Directory.CreateDirectory(Path.Combine(machine.Community, "foo")).FullName;
+        var session = await StartedAsync(lib);
+        Assert.Equal(CardState.Off, CardOf(session.Current, "foo").State);
+
+        var message = await Bounded(session.SwitchCardAsync(CardRef.Of(CardOf(session.Current, "foo"))));
+
+        Assert.Equal($"Could not change foo: '{taken}' already exists.", message);
+        Assert.Equal(CardState.Off, CardOf(session.Current, "foo").State);
+        Assert.Null(LinkTarget("foo"));
+    }
+
+    [Fact]
+    public async Task Removing_a_not_found_package_deletes_its_broken_link()
+    {
+        var lib = machine.AddLibrary();
+        machine.AddPackage("foo");
+        machine.Link("foo");
+        var session = await StartedAsync(lib);
+        var card = CardOf(session.Current, "foo");
+        DeletePackage("foo");
+        await Bounded(session.RescanAsync(false));
+        Assert.Equal(Presence.NotFound, CardOf(session.Current, "foo").Packages.Single().Presence);
+
+        var message = await Bounded(session.RemoveAsync(CardRef.Of(card), Pkg("foo")));
+
+        Assert.Null(message);
+        Assert.Empty(machine.ListCommunity());
+        Assert.Null(session.Current.Board!.CardOf(Pkg("foo")));
+    }
+
+    [Fact]
+    public async Task A_start_with_no_libraries_is_first_run()
+    {
+        machine.AddLibrary();
+        machine.AddPackage("foo");
+        machine.Link("foo");
+        var session = NewSession();
+
+        await Bounded(session.StartAsync());
+
+        Assert.Equal(SessionPhase.FirstRun, session.Current.Phase);
+        Assert.Empty(session.State.Libraries);
     }
 
     [Fact]
@@ -852,8 +856,6 @@ public sealed class AppSessionTests : SessionHarness
         private readonly PackageContentReader inner = new(new AirportNames(officialPath));
 
         public ChangeMarker? ReadMarker(string packagePath) => inner.ReadMarker(packagePath);
-
-        public bool? HasBgl(string packagePath) => Find(Path.GetFileName(packagePath)) is null ? inner.HasBgl(packagePath) : true;
 
         public PackageContent? Read(ScanTarget target, ChangeMarker marker)
         {

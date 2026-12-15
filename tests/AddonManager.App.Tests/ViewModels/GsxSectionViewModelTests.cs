@@ -55,17 +55,17 @@ public sealed class GsxSectionViewModelTests
     }
 
     [Fact]
-    public void Profiles_that_are_not_found_for_other_reasons_are_dimmed_without_label()
+    public void A_found_profile_is_not_dimmed_and_has_no_remove_even_when_removable()
     {
         var card = CardWith(
             1,
             "Schiphol",
             ["EHAM"],
-            [Profile("EHAM-a", "EHAM", Presence.Unreadable, removable: true), Profile("EHAM-b", "EHAM", Presence.LibraryNotFound, removable: true)]);
+            [Profile("EHAM-a", "EHAM", Presence.Found, removable: true), Profile("EHAM-b", "EHAM", Presence.Found, removable: true)]);
 
         var rows = Profiles(GsxSectionViewModel.Build(card, Board(card)));
 
-        Assert.Equal([("EHAM-a", true, null, false), ("EHAM-b", true, null, false)], rows.Select(r => (r.Name, r.Dimmed, r.Label, r.CanRemove)));
+        Assert.Equal([("EHAM-a", false, null, false), ("EHAM-b", false, null, false)], rows.Select(r => (r.Name, r.Dimmed, r.Label, r.CanRemove)));
     }
 
     [Fact]

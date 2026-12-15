@@ -1,4 +1,3 @@
-using AddonManager.Core.Community;
 using AddonManager.Core.Content;
 using AddonManager.Core.Gsx;
 using AddonManager.Core.Packages;
@@ -74,7 +73,6 @@ public sealed record CardPackage(
     PackageSource Source,
     Presence Presence,
     LockReason Lock,
-    ClassifiedEntry? Holder,
     AircraftRole Role,
     IReadOnlyList<string> Copies,
     IReadOnlyList<AirportCode> Codes,

@@ -22,7 +22,7 @@ public sealed record BoardInput(
 
     /// <summary>
     /// Normalised paths of Community folders and link targets outside every registered Library that exist on disk, so a Package last seen
-    /// there is not gone. <c>null</c> until a run has completed (the startup board is built before any run); a completed run always sets it.
+    /// there is not gone. <c>null</c> only for a test input (<c>WithoutContent</c>); every board from a completed run sets it.
     /// </summary>
     public IReadOnlySet<string>? PresentOutsideLibraries { get; init; }
 
@@ -35,10 +35,10 @@ public sealed record BoardInput(
     /// <summary>The profile files found in the GSX folder (<see cref="WithGsx"/>); <see cref="ProfileCatalog"/> decides which of them are Packages.</summary>
     public IReadOnlyList<GsxProfile> Profiles { get; init; } = [];
 
-    /// <summary>False when the GSX folder does not exist: its profiles are Library not found (spec 8). The banner says so only when a profile is stored on a card (plan 4, D3).</summary>
+    /// <summary>False when the GSX folder does not exist: there are no profiles (spec 8). The banner says so only when a profile is stored on a card (plan 4, D3).</summary>
     public bool GsxFolderFound { get; init; } = true;
 
-    /// <summary>The same input with one read of the GSX folder. Every board, the startup board too, takes the folder this way (plan 4, D2).</summary>
+    /// <summary>The same input with one read of the GSX folder. Every board takes the folder this way (plan 4, D2).</summary>
     public BoardInput WithGsx(GsxFolderContent gsx)
         => this with
         {

@@ -13,9 +13,8 @@ namespace AddonManager.Infrastructure;
 /// </summary>
 public sealed class ScanService(IPackageContentReader reader, IScanCache cache, string communityPath, ISimManagedPackages simManaged, string? gsxFolder = null) : IDisposable
 {
-    /// <param name="FixedSections">The names of Packages whose menu section is fixed; every other Package is read again on each run.</param>
     /// <param name="CardedPaths">The memo paths of the Packages that are on a card.</param>
-    private sealed record Snapshot(IReadOnlyList<LibraryRoot> Libraries, IReadOnlySet<PackageName> FixedSections, IReadOnlyList<string> CardedPaths);
+    private sealed record Snapshot(IReadOnlyList<LibraryRoot> Libraries, IReadOnlyList<string> CardedPaths);
 
     private sealed record Request(bool Full, Snapshot Snapshot, ScanCallbacks Callbacks)
     {
@@ -46,7 +45,6 @@ public sealed class ScanService(IPackageContentReader reader, IScanCache cache, 
             {
                 var snapshot = new Snapshot(
                     [.. state.Libraries],
-                    state.Packages.Where(p => p.Value.Section is not null).Select(p => p.Key).ToHashSet(),
                     [.. state.Packages.Values.Where(p => p.CardId is not null && p.Memo is not null).Select(p => p.Memo!.Path)]);
                 StartRun(new Request(full, snapshot, callbacks ?? NoCallbacks));
             }
@@ -117,13 +115,11 @@ public sealed class ScanService(IPackageContentReader reader, IScanCache cache, 
     private ScanOutcome Run(Request request, CancellationToken cancellationToken)
     {
         var watch = Stopwatch.StartNew();
-        var (libraries, fixedSections, cardedPaths) = request.Snapshot;
+        var (libraries, cardedPaths) = request.Snapshot;
         var callbacks = request.Callbacks;
 
-        // The only cache read of the run: startup results, provisional categories and the scan all use these rows.
+        // The only cache read of the run: the scan uses these rows.
         var cached = cache.LoadAll();
-        if (callbacks.OnCached is { } onCached)
-            onCached(cached, ContentAnalyzer.Analyze(cached));
         cancellationToken.ThrowIfCancellationRequested();
 
         var discovered = LibraryScanner.Discover(libraries);
@@ -131,17 +127,13 @@ public sealed class ScanService(IPackageContentReader reader, IScanCache cache, 
         var community = CommunityClassifier.Classify(new CommunityReader(communityPath).Read(), index);
         var targets = ScanTargetCollector.Collect(community, communityPath, index, simManaged);
         var discovery = new DiscoveryOutcome(
-            index, community, targets, ProvisionalCategories(targets, cached, cancellationToken),
+            index, community, targets,
             PresentOutside(cardedPaths, libraries, cancellationToken), discovered.Inaccessible);
         callbacks.OnDiscovered?.Invoke(discovery);
 
-        // A Package without a fixed section is read again every run. Sim-managed Packages never get a section.
-        var forceRead = targets
-            .Where(t => t.Source != PackageSource.SimManaged && !fixedSections.Contains(t.Name))
-            .Select(t => t.Path)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // A Package is read only when it is new or changed (spec 3.2); the scanner also re-reads one with unreadable BGL files.
         var scanner = new ContentScanner(reader, cache);
-        var content = scanner.Scan(targets, cached, [.. discovered.Unreachable.Select(l => l.Path)], request.Full, forceRead, callbacks.Progress, cancellationToken);
+        var content = scanner.Scan(targets, cached, [.. discovered.Unreachable.Select(l => l.Path)], request.Full, callbacks.Progress, cancellationToken);
         var analysis = ContentAnalyzer.Analyze(content.Contents);
 
         // Read last, so a profile copied while the run was scanning is seen by the next run's board and not lost between two reads (plan 4, D2).
@@ -162,35 +154,5 @@ public sealed class ScanService(IPackageContentReader reader, IScanCache cache, 
         }
 
         return present;
-    }
-
-    // Sim-managed Packages are never switched, so their provisional Category isn't needed.
-    private Dictionary<string, Category> ProvisionalCategories(IReadOnlyList<ScanTarget> targets, IReadOnlyList<PackageContent> cached, CancellationToken cancellationToken)
-    {
-        var hasBglByPath = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
-        foreach (var row in cached)
-            hasBglByPath[PathNormalizer.Normalize(row.Path)] = row.HasBgl;
-
-        var categories = new Dictionary<string, Category>(StringComparer.OrdinalIgnoreCase);
-        foreach (var target in targets.Where(t => t.Source != PackageSource.SimManaged))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var hasBgl = hasBglByPath.TryGetValue(target.Path, out var known) ? known : HasBglOrUnknown(target.Path);
-            categories[target.Path] = CategoryRules.Provisional(target.Manifest.ContentType, hasBgl);
-        }
-
-        return categories;
-    }
-
-    private bool? HasBglOrUnknown(string path)
-    {
-        try
-        {
-            return reader.HasBgl(path);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
     }
 }

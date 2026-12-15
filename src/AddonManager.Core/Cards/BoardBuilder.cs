@@ -1,3 +1,4 @@
+using AddonManager.Core.Community;
 using AddonManager.Core.Content;
 using AddonManager.Core.Gsx;
 using AddonManager.Core.Packages;
@@ -14,7 +15,7 @@ public static class BoardBuilder
     {
         var summaries = PackageCatalog.Build(state, input);
         var profiles = ProfileCatalog.Build(state, input);
-        var facts = new Facts(state, input, summaries, profiles);
+        var facts = new Facts(input, summaries, profiles);
 
         var cards = new List<Card>();
 
@@ -30,10 +31,9 @@ public static class BoardBuilder
         foreach (var summary in summaries.Values.Where(s => state.CardOf(PackageKey.Folder(s.Name)) is null))
         {
             // Spec 6.4, 6.5: it waits as a provisional card in its section when a Library registered for that section holds it; else it gets nothing.
-            var section = summary.FixedSection ?? summary.ManifestSection;
-            if (summary.IsEligible(section))
+            if (summary.IsEligible(summary.Section))
             {
-                cards.Add(MakeCard(null, [summary], CardLayout.Compute(null, [summary], input.Analysis, section), facts));
+                cards.Add(MakeCard(null, [summary], CardLayout.Compute(null, [summary], input.Analysis, summary.Section), facts));
             }
         }
 
@@ -43,8 +43,7 @@ public static class BoardBuilder
             cards.Add(MakeCard(null, [profile], CardLayout.Compute(null, [profile], input.Analysis, Category.Scenery), facts));
         }
 
-        var provisional = cards.Where(c => c.Id is null).ToList();
-        var banner = MakeBanner(state, input, summaries, provisional.Count);
+        var banner = MakeBanner(state, input);
         return new Board(WithBuiltIns(Ordered(cards), banner, facts), banner);
     }
 
@@ -66,13 +65,12 @@ public static class BoardBuilder
             p.Source,
             p.Presence,
             p.Lock,
-            p.Holder,
             p.Role,
             p.Copies,
             p.Codes,
             facts.IsOn(p),
-            p.Presence == Presence.Found && p.Lock == LockReason.None,
-            DisabledReason(p, facts),
+            p.Presence == Presence.Found && p.Lock == LockReason.None && p.Copies.Count > 0,
+            DisabledReason(p),
             p.Presence == Presence.NotFound || p.Lock == LockReason.NotInRegisteredLibrary) { ThumbnailPath = p.ThumbnailPath, Airports = p.Airports, Creator = p.Creator }).ToList();
 
         // Type designators are shown on Aircraft cards only (spec 6.4).
@@ -102,50 +100,31 @@ public static class BoardBuilder
     }
 
     /// <summary>
-    /// Only Packages that lie in a registered Library count (spec 6.3), with their stored choice; a name-taken Package counts as off.
-    /// Locked Packages and Packages no registered Library holds don't. A card of none is Locked.
+    /// Only Packages that can be switched count (spec 5): not a Not found Package, not one no registered Library holds, not a GSX profile.
+    /// A card of none is Locked.
     /// </summary>
     private static CardState StateOf(List<CardPackage> packages)
     {
-        var counted = packages.Where(p => (p.Lock is LockReason.None or LockReason.NameTaken) && p.Library is not null).ToList();
+        var counted = packages.Where(p => p.CanSwitch).ToList();
         return counted.Count == 0 ? CardState.Locked
             : counted.All(p => p.On) ? CardState.On
             : counted.Any(p => p.On) ? CardState.Mixed
             : CardState.Off;
     }
 
-    private static string? DisabledReason(PackageSummary p, Facts facts)
-    {
-        var place = p.Library?.Path ?? (p.Source == PackageSource.Community ? "Community" : p.Source == PackageSource.GsxFolder ? "The GSX folder" : p.Path);
-        return p.Presence switch
-        {
-            Presence.NotFound => $"Not found — {p.Path} is gone",
-            Presence.LibraryNotFound => $"Library not found — {place} can't be reached",
-            Presence.Unreadable => $"Unreadable — {facts.UnreadableFolder(p)} can't be read",
-            _ => p.Lock switch
+    private static string? DisabledReason(PackageSummary p)
+        => p.Presence == Presence.NotFound
+            ? $"Not found — {p.Path} is gone"
+            : p.Lock switch
             {
-                LockReason.NameTaken => $"Name taken by {p.Holder?.Class} entry '{p.Holder?.Entry.Name ?? p.Name.Value}' in Community",
                 LockReason.NotInRegisteredLibrary => "Not in a registered Library",
                 LockReason.GsxProfile => "Locked — GSX profile",
                 _ => null,
-            },
-        };
-    }
+            };
 
-    private static Banner MakeBanner(UserState state, BoardInput input, IReadOnlyDictionary<PackageName, PackageSummary> summaries, int provisionalCards)
-        => new(
-            provisionalCards,
-            [.. summaries.Values
-                .Where(s => s.Presence == Presence.Unreadable
-                            || (input.ScanComplete && s.Presence == Presence.Found && s.Lock != LockReason.NotInRegisteredLibrary
-                                && (!s.HasContent || input.Failed.Contains(PathNormalizer.Normalize(s.Path)))))
-                .Select(s => s.Name)
-                .OrderBy(n => n.Value, Names)],
-            [.. input.Index.Unreachable.OrderBy(l => l.Path, Names)])
-        {
-            // Plan 4, D3: only a machine that has stored profiles on cards can have lost the folder.
-            GsxFolderMissing = !input.GsxFolderFound && state.Profiles.Any(p => p.Value.CardId is not null),
-        };
+    // Plan 4, D3: only a machine that has stored profiles on cards can have lost the folder.
+    private static Banner MakeBanner(UserState state, BoardInput input)
+        => new(!input.GsxFolderFound && state.Profiles.Any(p => p.Value.CardId is not null));
 
     /// <summary>
     /// Attaches Sim-managed content to the cards (spec 6.4): an official Airport to every Scenery card with its ICAO code; an aircraft
@@ -219,27 +198,17 @@ public static class BoardBuilder
         private readonly IReadOnlyDictionary<PackageName, PackageSummary> summaries;
         private readonly IReadOnlyList<PackageSummary> gsxProfiles;
 
-        public Facts(UserState state, BoardInput input, IReadOnlyDictionary<PackageName, PackageSummary> summaries, IReadOnlyList<PackageSummary> gsxProfiles)
+        public Facts(BoardInput input, IReadOnlyDictionary<PackageName, PackageSummary> summaries, IReadOnlyList<PackageSummary> gsxProfiles)
         {
-            State = state;
             Input = input;
             this.summaries = summaries;
             this.gsxProfiles = gsxProfiles;
         }
 
-        public UserState State { get; }
-
         public BoardInput Input { get; }
 
-        /// <summary>A Package whose name is taken, or that no registered Library holds, is off; else its stored choice.</summary>
-        public bool IsOn(PackageSummary p) => p.Lock switch
-        {
-            LockReason.NameTaken or LockReason.NotInRegisteredLibrary or LockReason.GsxProfile => false,
-            _ => State.IsOn(p.Name),
-        };
-
-        /// <summary>The folder discovery could not read that holds the Package.</summary>
-        public string UnreadableFolder(PackageSummary p) => Input.Index.Inaccessible.FirstOrDefault(f => PathNormalizer.IsUnder(p.Path, f)) ?? p.Path;
+        /// <summary>A Package is on when a link in Community points to one of its copies, whichever tool made the link (spec 5); a locked Package is never on.</summary>
+        public bool IsOn(PackageSummary p) => p.Lock == LockReason.None && CommunityLinks.IsOn(Input.Community, p.Name);
 
         /// <summary>The Containers of a card's Package, from its summary (the memo's for a Not found Package).</summary>
         public IReadOnlyList<string> ContainersOf(CardPackage p) => p.Kind == PackageKind.Folder && summaries.TryGetValue(p.Name, out var s) ? s.Containers : [];

@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using AddonManager.Core.Content;
 using AddonManager.Core.Packages;
 
@@ -12,7 +11,6 @@ internal sealed class GatedContentReader : IPackageContentReader
 {
     private static readonly TimeSpan GateTimeout = TimeSpan.FromSeconds(30);
 
-    private readonly ConcurrentDictionary<string, int> hasBglCalls = new(StringComparer.OrdinalIgnoreCase);
     private Exception? markerFailure;
     private int markerCalls;
     private int readCalls;
@@ -21,15 +19,6 @@ internal sealed class GatedContentReader : IPackageContentReader
 
     /// <summary>Awaited (blocking) at the start of every <see cref="ReadMarker"/>; null means no gate.</summary>
     public SemaphoreSlim? Gate { get; set; }
-
-    /// <summary>What <see cref="HasBgl"/> returns per folder name; a missing name returns null (no <c>layout.json</c>).</summary>
-    public Dictionary<string, bool?> HasBglResult { get; } = new(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>Thrown by <see cref="HasBgl"/> per folder name.</summary>
-    public Dictionary<string, Exception> HasBglThrows { get; } = new(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>The airport records <see cref="Read"/> returns per folder name.</summary>
-    public Dictionary<string, AirportRecord[]> Airports { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     public int MarkerCalls => Volatile.Read(ref markerCalls);
 
@@ -40,8 +29,6 @@ internal sealed class GatedContentReader : IPackageContentReader
 
     /// <summary>The next <see cref="ReadMarker"/> call throws this, once, after passing the gate.</summary>
     public void ThrowOnFirstMarker(Exception exception) => markerFailure = exception;
-
-    public int HasBglCallsFor(string packagePathOrName) => hasBglCalls.GetValueOrDefault(NameOf(packagePathOrName));
 
     public ChangeMarker? ReadMarker(string packagePath)
     {
@@ -64,28 +51,13 @@ internal sealed class GatedContentReader : IPackageContentReader
         }
     }
 
-    public bool? HasBgl(string packagePath)
-    {
-        var name = NameOf(packagePath);
-        hasBglCalls.AddOrUpdate(name, 1, (_, n) => n + 1);
-        if (HasBglThrows.TryGetValue(name, out var failure))
-            throw failure;
-        return HasBglResult.GetValueOrDefault(name);
-    }
-
     public PackageContent? Read(ScanTarget target, ChangeMarker marker)
     {
         Interlocked.Increment(ref readCalls);
-        var name = NameOf(target.Path);
-        var airports = Airports.TryGetValue(name, out var records) ? records : [];
-        var hasBgl = HasBglResult.GetValueOrDefault(name) ?? true;
         return new PackageContent(
             target.Name, target.Path, target.Source, marker, target.Manifest,
-            hasBgl, 0, airports, false, [], [], [], null);
+            true, 0, [], false, [], [], [], null);
     }
-
-    private static string NameOf(string pathOrName)
-        => pathOrName.Contains('\\') || pathOrName.Contains('/') ? Path.GetFileName(PathNormalizer.Normalize(pathOrName)) : pathOrName;
 
     private static void InterlockedMax(ref int target, int value)
     {

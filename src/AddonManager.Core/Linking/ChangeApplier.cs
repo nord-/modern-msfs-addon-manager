@@ -10,16 +10,12 @@ public sealed record ApplyResult(
     IReadOnlyList<(PackageName Package, string Error)> Failed);
 
 /// <summary>
-/// The one apply path for every link change (spec 6.8): the link is changed first, then choice and snapshot
-/// are saved in one write. While the sim runs every change is refused with <see cref="SimRunningException"/> before anything is
-/// changed or stored.
-/// Every entry point that saves opens <see cref="IUserStateStore.BeginChange"/> first, so a locked file refuses the change before any link is touched.
+/// The one apply path for every link change (rework spec section 5): read Community, plan, change the links. Nothing is stored,
+/// since Community is read again at every scan and always wins. While the sim runs every change is refused with
+/// <see cref="SimRunningException"/> before anything is touched.
 /// </summary>
-public sealed class ChangeApplier(ILinkFileSystem fs, ICommunitySource community, IUserStateStore store, ISimProcessMonitor sim, string communityPath)
+public sealed class ChangeApplier(ILinkFileSystem fs, ICommunitySource community, ISimProcessMonitor sim, string communityPath)
 {
-    /// <summary>Whether the sim runs right now; the answer can change before the next call.</summary>
-    public bool IsSimRunning => sim.IsRunning;
-
     /// <summary>Throws <see cref="SimRunningException"/> while the sim runs; every entry point starts with it.</summary>
     public void EnsureSimClosed()
     {
@@ -27,64 +23,47 @@ public sealed class ChangeApplier(ILinkFileSystem fs, ICommunitySource community
             throw new SimRunningException();
     }
 
-    public ApplyResult SetChoices(UserState state, PackageIndex index, IReadOnlyDictionary<PackageName, bool> choices)
-        => Apply(state, index, choices.ToDictionary(c => c.Key, c => new DesiredLink(c.Value)), Mode.Choices);
-
-    /// <summary>Re-derives links from the stored choice and active copy.</summary>
-    public ApplyResult Relink(UserState state, PackageIndex index, IEnumerable<PackageName> packages)
-        => ApplyLinks(state, index, packages.Distinct().ToDictionary(p => p, p => new DesiredLink(state.IsOn(p))));
-
-    /// <summary>Re-points the links to moved add-ons (D10), also those of off Packages that Community still links. Nothing is stored until its link has changed.</summary>
-    public ApplyResult ApplyLinks(UserState state, PackageIndex index, IReadOnlyDictionary<PackageName, DesiredLink> desired)
-        => Apply(state, index, desired.ToDictionary(d => d.Key, d => d.Value), Mode.Links);
-
-    public ApplyResult SetActiveCopy(UserState state, PackageIndex index, PackageName package, string copyPath)
-        => Apply(state, index, new Dictionary<PackageName, DesiredLink> { [package] = new(state.IsOn(package), copyPath) }, Mode.Choices);
-
-    /// <remarks>Throws <see cref="SimRunningException"/> while the sim runs; nothing is recorded.</remarks>
-    public ApplyResult RemoveBrokenLink(UserState state, PackageIndex index, string entryName)
+    public ApplyResult SetChoices(PackageIndex index, IReadOnlyDictionary<PackageName, bool> choices)
     {
         EnsureSimClosed();
-
-        using var change = store.BeginChange();
-        var name = new PackageName(entryName);
-        var entry = CommunityClassifier.Classify(community.Read(), index).FirstOrDefault(e => e.Name == name);
-        if (entry?.Class != EntryClass.Broken)
-            throw new InvalidOperationException($"'{entryName}' is not a Broken entry.");
-
-        fs.RemoveLink(Path.Combine(communityPath, entry.Entry.Name));
-        UpdateSnapshot(state, [name]);
-        store.Save(state);
-        return new ApplyResult([name], [], []);
-    }
-
-    /// <summary>Replaces the whole snapshot with the current Community and saves.</summary>
-    public void AcceptSnapshot(UserState state)
-    {
-        using var change = store.BeginChange();
-        state.Snapshot = SnapshotEntry.From(community.Read());
-        store.Save(state);
-    }
-
-    private enum Mode { Choices, Links }
-
-    private ApplyResult Apply(UserState state, PackageIndex index, Dictionary<PackageName, DesiredLink> desired, Mode mode)
-    {
-        EnsureSimClosed();
-
-        // Before any link or state change: a locked file refuses the whole change here.
-        using var change = store.BeginChange();
         var current = CommunityClassifier.Classify(community.Read(), index);
-        var plan = LinkPlanner.Plan(desired, state, index, current, communityPath);
+        return Apply(LinkPlanner.Plan(choices, index, current, communityPath));
+    }
 
-        // E5: a rejected turn-on is never stored as On; when re-deriving a stored choice it is turned off.
-        if (mode != Mode.Choices)
+    /// <summary>
+    /// Re-points every Broken link whose name has a copy in a Library to that copy, also when another link already makes the
+    /// Package on: Off removes every link to it, so a Broken link left behind would turn it back on at the next scan.
+    /// </summary>
+    public ApplyResult RepairBrokenLinks(PackageIndex index)
+    {
+        EnsureSimClosed();
+        var current = CommunityClassifier.Classify(community.Read(), index);
+        var ops = new List<LinkOp>();
+        foreach (var broken in current.Where(e => e.Case == EntryCase.Broken && e.Package is not null))
         {
-            foreach (var r in plan.Rejections.Where(r => r.Reason == RejectReason.NameTaken))
-                state.SetOn(r.Package, false);
+            var copy = PackageFacts.ActiveCopy(broken.Name, index, current) ?? broken.Package!;
+            ops.Add(new LinkOp(LinkOpKind.Repoint, broken.Name, Path.Combine(communityPath, broken.Entry.Name), copy.Path, broken.Entry.Target));
         }
 
-        // D2b: the index can still list a copy deleted since the last discovery; never link to a folder that is gone.
+        return Apply(new LinkPlan(ops, [], []));
+    }
+
+    /// <summary>Removes the Broken link of that name; the folder it pointed to was already gone, so nothing of the user's is deleted.</summary>
+    /// <remarks>Throws <see cref="SimRunningException"/> while the sim runs, and <see cref="InvalidOperationException"/> when no Broken entry has the name.</remarks>
+    public ApplyResult RemoveBrokenLink(PackageIndex index, PackageName entryName)
+    {
+        EnsureSimClosed();
+        var current = CommunityClassifier.Classify(community.Read(), index);
+        var entry = current.FirstOrDefault(e => e.Case == EntryCase.Broken && e.Name == entryName)
+                    ?? throw new InvalidOperationException($"'{entryName}' is not a Broken entry.");
+
+        var op = new LinkOp(LinkOpKind.Remove, entryName, Path.Combine(communityPath, entry.Entry.Name), null);
+        return Apply(new LinkPlan([op], [], []));
+    }
+
+    private ApplyResult Apply(LinkPlan plan)
+    {
+        // D2b: the index can still list a copy deleted since the last scan; never link to a folder that is gone.
         var gone = plan.Ops.Where(o => o.Kind != LinkOpKind.Remove && !fs.DirectoryExists(o.TargetPath!)).Select(o => o.Package).ToHashSet();
         if (gone.Count > 0)
         {
@@ -97,38 +76,27 @@ public sealed class ChangeApplier(ILinkFileSystem fs, ICommunitySource community
 
         var applied = new List<PackageName>();
         var failed = new List<(PackageName, string)>();
-        var changed = new List<PackageName>();
 
         foreach (var op in plan.Ops)
         {
             try
             {
-                Execute(op, current);
-                changed.Add(op.Package);
-                applied.Add(op.Package);
-                // E2: the linked copy is stored after every successful Create or Repoint.
-                state.SetOn(op.Package, desired[op.Package].On, op.TargetPath ?? desired[op.Package].CopyPath);
+                Execute(op);
+                if (!applied.Contains(op.Package))
+                    applied.Add(op.Package);
             }
             catch (Exception ex)
             {
-                // Any failure is reported, so the links already changed in this run are still saved.
+                // Any failure is reported and the other Packages still apply.
                 failed.Add((op.Package, ex.Message));
             }
         }
 
-        // E4: choices that need no operation are stored at once.
-        foreach (var name in plan.NoOp)
-        {
-            state.SetOn(name, desired[name].On, desired[name].CopyPath);
-            applied.Add(name);
-        }
-
-        UpdateSnapshot(state, [.. changed, .. plan.NoOp]);
-        store.Save(state);
+        applied.AddRange(plan.NoOp);
         return new ApplyResult(applied, plan.Rejections, failed);
     }
 
-    private void Execute(LinkOp op, IReadOnlyList<ClassifiedEntry> current)
+    private void Execute(LinkOp op)
     {
         switch (op.Kind)
         {
@@ -139,7 +107,6 @@ public sealed class ChangeApplier(ILinkFileSystem fs, ICommunitySource community
                 fs.RemoveLink(op.LinkPath);
                 break;
             case LinkOpKind.Repoint:
-                var oldTarget = current.First(e => e.Name == op.Package).Entry.Target!;
                 fs.RemoveLink(op.LinkPath);
                 try
                 {
@@ -147,10 +114,10 @@ public sealed class ChangeApplier(ILinkFileSystem fs, ICommunitySource community
                 }
                 catch (Exception ex)
                 {
-                    // E9: put the old link back, then report the failure.
+                    // E9: put the old link back, even one to a folder that is gone, then report the failure.
                     try
                     {
-                        fs.CreateJunction(op.LinkPath, oldTarget);
+                        fs.CreateJunction(op.LinkPath, op.OldTarget!);
                     }
                     catch (Exception restoreEx)
                     {
@@ -160,16 +127,5 @@ public sealed class ChangeApplier(ILinkFileSystem fs, ICommunitySource community
                 }
                 break;
         }
-    }
-
-    /// <summary>E8: only the snapshot entries of the changed names are updated.</summary>
-    private void UpdateSnapshot(UserState state, IReadOnlyCollection<PackageName> changed)
-    {
-        if (state.Snapshot is null || changed.Count == 0)
-            return;
-
-        var now = community.Read().Where(e => changed.Contains(new PackageName(e.Name)));
-        state.Snapshot.RemoveAll(s => changed.Contains(new PackageName(s.Name)));
-        state.Snapshot.AddRange(SnapshotEntry.From(now.ToList()));
     }
 }

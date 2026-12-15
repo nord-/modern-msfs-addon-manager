@@ -1,7 +1,7 @@
 using AddonManager.Core.Content;
 using AddonManager.Core.FirstRun;
 using AddonManager.Core.Packages;
-using AddonManager.Core.Sync;
+using AddonManager.Core.State;
 using AddonManager.Infrastructure;
 
 namespace AddonManager.App.Session;
@@ -39,17 +39,17 @@ public sealed partial class AppSession
         if (LibraryRefusal(path) is { } refusal)
             return refusal;
 
-        return EditLibraries(sync => sync.RegisterLibrary(State, path, section));
+        return EditLibraries(editor => editor.RegisterLibrary(State, path, section));
     });
 
     public Task<string?> RemoveLibraryAsync(string path, Category section)
-        => Task.Run(() => disposed ? null : EditLibraries(sync => sync.UnregisterLibrary(State, path, section)));
+        => Task.Run(() => disposed ? null : EditLibraries(editor => editor.UnregisterLibrary(State, path, section)));
 
     /// <summary>
     /// Saves a change of the Library list and requests a run, which does the rest at its discovery and completion and shows Scanning until
     /// then. Only the list edit and the save run under the lock; a failed save restores the list as it was and starts no run.
     /// </summary>
-    private string? EditLibraries(Action<SyncCoordinator> edit)
+    private string? EditLibraries(Action<LibraryEditor> edit)
     {
         bool changed;
         lock (gate)
@@ -61,7 +61,7 @@ public sealed partial class AppSession
             var before = state.Libraries.ToList();
             try
             {
-                edit(services!.Links!.Sync);
+                edit(services!.Links!.Libraries);
             }
             catch (UserDataException e)
             {

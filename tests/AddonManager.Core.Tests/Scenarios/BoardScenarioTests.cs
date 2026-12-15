@@ -106,13 +106,12 @@ public sealed class BoardScenarioTests
     }
 
     [Fact]
-    public void Photo_textures_without_bgl_are_other()
+    public void Photo_textures_without_bgl_are_scenery()
     {
-        var (state, _, _, catalog) = Wall();
+        var (_, _, _, catalog) = Wall();
 
-        Assert.Equal(Category.Other, state.Packages[new PackageName("yara-cj-aerial")].Section);
-        Assert.Equal(Category.Other, catalog[new PackageName("yara-cj-aerial")].FixedSection);
-        Assert.Equal(Category.Other, CardOf("yara-cj-aerial").Section);
+        Assert.Equal(Category.Scenery, catalog[new PackageName("yara-cj-aerial")].Section);
+        Assert.Equal(Category.Scenery, CardOf("yara-cj-aerial").Section);
     }
 
     [Fact]
@@ -167,8 +166,12 @@ public sealed class BoardScenarioTests
     [InlineData("tsr-windy-things-AUS")]
     [InlineData("neofly-neofly-objects")]
     [InlineData("neofly-neofly-smokes")]
-    public void No_bgl_scenery_packages_are_in_other(string name)
-        => Assert.Equal(Category.Other, CardOf(name).Section);
+    public void No_bgl_scenery_packages_are_in_scenery(string name)
+    {
+        var card = CardOf(name);
+
+        Assert.Equal((Category.Scenery, CardTab.Landscapes), (card.Section, card.Tab));
+    }
 
     [Fact]
     public void Instruments_tab_holds_the_two_instrument_packages()
@@ -187,14 +190,12 @@ public sealed class BoardScenarioTests
         Assert.Contains(card.BuiltIns, b => b.Name == new PackageName("asobo-aircraft-c152") && b.Role == AircraftRole.LockedBase);
     }
 
-    [Theory]
-    [InlineData("fsltl-traffic-base")]
-    public void Air_traffic_is_in_other(string name)
+    [Fact]
+    public void Air_traffic_follows_its_content_type_into_aircraft_other()
     {
-        var card = CardOf(name);
+        var card = CardOf("fsltl-traffic-base");
 
-        Assert.Equal(Category.Other, card.Section);
-        Assert.Equal(CardTab.Other, card.Tab);
+        Assert.Equal((Category.Aircraft, CardTab.Other), (card.Section, card.Tab));
     }
 
     [Fact]
@@ -206,7 +207,7 @@ public sealed class BoardScenarioTests
     [Fact]
     public void With_sections_restricted_the_photo_textures_get_no_card()
     {
-        LibraryRoot[] restricted = [new(@"C:\Sim\Addons", [Category.Scenery, Category.Aircraft]), new(@"C:\Sim\Orbx Library\msfs", LibraryRoot.AllSections)];
+        LibraryRoot[] restricted = [new(@"C:\Sim\Addons", [Category.Aircraft, Category.Other]), new(@"C:\Sim\Orbx Library\msfs", LibraryRoot.AllSections)];
         var (_, _, board, _) = Wall(restricted);
 
         foreach (var hidden in new[] { "yara-cj-aerial", "ywbl-cj-aerial", "yhsm-txt-cj", "yhsm-txt-e-cj", "tsr-windy-things", "tsr-windy-things-AUS" })

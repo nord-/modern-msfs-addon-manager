@@ -475,19 +475,6 @@ public sealed class MainViewModelTests
         Assert.Null(vm.CardDialog);
     }
 
-    [Fact]
-    public void The_banner_shows_the_line_for_links_waiting_for_the_sim()
-    {
-        var vm = Create();
-        var board = Board(Card(1, "A", codes: ["ESSA"]));
-
-        Show(Ready(board) with { LinksWaiting = true });
-        Assert.Contains("Some links wait for MSFS to close. Close MSFS, then press F5.", vm.BannerLines);
-
-        Show(Ready(board));
-        Assert.DoesNotContain("Some links wait for MSFS to close. Close MSFS, then press F5.", vm.BannerLines);
-    }
-
     private const string Locked = "userdata.db is locked";
 
     private CardDialogViewModel Open(MainViewModel vm, int index = 0)

@@ -66,7 +66,6 @@ public sealed class SqliteUserStateStoreTests : IDisposable
     {
         var state = store.Load();
 
-        Assert.Null(state.Snapshot);
         Assert.Empty(state.Libraries);
         Assert.Empty(state.Cards);
         Assert.Equal(1, state.NextCardId);
@@ -80,7 +79,6 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         {
             Libraries = [new LibraryRoot(@"C:\Sim\B", [Category.Scenery, Category.Aircraft]), new LibraryRoot(@"C:\Sim\A", [Category.Other])],
             NextCardId = 9,
-            Snapshot = [],
             PackagesRoot = @"C:\Packages",
         };
         var card = Card(4);
@@ -90,9 +88,9 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         card.ImagePath = @"C:\img.png";
         state.Cards.Add(card);
         state.Cards.Add(Card(5, Category.Aircraft));
-        state.Packages[new("Acme")] = new PackageState(true, @"C:\Sim\B\Acme") { CardId = 4, Section = Category.Scenery, Memo = Memo() };
-        state.Packages[new("Off")] = new PackageState(false);
-        state.Profiles[new("LPMA-x.ini")] = new PackageState(true, @"C:\gsx\x.ini") { CardId = 5, Section = Category.Scenery, Memo = Memo() };
+        state.Packages[new("Acme")] = new PackageState { CardId = 4, Memo = Memo() };
+        state.Packages[new("Off")] = new PackageState();
+        state.Profiles[new("LPMA-x.ini")] = new PackageState { CardId = 5, Memo = Memo() };
 
         store.Save(state);
         var loaded = store.Load();
@@ -100,8 +98,6 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         Assert.Equal(["C:\\Sim\\B", "C:\\Sim\\A"], loaded.Libraries.Select(l => l.Path));
         Assert.Equal([Category.Scenery, Category.Aircraft], loaded.Libraries[0].Sections);
         Assert.Equal(9, loaded.NextCardId);
-        Assert.NotNull(loaded.Snapshot);
-        Assert.Empty(loaded.Snapshot!);
         Assert.Equal(@"C:\Packages", loaded.PackagesRoot);
         var c = loaded.FindCard(4)!;
         Assert.Equal(["EGLL", "ESGG"], c.Codes.Select(x => x.Value));
@@ -111,33 +107,52 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         Assert.Equal(card.Created, c.Created);
         Assert.Equal(CardTab.Airports, c.Tab);
         var p = loaded.Packages[new("acme")];
-        Assert.True(p.On);
-        Assert.Equal(@"C:\Sim\B\Acme", p.ActiveCopyPath);
         Assert.Equal(4, p.CardId);
-        Assert.Equal(Category.Scenery, p.Section);
         Assert.True(Memo().SameAs(p.Memo));
         Assert.Equal(Category.Aircraft, loaded.FindCard(5)!.Section);
         var profile = loaded.Profiles[new("lpma-x.ini")];
         Assert.Equal(5, profile.CardId);
-        Assert.Equal(Category.Scenery, profile.Section);
-        Assert.True(profile.On);
-        Assert.Equal(@"C:\gsx\x.ini", profile.ActiveCopyPath);
         Assert.True(Memo().SameAs(profile.Memo));
-        Assert.False(loaded.Packages[new("Off")].On);
+        Assert.Null(loaded.Packages[new("Off")].CardId);
     }
 
     [Fact]
-    public void A_snapshot_with_entries_round_trips_and_null_stays_null()
+    public void A_pre_rework_file_with_snapshot_rows_and_is_on_loads_and_saves()
     {
-        store.Save(new UserState { Snapshot = [new SnapshotEntry("a", EntryKind.Junction, @"C:\x", true), new SnapshotEntry("b", EntryKind.File, null), new SnapshotEntry("c", EntryKind.Symlink, @"C:\y", false)] });
-        var loaded = store.Load();
-        Assert.Equal(3, loaded.Snapshot!.Count);
-        Assert.Equal(new SnapshotEntry("c", EntryKind.Symlink, @"C:\y", false), loaded.Snapshot[2]);
-        Assert.Equal(new SnapshotEntry("a", EntryKind.Junction, @"C:\x", true), loaded.Snapshot[0]);
-        Assert.Equal(new SnapshotEntry("b", EntryKind.File, null), loaded.Snapshot[1]);
+        var state = new UserState { NextCardId = 2 };
+        state.Cards.Add(Card(1));
+        state.Packages[new("foo")] = new PackageState { CardId = 1, Memo = Memo() };
+        store.Save(state);
+        Raw("INSERT INTO snapshot_entry(name, kind, target, target_was_package) VALUES ('a', 'Junction', 'C:\\x', 1)");
+        Raw("INSERT INTO setting(key, value) VALUES ('snapshot_accepted', '1')");
+        Raw("UPDATE package SET is_on = 1, section = 'Aircraft', active_copy = 'D:\\Lib\\foo'");
 
-        store.Save(new UserState());
-        Assert.Null(store.Load().Snapshot);
+        var loaded = store.Load();
+        store.Save(loaded);
+        var again = store.Load();
+
+        Assert.Equal(1, again.Packages[new("foo")].CardId);
+        Assert.True(Memo().SameAs(again.Packages[new("foo")].Memo));
+        Assert.Equal([1L], again.Cards.Select(c => c.Id));
+    }
+
+    [Fact]
+    public void Save_writes_is_on_zero_and_no_section_or_copy()
+    {
+        var state = new UserState();
+        state.Packages[new("foo")] = new PackageState { Memo = Memo() };
+        store.Save(state);
+
+        var row = db.Read(c =>
+        {
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = "SELECT is_on, section, active_copy FROM package";
+            using var reader = cmd.ExecuteReader();
+            Assert.True(reader.Read());
+            return (On: reader.GetInt64(0), Section: reader.IsDBNull(1), Copy: reader.IsDBNull(2));
+        });
+
+        Assert.Equal((0L, true, true), row);
     }
 
     [Fact]
@@ -167,7 +182,7 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         var state = new UserState { NextCardId = 3 };
         state.Cards.Add(Card(1));
         state.Cards.Add(Card(2));
-        state.Packages[new("p")] = new PackageState(false) { CardId = 1 };
+        state.Packages[new("p")] = new PackageState { CardId = 1 };
 
         store.Save(state);
         var loaded = store.Load();
@@ -179,15 +194,17 @@ public sealed class SqliteUserStateStoreTests : IDisposable
     [Fact]
     public void A_folder_package_and_a_profile_with_one_name_are_both_stored()
     {
-        var state = new UserState();
-        state.Packages[new("LPMA")] = new PackageState(true);
-        state.Profiles[new("lpma")] = new PackageState(false);
+        var state = new UserState { NextCardId = 3 };
+        state.Cards.Add(Card(1));
+        state.Cards.Add(Card(2));
+        state.Packages[new("LPMA")] = new PackageState { CardId = 1 };
+        state.Profiles[new("lpma")] = new PackageState { CardId = 2 };
 
         store.Save(state);
         var loaded = store.Load();
 
-        Assert.True(loaded.Packages[new("LPMA")].On);
-        Assert.False(loaded.Profiles[new("LPMA")].On);
+        Assert.Equal(1, loaded.Packages[new("LPMA")].CardId);
+        Assert.Equal(2, loaded.Profiles[new("LPMA")].CardId);
         Assert.Equal(2, Count("package"));
     }
 
@@ -195,20 +212,20 @@ public sealed class SqliteUserStateStoreTests : IDisposable
     public void Package_names_differing_only_in_case_are_one_package()
     {
         var state = new UserState();
-        state.Packages[new("Foo")] = new PackageState(false);
-        state.Packages[new("FOO")] = new PackageState(true);
+        state.Packages[new("Foo")] = new PackageState();
+        state.Packages[new("FOO")] = new PackageState { Memo = Memo() };
 
         store.Save(state);
 
         Assert.Equal(1, Count("package"));
-        Assert.True(store.Load().Packages[new("foo")].On);
+        Assert.NotNull(store.Load().Packages[new("foo")].Memo);
     }
 
     [Fact]
     public void A_new_cache_version_leaves_the_user_tables_untouched()
     {
         var state = new UserState { Libraries = [new LibraryRoot(@"C:\L", [Category.Scenery])] };
-        state.Packages[new("p")] = new PackageState(true);
+        state.Packages[new("p")] = new PackageState { Memo = Memo() };
         store.Save(state);
         db.Dispose();
         using (var raw = new SqliteConnection($"Data Source={DbFile};Pooling=False"))
@@ -223,7 +240,7 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         var loaded = new SqliteUserStateStore(reopened).Load();
 
         Assert.Single(loaded.Libraries);
-        Assert.True(loaded.Packages[new("p")].On);
+        Assert.NotNull(loaded.Packages[new("p")].Memo);
     }
 
     [Fact]
@@ -277,7 +294,7 @@ public sealed class SqliteUserStateStoreTests : IDisposable
     private string StoredMemo()
     {
         var state = new UserState();
-        state.Packages[new("Acme")] = new PackageState(true) { Memo = Memo() };
+        state.Packages[new("Acme")] = new PackageState { Memo = Memo() };
         store.Save(state);
         return db.Read(c =>
         {
@@ -369,11 +386,6 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         Assert.Equal(6, store.Load().NextCardId);
     }
 
-    private sealed class NotRunning : ISimProcessMonitor
-    {
-        public bool IsRunning => false;
-    }
-
     // A second connection, like an SQLite editor; it gives up after one second instead of waiting out the default.
     private SqliteConnection Other()
     {
@@ -401,27 +413,6 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         var state = new UserState();
         state.NewCard(Category.Scenery, CardTab.Airports, [], DateTimeOffset.UnixEpoch);
         return state;
-    }
-
-    [Fact]
-    public void A_write_lock_held_by_another_program_refuses_the_change_before_any_link_is_touched()
-    {
-        var community = Directory.CreateDirectory(Path.Combine(temp.Root, "Community")).FullName;
-        var package = temp.MakePackage(Path.Combine("Lib", "pkg"));
-        var library = new LibraryRoot(Path.Combine(temp.Root, "Lib"), LibraryRoot.AllSections);
-        var index = new PackageIndex([new PackageCopy(new PackageName("pkg"), package, library, new Manifest(null, null, null, null, []))], [library]);
-        var applier = new ChangeApplier(new JunctionFileSystem(), new CommunityReader(community), store, new NotRunning(), community);
-        var state = new UserState { Snapshot = [] };
-
-        using var other = Other();
-        Exec(other, "BEGIN IMMEDIATE");
-
-        Assert.Throws<UserDataLockedException>(() => applier.SetChoices(state, index, new Dictionary<PackageName, bool> { [new PackageName("pkg")] = true }));
-
-        Assert.Empty(Directory.GetFileSystemEntries(community));
-        Assert.False(state.IsOn(new PackageName("pkg")));
-        Exec(other, "ROLLBACK");
-        Assert.Equal(0, CardsSeenBy(other));
     }
 
     [Fact]

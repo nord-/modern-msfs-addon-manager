@@ -68,35 +68,9 @@ public sealed class LocalInstallTests(ITestOutputHelper output) : IDisposable
         var first = await RunAsync(paths, cacheFile, state, full: true);
         output.WriteLine($"full: {first.Elapsed}, read {first.Content.Read}, reused {first.Content.Reused}, failed {first.Content.FailedCount}, {first.Content.Contents.Count} Packages");
 
-        // A Package without a fixed section is always read again, so give every scanned Package one first.
-        foreach (var content in first.Content.Contents)
-            state.Packages[content.Name] = (state.Packages.GetValueOrDefault(content.Name) ?? new PackageState(false)) with { Section = Category.Scenery };
-
         var second = await RunAsync(paths, cacheFile, state, full: false);
         output.WriteLine($"incremental: {second.Elapsed}, read {second.Content.Read}, reused {second.Content.Reused}, failed {second.Content.FailedCount}");
         Assert.True(second.Elapsed < TimeSpan.FromSeconds(2), $"Incremental scan took {second.Elapsed}.");
-    }
-
-    [SimFact]
-    public async Task Cached_startup_load_and_analysis_takes_under_one_second()
-    {
-        var (paths, state) = Prepare();
-        var cacheFile = Path.Combine(temp.Root, "userdata.db");
-
-        var first = await RunAsync(paths, cacheFile, state, full: true);
-        output.WriteLine($"full: {first.Elapsed}, {first.Content.Contents.Count} Packages");
-
-        // A fresh service and cache instance, as on app start.
-        using var db = UserDataDatabase.Open(cacheFile);
-        using var service = NewService(paths, new SqliteScanCache(db));
-        var stopwatch = Stopwatch.StartNew();
-        TimeSpan? cached = null;
-        var run = service.RunAsync(state, full: false, new ScanCallbacks(OnCached: (_, _) => cached = stopwatch.Elapsed));
-        await run;
-
-        Assert.True(cached is not null, "OnCached never fired.");
-        output.WriteLine($"cache load and analysis until OnCached: {cached}");
-        Assert.True(cached < TimeSpan.FromSeconds(1), $"Cached startup took {cached}.");
     }
 
     private static bool IsNamed(PackageContent content, string name)

@@ -43,6 +43,7 @@ public sealed class ScanTargetCollectorTests : IDisposable
     [Fact]
     public void Orders_community_then_libraries_then_sim_managed()
     {
+        // A real folder with a manifest, then an Other link, then a Linked entry's copy, then the rest of the index, then Sim-managed.
         var managed = LibraryCopy("managed-pkg");
         var unlinked = LibraryCopy("unlinked-pkg");
         links.CreateJunction(C("managed-pkg"), managed.Path);
@@ -75,7 +76,7 @@ public sealed class ScanTargetCollectorTests : IDisposable
     }
 
     [Fact]
-    public void Managed_entry_is_scanned_once_at_its_library_path_as_library_source()
+    public void A_linked_entry_is_scanned_once_at_its_library_path_as_library_source()
     {
         var managed = LibraryCopy("managed-pkg");
         links.CreateJunction(C("managed-pkg"), managed.Path);
@@ -87,12 +88,12 @@ public sealed class ScanTargetCollectorTests : IDisposable
     }
 
     [Fact]
-    public void External_link_into_a_library_copy_is_scanned_as_that_library_copy()
+    public void A_junction_under_another_name_into_a_library_copy_is_scanned_as_that_library_copy()
     {
         var copy = LibraryCopy("real-name");
         links.CreateJunction(C("other-name"), copy.Path);
         var index = Index(copy);
-        Assert.Equal(EntryClass.External, Classify(index).Single().Class);
+        Assert.Equal(EntryCase.Linked, Classify(index).Single().Case);
 
         var targets = Collect(index);
 
@@ -102,10 +103,11 @@ public sealed class ScanTargetCollectorTests : IDisposable
     }
 
     [Fact]
-    public void External_target_is_named_after_the_entry()
+    public void An_other_link_is_scanned_at_its_target_and_named_after_the_entry()
     {
         var path = temp.MakePackage(@"elsewhere\folder-name");
         links.CreateJunction(C("orbx-link-name"), path);
+        Assert.Equal(EntryCase.Other, Classify(Index()).Single().Case);
 
         var target = Assert.Single(Collect(Index()));
 
@@ -115,17 +117,17 @@ public sealed class ScanTargetCollectorTests : IDisposable
     }
 
     [Fact]
-    public void A_link_to_a_folder_without_a_manifest_is_ignored_and_gives_no_target()
+    public void An_other_link_to_a_folder_without_a_manifest_gives_no_target()
     {
         var path = Directory.CreateDirectory(Path.Combine(temp.Root, "elsewhere", "no-manifest")).FullName;
         links.CreateJunction(C("no-manifest"), path);
 
-        Assert.Equal(EntryClass.Ignored, Classify(Index()).Single().Class);
+        Assert.Equal(EntryCase.Other, Classify(Index()).Single().Case);
         Assert.Empty(Collect(Index()));
     }
 
     [Fact]
-    public void Managed_copies_come_before_unlinked_library_copies()
+    public void Linked_copies_come_before_unlinked_library_copies()
     {
         var managed = LibraryCopy("z-managed");
         var unlinked = LibraryCopy("a-unlinked");
@@ -137,7 +139,7 @@ public sealed class ScanTargetCollectorTests : IDisposable
     }
 
     [Fact]
-    public void Managed_entries_are_in_entry_name_order_not_library_order()
+    public void Linked_entries_are_in_entry_name_order_not_library_order()
     {
         var second = new LibraryRoot(Directory.CreateDirectory(Path.Combine(temp.Root, "lib2")).FullName, LibraryRoot.AllSections);
         var b = LibraryCopy("b-managed");
@@ -145,7 +147,7 @@ public sealed class ScanTargetCollectorTests : IDisposable
         links.CreateJunction(C("a-managed"), a.Path);
         links.CreateJunction(C("b-managed"), b.Path);
         var index = new PackageIndex([a, b], [library, second]);
-        Assert.Equal([EntryClass.Managed, EntryClass.Managed], Classify(index).Select(e => e.Class));
+        Assert.Equal([EntryCase.Linked, EntryCase.Linked], Classify(index).Select(e => e.Case));
 
         var targets = Collect(index);
 
@@ -153,7 +155,7 @@ public sealed class ScanTargetCollectorTests : IDisposable
     }
 
     [Fact]
-    public void Stale_broken_ignored_and_stray_entries_give_no_target_of_their_own()
+    public void Broken_and_other_entries_without_a_manifest_give_no_target_of_their_own()
     {
         var gone = temp.MakePackage(@"elsewhere\gone");
         links.CreateJunction(C("broken"), gone);
@@ -166,16 +168,30 @@ public sealed class ScanTargetCollectorTests : IDisposable
         Directory.Delete(oldTarget);
         var index = Index(stale);
 
-        var classes = Classify(index).Select(e => e.Class).ToHashSet();
-        Assert.Contains(EntryClass.Stale, classes);
-        Assert.Contains(EntryClass.Broken, classes);
-        Assert.Contains(EntryClass.Ignored, classes);
-        Assert.Contains(EntryClass.Stray, classes);
+        var cases = Classify(index).Select(e => e.Case).ToHashSet();
+        Assert.Contains(EntryCase.Broken, cases);
+        Assert.Contains(EntryCase.Other, cases);
+        Assert.DoesNotContain(EntryCase.Linked, cases);
 
         // Only the Library copy itself is scanned, as a Library copy; no entry adds a Community target.
         var target = Assert.Single(Collect(index));
         Assert.Equal(PackageSource.Library, target.Source);
         Assert.Equal(PathNormalizer.Normalize(stale.Path), target.Path);
+    }
+
+    [Fact]
+    public void An_other_link_into_a_library_copy_is_left_to_the_index_order()
+    {
+        // A symlink into a copy classifies as Other; the copy is scanned once, in index order, and the link adds no Community target.
+        var first = LibraryCopy("a-first");
+        var second = LibraryCopy("b-second");
+        var index = Index(first, second);
+        var symlink = new ClassifiedEntry(new CommunityEntryInfo("b-second", EntryKind.Symlink, PathNormalizer.Normalize(second.Path), true, true), EntryCase.Other, null);
+
+        var targets = ScanTargetCollector.Collect([symlink], community, index, new FakeSimManaged());
+
+        Assert.Equal(["a-first", "b-second"], targets.Select(t => t.Name.Value));
+        Assert.All(targets, t => Assert.Equal(PackageSource.Library, t.Source));
     }
 
     [Fact]
@@ -202,7 +218,7 @@ public sealed class ScanTargetCollectorTests : IDisposable
     }
 
     [Fact]
-    public void Fixed_entry_manifest_is_read_from_disk()
+    public void A_real_folder_manifest_is_read_from_disk()
     {
         var path = temp.MakePackage(@"community\fixed");
         File.WriteAllText(Path.Combine(path, "manifest.json"), """{ "title": "Fixed Title" }""");

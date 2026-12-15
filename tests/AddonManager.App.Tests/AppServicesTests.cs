@@ -51,7 +51,7 @@ public class AppServicesTests
         Assert.NotNull(services.Links);
         Assert.Same(sim, services.Links!.Sim);
         Assert.NotNull(services.Links.Applier);
-        Assert.NotNull(services.Links.Sync);
+        Assert.NotNull(services.Links.Libraries);
         Assert.NotNull(services.Links.Remover);
     }
 

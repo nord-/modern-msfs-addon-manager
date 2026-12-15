@@ -5,14 +5,13 @@ using AddonManager.Core.FirstRun;
 using AddonManager.Core.Linking;
 using AddonManager.Core.Packages;
 using AddonManager.Core.State;
-using AddonManager.Core.Sync;
 using AddonManager.Infrastructure;
 using AddonManager.Sim2020;
 
 namespace AddonManager.App.Session;
 
 /// <summary>
-/// The WPF-free heart of the app: startup, first run, scans and adopting Community at every discovery (plans 5a and 5b). A scan runs at
+/// The WPF-free heart of the app: startup, first run, scans and repairing broken links at every discovery (plans 5a and 5b). A scan runs at
 /// startup, on F5 and after a change of the Library list, and nothing else starts one; a request while a run is in progress joins that run.
 /// A run publishes Scanning when it starts and the wall (Ready) only when it completes. One lock guards the state, the phase and the current
 /// view. It is held while a run is requested and while its discovery and completion are handled, never while <see cref="Changed"/> is raised.
@@ -28,10 +27,7 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
     private DiscoveryOutcome? latestDiscovery;
     private BoardInput? latestInput;
     private string? repairError;
-    private bool linksWaiting;
     private Task? run;
-    private IReadOnlyList<PackageContent> cachedContents = [];
-    private ContentAnalysis? cachedAnalysis;
     private IReadOnlyDictionary<AirportCode, Airport> airports = new Dictionary<AirportCode, Airport>();
     private IReadOnlyList<LibraryRoot> librariesView = [];
     private bool unsaved;
@@ -243,7 +239,7 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
             Task<ScanOutcome> scan;
             try
             {
-                scan = scans.RunAsync(State, full, new ScanCallbacks(OnCached, OnDiscovered, new ProgressSink(this)));
+                scan = scans.RunAsync(State, full, new ScanCallbacks(OnDiscovered: OnDiscovered, Progress: new ProgressSink(this)));
             }
             catch (Exception e)
             {
@@ -273,16 +269,10 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
     /// <summary>A run may start while scanning or ready, and from a Failed that a run caused; a Failed from startup is final.</summary>
     private bool CanRun => view.Phase is SessionPhase.Scanning or SessionPhase.Ready || view is { Phase: SessionPhase.Failed, CanRetry: true };
 
-    private void OnCached(IReadOnlyList<PackageContent> contents, ContentAnalysis analysis)
-    {
-        lock (gate)
-        {
-            cachedContents = contents;
-            cachedAnalysis = analysis;
-        }
-    }
-
-    /// <summary>Adopts Community and repairs links with a board from the cache; publishes nothing, since the wall waits for the run's completion.</summary>
+    /// <summary>
+    /// Re-points the Broken links whose Package has a copy in a Library, at every discovery (spec 5); publishes nothing, since the wall waits
+    /// for the run's completion. While the sim runs nothing is repaired and no line is shown: the next scan repairs.
+    /// </summary>
     private void OnDiscovered(DiscoveryOutcome discovery)
     {
         lock (gate)
@@ -290,26 +280,15 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
             if (disposed)
                 return;
 
-            var state = State;
-            var links = services!.Links!;
-            // Only a completed run sets the input card changes build on: a run that fails after its discovery leaves the last complete one.
-            var input = discovery.ToBoardInput(cachedContents, cachedAnalysis!, GsxFolderReader.Read(gsxFolder));
-
-            // Community is adopted at every discovery, the first run's too, and that needs a board before the wall is shown (D4).
-            StartupOutcome started;
             try
             {
-                started = links.Sync.Start(state, discovery.Index, BuildBoard(input));
+                var repaired = services!.Links!.Applier.RepairBrokenLinks(discovery.Index);
+                repairError = repaired.Failed.Count > 0 ? Describe(repaired.Failed) : null;
             }
-            catch
+            catch (SimRunningException)
             {
-                // Start may have changed the state before its save failed; the next step saves it again.
-                unsaved = true;
-                throw;
+                repairError = null;
             }
-
-            linksWaiting = started.RepairsWaiting;
-            repairError = started.Repaired is { Failed.Count: > 0 } repaired ? Describe(repaired.Failed) : null;
         }
     }
 
@@ -327,8 +306,8 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
             // With the input: card changes link with the index of the run their board comes from, not of a later run that failed.
             latestDiscovery = outcome.Discovery;
             SaveStep(() => Settlement.Apply(state, Reanalyzed(input), DateTimeOffset.UtcNow));
-            // The waiting line and the repair error come from the run's discovery.
-            raise = Publish(new SessionView(SessionPhase.Ready, BuildBoard(input), null, repairError, LinksWaiting: linksWaiting));
+            // The repair error comes from the run's discovery.
+            raise = Publish(new SessionView(SessionPhase.Ready, BuildBoard(input), null, repairError));
         }
 
         Raise(raise);
@@ -346,8 +325,8 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
             run = null;
             var error = e is UserDataException ? e.Message : $"The scan failed: {e.Message}";
             raise = Publish(view.Board is null
-                ? new SessionView(SessionPhase.Failed, null, null, error, CanRetry: true, LinksWaiting: linksWaiting)
-                : new SessionView(SessionPhase.Ready, view.Board, null, error, LinksWaiting: linksWaiting));
+                ? new SessionView(SessionPhase.Failed, null, null, error, CanRetry: true)
+                : new SessionView(SessionPhase.Ready, view.Board, null, error));
         }
 
         Raise(raise);

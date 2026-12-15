@@ -1,5 +1,4 @@
 using AddonManager.Core.Cards;
-using AddonManager.Core.Community;
 using AddonManager.Core.Content;
 using AddonManager.Core.Packages;
 using AddonManager.Core.State;
@@ -72,56 +71,6 @@ public sealed class PackageCatalogTests
     }
 
     [Fact]
-    public void A_not_found_package_whose_name_an_ignored_entry_holds_stays_name_taken()
-    {
-        var w = WorldWithLibrary(Category.Scenery);
-        w.Add(Scenery("x"));
-        Place(w, "x");
-        Assert.True(Remember(w));
-
-        w.Without("x");
-        w.Ignored("x");
-        var s = Of(Packages(w), "x");
-
-        Assert.Equal(Presence.NotFound, s.Presence);
-        Assert.Equal(LockReason.NameTaken, s.Lock);
-        Assert.Equal(EntryClass.Ignored, s.Holder!.Class);
-    }
-
-    [Fact]
-    public void A_name_held_by_a_fixed_or_external_entry_is_name_taken()
-    {
-        var fixedFolder = WorldWithLibrary();
-        fixedFolder.Add(Scenery("x"));
-        fixedFolder.FixedFolder("x");
-        var external = WorldWithLibrary();
-        external.Add(Scenery("y"));
-        external.LinkTo("y", @"D:\Elsewhere\y");
-
-        var x = Of(Packages(fixedFolder), "x");
-        var y = Of(Packages(external), "y");
-
-        Assert.Equal(LockReason.NameTaken, x.Lock);
-        Assert.Equal(EntryClass.Fixed, x.Holder!.Class);
-        Assert.Equal(LockReason.NameTaken, y.Lock);
-        Assert.Equal(EntryClass.External, y.Holder!.Class);
-    }
-
-    [Fact]
-    public void A_name_held_by_an_ignored_entry_is_name_taken()
-    {
-        var w = WorldWithLibrary();
-        w.Add(Scenery("x"));
-        w.Ignored("x");
-
-        var s = Of(Packages(w), "x");
-
-        Assert.Equal(LockReason.NameTaken, s.Lock);
-        Assert.Equal(EntryClass.Ignored, s.Holder!.Class);
-        Assert.Equal(PackageSource.Library, s.Source);
-    }
-
-    [Fact]
     public void Sim_managed_content_is_never_a_package()
     {
         var w = WorldWithLibrary();
@@ -137,7 +86,6 @@ public sealed class PackageCatalogTests
         w.Add(Scenery("eham-x", ["EHAM"], title: "Schiphol"));
         Place(w, "eham-x");
         Assert.True(Remember(w));
-        w.State.Packages[new PackageName("eham-x")] = w.State.Packages[new PackageName("eham-x")] with { Section = Category.Scenery };
 
         w.Without("eham-x");
         var s = Of(Packages(w), "eham-x");
@@ -149,43 +97,6 @@ public sealed class PackageCatalogTests
         Assert.Equal([Code("EHAM")], s.Codes);
         Assert.Equal([Category.Scenery], s.LibrarySections);
         Assert.Equal(Path.Combine(SimAddons, "eham-x"), s.Path);
-    }
-
-    [Fact]
-    public void A_package_under_an_unreachable_library_is_library_not_found()
-    {
-        var w = new World();
-        var lib = w.Library(SimAddons);
-        w.Add(Scenery("x", ["EHAM"]));
-        Remember(w);
-
-        w.Unreachable(lib);
-        var s = Of(Packages(w), "x");
-
-        Assert.Equal(Presence.LibraryNotFound, s.Presence);
-        Assert.Equal([Code("EHAM")], s.Codes);
-    }
-
-    [Fact]
-    public void A_package_whose_stored_copy_is_library_not_found_is_library_not_found_even_with_a_reachable_duplicate()
-    {
-        var w = new World();
-        var a = w.Library(SimAddons);
-        var b = w.Library(@"C:\Sim\Other");
-        w.Add(Scenery("x"), library: a);
-        var onB = w.Add(Scenery("x"), library: b);
-        w.State.SetOn(new PackageName("x"), true, onB.Path);
-        w.Unreachable(b);
-
-        var s = Of(Packages(w), "x");
-
-        Assert.Equal(Presence.LibraryNotFound, s.Presence);
-        Assert.Equal(onB.Path, s.Path);
-        Assert.Equal(b, s.Library);
-        Assert.Equal([Path.Combine(SimAddons, "x")], s.Copies);
-        var board = BoardBuilder.Build(w.State, w.Input());
-        var card = Assert.Single(board.Cards);
-        Assert.Equal(@"Library not found — C:\Sim\Other can't be reached", Assert.Single(card.Packages).DisabledReason);
     }
 
     [Fact]
@@ -207,8 +118,7 @@ public sealed class PackageCatalogTests
         var w = new World();
         var a = w.Library(SimAddons);
         var b = w.Library(@"C:\Sim\Other");
-        var old = w.Add(Scenery("x"), library: a);
-        w.State.SetOn(new PackageName("x"), true, old.Path);
+        w.Add(Scenery("x"), library: a);
         Remember(w);
 
         w.Without("x");
@@ -316,70 +226,78 @@ public sealed class PackageCatalogTests
         => new(path, PackageSource.Library, "Gone", "SCENERY", null, null, [Code("EHAM")], [], AircraftRole.None, []);
 
     [Fact]
-    public void A_package_is_unreadable_when_either_its_stored_copy_or_its_memo_path_lies_in_an_unreadable_folder()
-    {
-        var locked = Path.Combine(SimAddons, "Locked");
-        var name = new PackageName("x");
-        foreach (var (stored, remembered) in new[] { (Path.Combine(SimAddons, "Gone", "x"), Path.Combine(locked, "x")), (Path.Combine(locked, "x"), Path.Combine(SimAddons, "Gone", "x")) })
-        {
-            foreach (var onCard in new[] { true, false })
-            {
-                var w = WorldWithLibrary(Category.Scenery);
-                w.State.Packages[name] = new PackageState(true, stored) { Memo = MemoAt(remembered) };
-                if (onCard)
-                {
-                    w.Group(Category.Scenery, CardTab.Landscapes, "x");
-                }
-
-                w.Inaccessible(locked);
-                var s = Of(Packages(w), "x");
-
-                Assert.Equal(Presence.Unreadable, s.Presence);
-                Assert.Equal(Path.Combine(locked, "x"), s.Path);
-                Assert.Equal(Category.Scenery, s.Section);
-                Assert.Equal([Code("EHAM")], s.Codes);
-            }
-        }
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void A_reachable_duplicate_does_not_take_over_a_package_whose_stored_copy_is_unreadable(bool offlineLink)
+    public void A_carded_package_that_is_gone_is_not_found()
     {
         var w = new World();
-        w.Library(SimAddons, Category.Scenery);
-        var other = w.Library(@"C:\Sim\Other", Category.Scenery);
-        var locked = Path.Combine(SimAddons, "Locked", "x");
-        w.Add(Scenery("x", ["EHAM"]), library: other);
-        w.State.Packages[new PackageName("x")] = new PackageState(true, locked) { Memo = MemoAt(locked) };
-        w.Group(Category.Scenery, CardTab.Landscapes, "x");
-        w.Inaccessible(Path.Combine(SimAddons, "Locked"));
-        if (offlineLink)
-        {
-            w.LinkTo("x", locked);
-        }
+        w.Library(@"D:\Lib", Category.Scenery);
+        w.State.Packages[new PackageName("foo")] = new PackageState { Memo = MemoAt(@"D:\Lib\foo") };
+        w.Group(Category.Scenery, CardTab.Landscapes, "foo");
 
-        Assert.Equal(Presence.Unreadable, Of(Packages(w), "x").Presence);
-        Assert.Equal(locked, Of(Packages(w), "x").Path);
-        var package = Assert.Single(Assert.Single(BoardBuilder.Build(w.State, w.Input()).Cards).Packages);
-        Assert.Equal(Presence.Unreadable, package.Presence);
-        Assert.False(package.CanSwitch);
-        Assert.False(package.Removable);
+        var s = Of(Packages(w), "foo");
+
+        Assert.Equal((Presence.NotFound, LockReason.None, @"D:\Lib\foo"), (s.Presence, s.Lock, s.Path));
+        Assert.False(s.HasContent);
+        Assert.Equal([Code("EHAM")], s.Codes);
     }
 
     [Fact]
-    public void An_inaccessible_folder_is_checked_before_an_unreachable_library()
+    public void The_package_uses_the_copy_community_links_to()
     {
         var w = new World();
-        var library = w.Library(SimAddons, Category.Scenery);
-        var path = Path.Combine(SimAddons, "Locked", "x");
-        w.State.Packages[new PackageName("x")] = new PackageState(true, path) { Memo = MemoAt(path) };
-        w.Group(Category.Scenery, CardTab.Landscapes, "x");
-        w.Unreachable(library);
-        w.Inaccessible(Path.Combine(SimAddons, "Locked"));
+        var a = w.Library(@"D:\A", Category.Scenery);
+        var b = w.Library(@"D:\B", Category.Scenery);
+        w.Add(Scenery("foo"), library: a);
+        var onB = w.Add(Scenery("foo"), library: b);
+        w.LinkTo("foo", onB.Path);
 
-        Assert.Equal(Presence.Unreadable, Of(Packages(w), "x").Presence);
+        var s = Of(Packages(w), "foo");
+
+        Assert.Equal(Presence.Found, s.Presence);
+        Assert.Equal(@"D:\B\foo", s.Path);
+        Assert.Equal(b, s.Library);
+        Assert.Equal([@"D:\A\foo", @"D:\B\foo"], s.Copies);
+    }
+
+    [Fact]
+    public void A_carded_package_in_an_inaccessible_folder_is_not_found()
+    {
+        var w = new World();
+        w.Library(SimAddons, Category.Scenery);
+        var locked = Path.Combine(SimAddons, "Locked");
+        w.State.Packages[new PackageName("x")] = new PackageState { Memo = MemoAt(Path.Combine(locked, "x")) };
+        w.Group(Category.Scenery, CardTab.Landscapes, "x");
+        w.Inaccessible(locked);
+
+        var s = Of(Packages(w), "x");
+
+        Assert.Equal(Presence.NotFound, s.Presence);
+        Assert.Equal(Path.Combine(locked, "x"), s.Path);
+        Assert.Equal(Category.Scenery, s.Section);
+        Assert.Equal([Code("EHAM")], s.Codes);
+    }
+
+    [Fact]
+    public void The_section_follows_the_content_at_every_read()
+    {
+        var w = WorldWithLibrary();
+        w.Add(Build("x", "MISC"));
+        Assert.Equal(Category.Other, Of(Packages(w), "x").Section);
+
+        w.Reread(Scenery("x", ["EHAM"]));
+
+        Assert.Equal(Category.Scenery, Of(Packages(w), "x").Section);
+    }
+
+    [Fact]
+    public void A_scenery_package_without_bgl_files_is_scenery()
+    {
+        var w = WorldWithLibrary();
+        w.Add(Scenery("x", hasBgl: false));
+
+        var s = Of(Packages(w), "x");
+
+        Assert.True(s.HasContent);
+        Assert.Equal(Category.Scenery, s.Section);
     }
 
     [Fact]

@@ -16,7 +16,7 @@ _Avoid_: Addon, bundle, group, product, tile
 The card of a Package that has no card yet, shown until a completed scan has read it. It offers on/off only and is never stored.
 
 **Not found**:
-A Package whose Library answers but whose folder is gone. It keeps its card and all its user data until the user removes it.
+A Package with a card whose folder is gone, whose Library folder is not there, or whose Library folder cannot be read. It keeps its card and all its user data, and shows Remove, until the user removes it.
 
 **Built-in part**:
 A part of a card that comes from the sim itself: a built-in Airport, or a Sim-managed aircraft base, livery or attached part of the card's aircraft. It is computed on every analysis, never stored, shown dimmed after the Packages in the dialog and not counted towards the card's state.
@@ -35,9 +35,6 @@ _Avoid_: Partial
 A folder on disk the user registers for a menu section (Scenery, Aircraft or Other) as a home for Packages. Packages can sit at any depth inside it. The same folder may be registered for several menu sections; whether a Package gets a card automatically depends on whether a Library registered for its menu section holds it.
 _Avoid_: Addon folder, repository, store, Library type
 
-**Library not found**:
-A registered Library whose root doesn't answer, such as an unplugged drive. Nothing changes while it is gone: its Packages keep their cards, choices and links.
-
 **Two profiles**:
 The GSX status of an Airport that has two or more `.ini` profiles in the GSX folder for its ICAO code. The card's GSX pill is amber.
 
@@ -50,43 +47,19 @@ _Avoid_: Built-in package, official package (official is only one kind)
 
 ## Community entries
 
-**Following Community**:
-The app's reading of Community at each scan run (startup, F5 and a Library change). It takes Community's current state into memory, so the switches and cards match what the sim will load, without changing any link. The caller saves the result.
+**Linked entry**:
+A junction in Community to a copy in a Library, whichever tool made it and whatever its name. The app can create, re-point and remove it.
 
-**Managed entry**:
-A junction or symlink in Community that points to a Package in a registered Library. The app can create and remove it.
-
-**External entry**:
-A link in Community that points outside every registered Library, or to a Library Package under another name. It never becomes a card.
-
-**Fixed entry**:
-A real folder in Community that is a Package. It is always on, never becomes a card, and the app never touches it.
-
-**Ignored entry**:
-A folder in Community, or the target of a link, that isn't a Package. The sim ignores it.
+**Other entry**:
+Anything else in Community: a real folder, a file, a symlink, or a junction that points outside every Library. It is shown as it is and never touched.
 
 **Broken entry**:
-A link in Community whose target no longer exists, outside any Library not found, and whose name matches no Library Package.
-
-**Stale entry**:
-A link in Community whose target is gone, but whose Package was found elsewhere in a registered Library.
-
-**Offline entry**:
-A link in Community into a registered Library that doesn't answer right now, or into a folder a scan could not read.
-
-**Unreadable**:
-A Package a scan could not read without errors: a read error inside the Package or in any folder below a Library root that answers. It is shown in the banner, never as Not found. An unreadable Package keeps its card if it has one; one without a card stays provisional, and its menu section is fixed and its card made only by a scan that reads it without errors.
-
-**Stray entry**:
-A loose file in Community that is not a Package.
+A junction in Community whose target is gone. When a Library holds a Package with the entry's name, the next scan re-points it to that copy.
 
 ## Content
 
 **Category**:
-The menu section a Package belongs to by its content: Scenery, Aircraft or Other. It is fixed once a completed scan has read the Package. A card's menu section is set when the card is made and changes only when the user moves it.
-
-**Manifest section**:
-The menu section a Package's manifest `content_type` alone gives it. Provisional cards use it until a completed scan has fixed the Package's Category.
+The menu section a Package belongs to by the `content_type` in its manifest: Scenery, Aircraft or Other. It is worked out at every read. A card's menu section is set when the card is made and changes only when the user moves it.
 
 **Airport**:
 A single airfield, identified by its ICAO code. Several Packages can relate to the same Airport at once, including Sim-managed packages.
@@ -116,7 +89,7 @@ The aircraft's ICAO type from `icao_type_designator` in its `aircraft.cfg`, such
 An Aircraft Package that repaints an aircraft provided by another Package.
 
 **Mod**:
-A Library Package that provides a Container that a Sim-managed package, a Fixed entry or an External entry also provides.
+A Library Package that provides a Container that a Sim-managed package, a real folder or another tool's link in Community also provides.
 
 **Duplicate copy**:
 The same Package name present more than once across the Libraries, where at most one copy can be linked into Community.

@@ -590,6 +590,73 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
+    public async Task A_refused_switch_keeps_its_notice_when_the_board_it_published_arrives_after_it()
+    {
+        var queue = new Queue<Action>();
+        var vm = Create(queue.Enqueue);
+        Show(Ready(Board(Card(1, "A", codes: ["ESSA"]))));
+        queue.Dequeue()();
+        session.SwitchMessage = Locked;
+        // Like the real session: the refused change still publishes a new board, whose update the dispatcher may run after the notice.
+        session.OnSwitch = _ => session.Current = Ready(session.Current.Board! with { });
+
+        await vm.Cards[0].ToggleCommand.ExecuteAsync(null);
+        session.Raise(session.Current);
+        queue.Dequeue()();
+
+        Assert.Equal([Locked], vm.BannerLines);
+    }
+
+    [Fact]
+    public async Task A_switch_that_turned_on_never_snaps_back_to_off_when_its_board_arrives_after_it()
+    {
+        var queue = new Queue<Action>();
+        var vm = Create(queue.Enqueue);
+        var off = Card(1, "A", codes: ["ESSA"]) with { Packages = [Package("A") with { On = false }] };
+        Show(Ready(Board(off)));
+        queue.Dequeue()();
+        var card = vm.Cards[0];
+        var seen = new List<bool>();
+        card.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(CardViewModel.SwitchOn))
+                seen.Add(card.SwitchOn);
+        };
+        // The change publishes the board with the card on; the dispatcher may run its update after the click's continuation.
+        session.OnSwitch = _ => session.Current = Ready(Board(off with { Packages = [Package("A")] }));
+
+        await card.ToggleCommand.ExecuteAsync(null);
+        session.Raise(session.Current);
+        queue.Dequeue()();
+
+        Assert.DoesNotContain(false, seen);
+        Assert.True(card.SwitchOn);
+    }
+
+    [Fact]
+    public async Task A_dialog_switch_that_turned_on_never_snaps_back_to_off_when_its_board_arrives_after_it()
+    {
+        var queue = new Queue<Action>();
+        var vm = Create(queue.Enqueue);
+        var off = Card(1, "A", codes: ["ESSA"]) with { Packages = [Package("A") with { On = false }] };
+        Show(Ready(Board(off)));
+        queue.Dequeue()();
+        var dialog = Open(vm);
+        var seen = new List<bool>();
+        dialog.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(CardDialogViewModel.SwitchOn))
+                seen.Add(dialog.SwitchOn);
+        };
+        session.OnSwitch = _ => session.Current = Ready(Board(off with { Packages = [Package("A")] }));
+
+        await dialog.ToggleCommand.ExecuteAsync(null);
+
+        Assert.DoesNotContain(false, seen);
+        Assert.True(dialog.SwitchOn);
+    }
+
+    [Fact]
     public async Task A_dialog_command_clears_the_notice()
     {
         var vm = Create();

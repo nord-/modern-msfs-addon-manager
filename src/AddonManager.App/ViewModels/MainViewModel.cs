@@ -139,14 +139,21 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         var refused = await session.SwitchCardAsync(card.Ref);
+        // The board this change published may still be queued behind this continuation; snapping to the old one makes the switch flicker.
+        Apply(session.Current);
         if (refused is not null)
             ShowNotice(refused);
         card.RefreshSwitch();
     }
 
-    /// <summary>Shows a refused user change as the last banner line, until the next user change starts or a new board is shown.</summary>
+    /// <summary>
+    /// Shows a refused user change as the last banner line, until the next user change starts or a new board is shown. Applies
+    /// <c>session.Current</c> first, so it can rebuild the wall and update or close the open card dialog.
+    /// </summary>
     public void ShowNotice(string message)
     {
+        // The refused change may have published a board whose queued update would clear the notice; showing it now makes that update a no-op.
+        Apply(session.Current);
         notice = message;
         UpdateBanner();
     }

@@ -175,7 +175,9 @@ public sealed partial class CardDialogViewModel : ObservableObject
             simRefused = true;
         else
             Message = result;
-        Refresh();
+        // The board this change published may still be queued; snapping to the card held here makes the switch flicker.
+        if (session.Current.Board is not { } latest || !Update(latest))
+            Refresh();
     }
 
     private void Refresh()

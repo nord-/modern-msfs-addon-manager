@@ -479,6 +479,16 @@ Plan 2 (#39) har gjort Community enklare. Community läses vid varje skanning oc
 
 Bannerraderna "Some links wait for MSFS to close…", "Library not found: …" och "Unreadable: …" är borta (Rickard, 2026-12-14: "Ta bort alla tre"). Remove av ett Not found-paket tar bort en bruten Community-länk med paketets namn (Rickard, 2026-12-14: "Ja, ta bort länken"). GSX-profilen minns ingenting: "Finns det ingen GSX-fil, oavsett anledning, så har paketet ingen GSX-profil. Krångla inte till det." (Rickard, 2026-12-14). Kolumnerna `is_on`, `section` och `active_copy` och tabellen `snapshot_entry` står kvar till plan 5. Rickards manuella kontroll på sim-datorn är gjord (2026-12-20).
 
+### Plan 3 är implementerad (2026-12-21)
+
+Plan 3 (#40, stänger även #32 och #26) har gjort Libraries till en enda lista: menysektionen kommer från paketets innehåll, aldrig från dess Library. Add sparar listan och skannar; Remove sparar listan och bygger om väggen från den senaste skanningen, utan ny skanning, och båda vägras medan MSFS körs. Första start och Settings visar samma lista och avsnittet "Linked from other folders"; Settings visar inte längre Packages-roten utan har About med version och databasfil.
+
+Rickards beslut 2026-12-20: en rad under "Linked from other folders" är länkmålets **överordnade mapp**; Remove **glömmer** det borttagna Libraryts paket och de kort de lämnar tomma; ett Library som **är, rymmer eller ligger i** Community eller Official **hoppas över helt** av skanningen. Bara junctions räknas i listan, inte symlänkar (Rickard, 2026-12-21: "Bara junctions"). På sim-datorn finns fyra symlänkar i Community (tre från SayIntentions och en från FSDT).
+
+En mapp som rymmer eller ligger i Community eller Official föreslås inte heller i listan, eftersom skanningen ändå hoppar över den (2026-12-21, från slutgranskningen).
+
+Kolumnen `library.sections` står kvar till plan 5 och skrivs tom. Kvar är Rickards manuella kontroll på sim-datorn.
+
 ## Komponenter och bedömd svårighet
 
 | Del | Svårighet | Anteckning |

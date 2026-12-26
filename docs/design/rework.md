@@ -173,11 +173,11 @@ One card per Package.
 
 ## 8. Start, storage and the CLI
 
-- One instance per signed-in user (`Local\` mutex). A second start brings the open window forward and exits [K ok, rule 102].
+- One instance per signed-in user (`Local\` event). A second start brings the open window forward and exits [K ok, rule 102].
 - One SQLite file for everything, `%LOCALAPPDATA%\ModernMsfsAddonManager\userdata.db`; `--data-dir <folder>` uses `<folder>\userdata.db` [R rule 110, K ok rule 105].
 - One schema version. When the cache tables change they are dropped and rebuilt by the next scan; a migration of user tables is built when one is needed [rule 107, simpler].
-- A file that cannot be opened, or is locked, shows the error; the app does not wait, repair or fall back to memory [rules 108, 109, simpler].
-- The rework starts over: an existing `userdata.db` from before the rework is replaced, with no migration [R 2026-12-08].
+- A file that cannot be opened, or is locked, shows the error; the app does not wait, repair or fall back to memory [rules 108, 109, simpler]. For a file that is damaged or not ours the error page offers to delete it and start over, and deletes nothing without a Yes [R 2026-12-26].
+- The rework starts over: an existing `userdata.db` from before the rework is replaced, with no migration [R 2026-12-08]. It is kept under the name `userdata.db.before-rework-<time>`.
 - No formal performance targets [rule 103, simpler].
 - The CLI keeps its commands (`status`, `scan`, `cards`, `export-content`) and uses the same Core rules as the app; it reads Community the way the app does, since nothing about Community is stored [rule 106, simpler; see Appendix A].
 
@@ -197,7 +197,7 @@ Five plans, in this order; each leaves an app that builds, passes its tests and 
 2. **Community, simpler** (#39): no Community snapshot and no self-check, three cases, taken names, broken links, one apply path, Library not found and unreadable Packages (5, 3.1, 3.2; rules 6, 7, 12, 59, 61–65, 70, 106).
 3. **Libraries** (#40): one list, first run (2.1, 2.2), Settings (2.6), "Linked from other folders", Remove without a scan. Closes #32 and #26.
 4. **Cards, wall and dialog** (#41): the simpler card model (4; rules 24–32, 36, 42), liveries of built-in aircraft, Duplicates (3.3), tabs, search, order, the GSX section and the profile line.
-5. **Storage** (#42): one schema version, start over, the simpler error handling, the `Local\` instance (8).
+5. **Storage** (#42, implemented, manual check pending): one schema version, start over, the simpler error handling, the `Local\` instance (8).
 
 Each plan ends with Rickard's manual check on the sim machine. Issue #29 (plan 5f) is closed by this spec. The map is its own issue after the rework, with its own mockups [R 2026-12-08]; rule 116 waits for it.
 

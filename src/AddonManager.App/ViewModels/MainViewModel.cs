@@ -22,7 +22,6 @@ public sealed partial class MainViewModel : ObservableObject
 
     private readonly IAppSession session;
     private readonly Action<Action> post;
-    private readonly string gsxFolder;
     private readonly DialogServices services;
     private readonly Dictionary<MenuSection, CardTab> rememberedTabs = [];
     private Board? lastBoard;
@@ -58,11 +57,10 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private CardDialogViewModel? cardDialog;
 
-    public MainViewModel(IAppSession session, Action<Action> post, string gsxFolder, DialogServices services)
+    public MainViewModel(IAppSession session, Action<Action> post, DialogServices services)
     {
         this.session = session;
         this.post = post;
-        this.gsxFolder = gsxFolder;
         this.services = services;
         session.Changed += OnSessionChanged;
         Apply(session.Current);
@@ -240,7 +238,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         CanRetry = view.CanRetry;
         ErrorText = view.Phase == SessionPhase.Ready ? null : view.Error;
-        sessionLines = BannerText.Lines(board?.Banner, view.Progress, view.Error, gsxFolder);
+        sessionLines = BannerText.Lines(view.Progress, view.Error);
         UpdateBanner();
         Phase = view.Phase;
         if (CardDialog is { } dialog && (view.Phase != SessionPhase.Ready || (boardChanged && !dialog.Update(lastBoard!))))

@@ -28,8 +28,7 @@ public static class BoardBuilder
             }
         }
 
-        var banner = MakeBanner(state, input);
-        return new Board(WithBuiltIns(Ordered(cards), banner, facts), banner);
+        return new Board(WithBuiltIns(Ordered(cards), facts));
     }
 
     private static List<PackageSummary> PackagesOf(IEnumerable<PackageKey> keys, IReadOnlyDictionary<PackageName, PackageSummary> summaries, IReadOnlyList<PackageSummary> profiles)
@@ -103,19 +102,15 @@ public static class BoardBuilder
                 _ => null,
             };
 
-    // Plan 4, D3: only a machine that has stored profiles on cards can have lost the folder.
-    private static Banner MakeBanner(UserState state, BoardInput input)
-        => new(!input.GsxFolderFound && state.Profiles.Any(p => p.Value.CardId is not null));
-
     /// <summary>
     /// Attaches Sim-managed content to the cards: an official Airport to every Scenery card with its ICAO code; a built-in aircraft
     /// to every Aircraft card holding one of its liveries. No card is ever created for them.
     /// </summary>
-    private static List<Card> WithBuiltIns(List<Card> cards, Banner banner, Facts facts)
+    private static List<Card> WithBuiltIns(List<Card> cards, Facts facts)
     {
         var parts = cards.Select(_ => new List<BuiltInPart>()).ToList();
         var designators = cards.Select(c => c.TypeDesignators.ToList()).ToList();
-        var board = new Board(cards, banner);
+        var board = new Board(cards);
 
         var airports = facts.SimManagedLinks().GroupBy(l => (l.Package.Path.ToUpperInvariant(), l.Code)).Select(g => g.First());
         foreach (var link in airports)

@@ -29,7 +29,7 @@ public sealed class GsxStatusTests
         var airport = At("EHAM", Profiles(w));
 
         Assert.Equal(GsxMark.Installed, airport.Status);
-        Assert.Equal([new PackageName("eham")], airport.Active);
+        Assert.Equal([new PackageName("eham")], airport.Profiles.Select(p => p.Name));
     }
 
     [Fact]
@@ -41,7 +41,7 @@ public sealed class GsxStatusTests
         var airport = At("EHAM", Profiles(w));
 
         Assert.Equal(GsxMark.Missing, airport.Status);
-        Assert.Empty(airport.Active);
+        Assert.Empty(airport.Profiles);
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public sealed class GsxStatusTests
         var airport = At("LDSP", Profiles(w));
 
         Assert.Equal(GsxMark.TwoProfiles, airport.Status);
-        Assert.Equal([new PackageName("ldsp-a"), new PackageName("ldsp-b")], airport.Active);
+        Assert.Equal([new PackageName("ldsp-a"), new PackageName("ldsp-b")], airport.Profiles.Select(p => p.Name));
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public sealed class GsxStatusTests
 
         Assert.Empty(profiles);
         Assert.Equal(GsxMark.Missing, airport.Status);
-        Assert.Empty(airport.Active);
+        Assert.Empty(airport.Profiles);
     }
 
     [Fact]

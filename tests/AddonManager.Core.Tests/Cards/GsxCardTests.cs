@@ -33,7 +33,7 @@ public sealed class GsxCardTests
         var card = OnlyCard(Wall(w));
 
         Assert.Equal(GsxMark.Installed, card.Gsx);
-        Assert.Equal([new PackageName("eham")], Assert.Single(card.GsxAirports).Active);
+        Assert.Equal([new PackageName("eham")], Assert.Single(card.GsxAirports).Profiles.Select(p => p.Name));
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public sealed class GsxCardTests
         var card = OnlyCard(Wall(w));
 
         Assert.Equal(GsxMark.TwoProfiles, card.Gsx);
-        Assert.Equal([new PackageName("lfpg-a"), new PackageName("lfpg-b")], Assert.Single(card.GsxAirports).Active);
+        Assert.Equal([new PackageName("lfpg-a"), new PackageName("lfpg-b")], Assert.Single(card.GsxAirports).Profiles.Select(p => p.Name));
     }
 
     [Fact]
@@ -121,7 +121,7 @@ public sealed class GsxCardTests
     }
 
     [Fact]
-    public void A_gsx_folder_that_cannot_be_read_shows_no_mark()
+    public void Without_a_gsx_folder_there_are_no_pills_and_the_cards_stay()
     {
         var w = NewWorld();
         w.Add(Scenery("eham-x", ["EHAM"]));
@@ -143,6 +143,5 @@ public sealed class GsxCardTests
             Assert.Equal(GsxMark.None, card.Gsx);
             Assert.Empty(card.GsxAirports);
         });
-        Assert.True(board.Banner.GsxFolderMissing);
     }
 }

@@ -11,4 +11,10 @@ public sealed record GsxProfile(PackageName Name, AirportCode Code, string Path)
 {
     /// <summary>The <c>creator</c> in the <c>[general]</c> section of the file (<see cref="Path"/>); null when there is none. Display only, never stored.</summary>
     public string? Creator { get; init; }
+
+    /// <summary>The <c>version</c> of the same section; as <see cref="Creator"/>.</summary>
+    public string? Version { get; init; }
+
+    /// <summary>The <c>scenario</c> of the same section, the scenery the profile is made for; as <see cref="Creator"/>.</summary>
+    public string? Scenario { get; init; }
 }

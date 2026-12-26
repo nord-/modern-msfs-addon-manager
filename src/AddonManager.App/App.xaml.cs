@@ -55,7 +55,7 @@ public partial class App : Application
             thumbnails.LoadAsync,
             PickImage,
             url => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }));
-        var main = new MainViewModel(session, post, AppPaths.GsxProfileFolder, services);
+        var main = new MainViewModel(session, post, services);
         var firstRun = new FirstRunViewModel(session, post, PickFolder);
         var settings = new SettingsViewModel(session, post, PickFolder);
 

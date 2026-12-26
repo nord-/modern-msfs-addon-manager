@@ -13,8 +13,12 @@ public sealed class GsxSectionViewModelTests
     private static CardPackage Profile(string name, string code, Presence presence = Presence.Found, bool removable = false)
         => Package(name) with { Kind = PackageKind.GsxProfile, Codes = [Code(code)], Presence = presence, Removable = removable };
 
+    private static PackageSummary Summary(string name) => new(
+        new PackageName(name), name, @"C:\GSX\" + name + ".ini", PackageSource.GsxFolder, Presence.Found, LockReason.GsxProfile, true,
+        Category.Scenery, null, null, null, [], [], null, null, [], [], []);
+
     private static GsxAirport Gsx(string code, string[] active)
-        => new(Code(code), GsxMark.None, [.. active.Select(a => new PackageName(a))], GsxStatus.SearchLink(Code(code)));
+        => new(Code(code), GsxMark.None, [.. active.Select(Summary)], GsxStatus.SearchLink(Code(code)));
 
     private static Card CardWith(long id, string name, string[] codes, CardPackage[] packages, params GsxAirport[] gsx)
         => Card(id, name, codes: codes) with { Packages = packages, GsxAirports = gsx };

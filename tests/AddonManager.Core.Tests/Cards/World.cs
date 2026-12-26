@@ -100,9 +100,18 @@ internal sealed class World
     /// <summary>Whether the GSX folder exists; false gives <c>BoardInput.GsxFolderFound</c> false.</summary>
     public bool GsxFolderFound { get; set; } = true;
 
-    /// <summary>A GSX profile file in the GSX folder.</summary>
-    public void Profile(string name, string code, string? creator = null)
-        => profiles.Add(new GsxProfile(new PackageName(name), Code(code), $@"C:\GSX\{name}.ini") { Creator = creator });
+    // Airports of the profiles below, known without a Package that would show as a built-in part.
+    private readonly HashSet<AirportCode> profileAirports = [];
+
+    /// <summary>A GSX profile file in the GSX folder. A 3-character code stays unknown unless the content names it.</summary>
+    public void Profile(string name, string code, string? creator = null, bool knownAirport = true)
+    {
+        profiles.Add(new GsxProfile(new PackageName(name), Code(code), $@"C:\GSX\{name}.ini") { Creator = creator });
+        if (knownAirport && code.Length != 3)
+        {
+            profileAirports.Add(Code(code));
+        }
+    }
 
     /// <summary>A profile file whose name yields no ICAO code.</summary>
     public void ProfileWithoutCode(string name)
@@ -152,9 +161,16 @@ internal sealed class World
         var index = new PackageIndex(copies.Where(c => !Hidden(c.Path) && Registered(c)), State.Libraries, unreachable, inaccessible);
         var community = CommunityClassifier.Classify(entries, index);
 
-        return new BoardInput(index, community, [.. contents], ContentAnalyzer.Analyze(contents), scanComplete)
+        var input = new BoardInput(index, community, [.. contents], ContentAnalyzer.Analyze(contents), scanComplete)
             .WithGsx(Gsx())
             .Reanalyze(State);
+        var airports = input.Analysis.Airports.ToDictionary();
+        foreach (var code in profileAirports)
+        {
+            airports.TryAdd(code, new Airport(code, null, null, false));
+        }
+
+        return input with { Analysis = input.Analysis with { Airports = airports } };
     }
 
     /// <summary>The GSX folder as one read of it would give it, so tests take the production path through <c>WithGsx</c>.</summary>

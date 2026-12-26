@@ -9,7 +9,7 @@ namespace AddonManager.Cli;
 /// <summary>Runs a scan and writes the content fixture. Writes only the scan cache and the explicit --out file.</summary>
 internal static class ExportContentCommand
 {
-    public const string Usage = "Usage: AddonManager.Cli export-content --out <file> [--library <path>[=sections]]";
+    public const string Usage = "Usage: AddonManager.Cli export-content --out <file> [--library <path>]";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {

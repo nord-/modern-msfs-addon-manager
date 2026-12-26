@@ -9,7 +9,7 @@ namespace AddonManager.Cli;
 /// <summary>Prints the card wall for this machine after a completed content scan. Writes only the scan cache: no user data is saved.</summary>
 internal static class CardsCommand
 {
-    public const string Usage = "Usage: AddonManager.Cli cards [--full] [--packages] [--library <path>[=sections]]"
+    public const string Usage = "Usage: AddonManager.Cli cards [--full] [--packages] [--library <path>]"
         + " (prints the card wall; writes only the cache tables of userdata.db."
         + " Only Packages with unreadable BGL files are re-read on every run.)";
 
@@ -48,7 +48,7 @@ internal static class CardsCommand
         var (outcome, state) = run;
         output.WriteLine("Libraries:");
         foreach (var library in state.Libraries)
-            output.WriteLine($"  {library.Path} [{string.Join(", ", library.Sections)}]");
+            output.WriteLine($"  {library.Path}");
 
         // The scan has completed (rule A5). Everything below changes the in-memory state only; it is never saved.
         // The board reads Community itself. The CLI writes no links, so a link the app would re-point at its next scan (a moved add-on)

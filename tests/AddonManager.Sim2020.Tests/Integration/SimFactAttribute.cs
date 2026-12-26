@@ -20,12 +20,11 @@ public sealed class SimFactAttribute : FactAttribute
 
     public static bool Enabled => Environment.GetEnvironmentVariable(EnvironmentVariable) == "1";
 
-    /// <summary>Libraries from MSFS_LIBRARIES: entries in the <c>--library</c> format separated by ';'. Invalid entries are skipped.</summary>
+    /// <summary>Libraries from MSFS_LIBRARIES: entries in the <c>--library</c> format separated by ';'.</summary>
     public static List<LibraryRoot> EnvironmentLibraries()
         => (Environment.GetEnvironmentVariable(LibrariesVariable) ?? "")
             .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(e => LibraryArgument.TryParse(e, out var library, out _) ? library : null)
-            .OfType<LibraryRoot>()
+            .Select(e => new LibraryRoot(e))
             .ToList();
 
     private static bool HasStoredLibraries()

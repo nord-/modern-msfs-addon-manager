@@ -8,8 +8,8 @@ public class FirstRunScenarioTests
 {
     private static readonly LibraryRoot[] Libraries =
     [
-        new(@"C:\Sim\Addons", LibraryRoot.AllSections), new(@"C:\Sim\FSDT Addon Manager\MSFS", LibraryRoot.AllSections),
-        new(@"C:\Sim\Neofly\addons", LibraryRoot.AllSections), new(@"C:\Sim\Orbx Library\msfs", LibraryRoot.AllSections),
+        new(@"C:\Sim\Addons"), new(@"C:\Sim\FSDT Addon Manager\MSFS"),
+        new(@"C:\Sim\Neofly\addons"), new(@"C:\Sim\Orbx Library\msfs"),
     ];
 
     private readonly (IReadOnlyList<CommunityEntryInfo> Community, IReadOnlyList<PackageCopy> Packages) f

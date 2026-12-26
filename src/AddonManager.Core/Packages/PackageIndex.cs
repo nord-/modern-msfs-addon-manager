@@ -68,9 +68,6 @@ public sealed class PackageIndex
     /// <summary>The innermost registered Library containing <paramref name="path"/>, whether or not the path is indexed.</summary>
     public LibraryRoot? LibraryOf(string path) => LibraryRoots.Innermost(Libraries, path);
 
-    /// <summary>The sorted union of the sections of every registered Library containing <paramref name="path"/>.</summary>
-    public IReadOnlyList<Category> SectionsOf(string path) => LibraryRoots.SectionsOf(Libraries, path);
-
     private static int Depth(LibraryRoot library) => PathNormalizer.Normalize(library.Path).Length;
 
     // The rank follows every Library that holds the copy, not the innermost one, so registering a nested Library never reorders copies.

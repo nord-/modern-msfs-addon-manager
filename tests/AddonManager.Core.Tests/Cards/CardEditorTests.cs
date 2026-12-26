@@ -10,10 +10,10 @@ public sealed class CardEditorTests
 {
     private const string LibPath = @"C:\Sim\Addons";
 
-    private static World NewWorld(params Category[] sections)
+    private static World NewWorld()
     {
         var w = new World();
-        w.Library(LibPath, sections);
+        w.Library(LibPath);
         return w;
     }
 

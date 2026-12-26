@@ -656,7 +656,7 @@ public sealed class CardDialogViewModelTests
     [Fact]
     public void Locked_rows_are_dimmed()
     {
-        var vm = Dialog(new FakeSession(), CardOf(1, "A", With("a"), With("held") with { Lock = LockReason.NotInRegisteredLibrary }));
+        var vm = Dialog(new FakeSession(), CardOf(1, "A", With("a"), With("held") with { Lock = LockReason.GsxProfile }));
 
         Assert.False(vm.Rows[0].Dimmed);
         Assert.True(vm.Rows[1].Dimmed);

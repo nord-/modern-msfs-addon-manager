@@ -23,8 +23,8 @@ public class PackageIndexTests
         Assert.Single(index.Names);
     }
 
-    private static readonly LibraryRoot Outer = new(@"C:\Sim\Addons", [Category.Other]);
-    private static readonly LibraryRoot Inner = new(@"C:\Sim\Addons\Scenery", [Category.Scenery]);
+    private static readonly LibraryRoot Outer = new(@"C:\Sim\Addons");
+    private static readonly LibraryRoot Inner = new(@"C:\Sim\Addons\Scenery");
 
     [Fact]
     public void A_copy_seen_through_two_libraries_belongs_to_the_innermost()
@@ -34,16 +34,6 @@ public class PackageIndexTests
 
         Assert.Equal(Inner, index.FindByPath(path)!.Library);
         Assert.Single(index.CopiesOf(new("esgg")));
-    }
-
-    [Fact]
-    public void Sections_of_a_path_are_the_union_over_containing_libraries()
-    {
-        var index = new PackageIndex([], [Outer, Inner]);
-
-        Assert.Equal([Category.Scenery, Category.Other], index.SectionsOf(@"C:\Sim\Addons\Scenery\esgg"));
-        Assert.Equal([Category.Other], index.SectionsOf(@"C:\Sim\Addons\x"));
-        Assert.Empty(index.SectionsOf(@"D:\y"));
     }
 
     [Fact]
@@ -76,7 +66,7 @@ public class PackageIndexTests
     [Fact]
     public void An_inaccessible_folder_is_answered_separately_from_an_unreachable_library()
     {
-        var unplugged = new LibraryRoot(@"E:\Addons", LibraryRoot.AllSections);
+        var unplugged = new LibraryRoot(@"E:\Addons");
         var index = new PackageIndex([], [SimAddons, unplugged], [unplugged], [@"C:\Sim\Addons\Locked"]);
 
         Assert.Equal([@"C:\Sim\Addons\Locked"], index.Inaccessible);
@@ -91,13 +81,13 @@ public class PackageIndexTests
     [Fact]
     public void Library_root_equality_uses_the_normalised_path_only()
     {
-        Assert.Equal(new LibraryRoot(@"C:\Sim\Addons", LibraryRoot.AllSections), new LibraryRoot(@"c:\sim\addons\", [Category.Aircraft]));
-        Assert.Equal(new LibraryRoot(@"C:\Sim\Addons", LibraryRoot.AllSections).GetHashCode(), new LibraryRoot(@"c:\sim\addons\", LibraryRoot.AllSections).GetHashCode());
+        Assert.Equal(new LibraryRoot(@"C:\Sim\Addons"), new LibraryRoot(@"c:\sim\addons\"));
+        Assert.Equal(new LibraryRoot(@"C:\Sim\Addons").GetHashCode(), new LibraryRoot(@"c:\sim\addons\").GetHashCode());
     }
 
-    private static readonly LibraryRoot RankOuter = new(@"C:\Sim", LibraryRoot.AllSections);
-    private static readonly LibraryRoot RankLib = new(@"C:\Lib", LibraryRoot.AllSections);
-    private static readonly LibraryRoot RankInner = new(@"C:\Sim\Inner", LibraryRoot.AllSections);
+    private static readonly LibraryRoot RankOuter = new(@"C:\Sim");
+    private static readonly LibraryRoot RankLib = new(@"C:\Lib");
+    private static readonly LibraryRoot RankInner = new(@"C:\Sim\Inner");
 
     // The copies of "x" as discovery builds them: each carries the innermost registered Library that holds it.
     private static IReadOnlyList<PackageCopy> RankedCopies(params LibraryRoot[] libraries)

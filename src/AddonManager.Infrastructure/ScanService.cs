@@ -13,10 +13,7 @@ namespace AddonManager.Infrastructure;
 /// </summary>
 public sealed class ScanService(IPackageContentReader reader, IScanCache cache, string communityPath, ISimManagedPackages simManaged, string? gsxFolder = null) : IDisposable
 {
-    /// <param name="CardedPaths">The memo paths of the Packages that are on a card.</param>
-    private sealed record Snapshot(IReadOnlyList<LibraryRoot> Libraries, IReadOnlyList<string> CardedPaths);
-
-    private sealed record Request(bool Full, Snapshot Snapshot, ScanCallbacks Callbacks)
+    private sealed record Request(bool Full, IReadOnlyList<LibraryRoot> Libraries, ScanCallbacks Callbacks)
     {
         public TaskCompletionSource<ScanOutcome> Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
@@ -43,10 +40,7 @@ public sealed class ScanService(IPackageContentReader reader, IScanCache cache, 
 
             if (current is null)
             {
-                var snapshot = new Snapshot(
-                    [.. state.Libraries],
-                    [.. state.Packages.Values.Where(p => p.CardId is not null && p.Memo is not null).Select(p => p.Memo!.Path)]);
-                StartRun(new Request(full, snapshot, callbacks ?? NoCallbacks));
+                StartRun(new Request(full, [.. state.Libraries], callbacks ?? NoCallbacks));
             }
 
             task = current!.Completion.Task;
@@ -115,7 +109,7 @@ public sealed class ScanService(IPackageContentReader reader, IScanCache cache, 
     private ScanOutcome Run(Request request, CancellationToken cancellationToken)
     {
         var watch = Stopwatch.StartNew();
-        var (libraries, cardedPaths) = request.Snapshot;
+        var libraries = request.Libraries;
         var callbacks = request.Callbacks;
 
         // The only cache read of the run: the scan uses these rows.
@@ -127,8 +121,7 @@ public sealed class ScanService(IPackageContentReader reader, IScanCache cache, 
         var community = CommunityClassifier.Classify(new CommunityReader(communityPath).Read(), index);
         var targets = ScanTargetCollector.Collect(community, communityPath, index, simManaged);
         var discovery = new DiscoveryOutcome(
-            index, community, targets,
-            PresentOutside(cardedPaths, libraries, cancellationToken), discovered.Inaccessible);
+            index, community, targets, discovered.Inaccessible);
         callbacks.OnDiscovered?.Invoke(discovery);
 
         // A Package is read only when it is new or changed (spec 3.2); the scanner also re-reads one with unreadable BGL files.
@@ -139,20 +132,5 @@ public sealed class ScanService(IPackageContentReader reader, IScanCache cache, 
         // Read last, so a profile copied while the run was scanning is seen by the next run's board and not lost between two reads (plan 4, D2).
         var gsx = gsxFolder is null ? GsxFolderContent.Missing : GsxFolderReader.Read(gsxFolder);
         return new ScanOutcome(discovery, content, analysis, watch.Elapsed) { Gsx = gsx };
-    }
-
-    // Paths under any registered Library (also an offline one) are the Library's business; the rest are checked on disk.
-    private static SortedSet<string> PresentOutside(IReadOnlyList<string> cardedPaths, IReadOnlyList<LibraryRoot> libraries, CancellationToken cancellationToken)
-    {
-        var present = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var path in cardedPaths)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var normalised = PathNormalizer.Normalize(path);
-            if (!libraries.Any(l => PathNormalizer.IsUnder(normalised, l.Path)) && Directory.Exists(normalised))
-                present.Add(normalised);
-        }
-
-        return present;
     }
 }

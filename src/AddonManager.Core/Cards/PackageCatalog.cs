@@ -120,12 +120,8 @@ public static class PackageCatalog
                 return Make(name, memo.Path, memo.Source, Presence.NotFound, LockReason.None, null, null, memo, copyPaths);
             }
 
-            // No registered Library holds it: it is still there (off and locked) when the folder exists, or when the input has no list of present folders
-            // (a test input; every board from a completed run has one); else it is gone, since the app can't tell an unplugged drive outside the Libraries from a deleted folder (spec 6.1).
-            var present = input.PresentOutsideLibraries is not { } outside || outside.Contains(PathNormalizer.Normalize(memo.Path));
-            return present
-                ? Make(name, memo.Path, memo.Source, Presence.Found, LockReason.NotInRegisteredLibrary, Content(memo.Path), null, memo, copyPaths)
-                : Make(name, memo.Path, memo.Source, Presence.NotFound, LockReason.None, null, null, memo, copyPaths);
+            // No registered Library holds it: it gets no summary, so Settlement forgets it.
+            return null;
         }
 
         private PackageContent? Content(string? path) => path is null ? null : contentByPath.GetValueOrDefault(PathNormalizer.Normalize(path));
@@ -150,12 +146,6 @@ public static class PackageCatalog
             // The section follows the content type at every read; nothing about it is stored (spec 3.2). A Not found Package uses the remembered content type.
             var section = CategoryRules.Final(manifest?.ContentType ?? remembered?.ContentType);
 
-            // Every copy's Libraries decide eligibility; with no indexed copy, the memo's Libraries do.
-            IEnumerable<string> libraryPaths = copyPaths.Count > 0 ? copyPaths : [memo?.Path ?? path];
-            IReadOnlyList<Category> librarySections = onLibrary
-                ? [.. libraryPaths.SelectMany(p => LibraryRoots.SectionsOf(state.Libraries, p)).Distinct().Order()]
-                : [];
-
             // What the card makes of the remembered ICAO codes is what it makes of a found Package's own: its manual codes are added, its removed ones dropped.
             IReadOnlyList<AirportCode> ownCodes = content is not null ? ownCodesByPath.GetValueOrDefault(PathNormalizer.Normalize(content.Path)) ?? [] : remembered?.Codes ?? [];
             IReadOnlyList<AirportCode> codes = content is not null
@@ -179,7 +169,6 @@ public static class PackageCatalog
                 content is not null ? input.Analysis.Aircraft.ContainersOf(content) : remembered?.Containers ?? [],
                 content is not null ? input.Analysis.Aircraft.RoleOf(content) : remembered?.Role ?? AircraftRole.None,
                 onLibrary ? LibraryRoots.Innermost(state.Libraries, path) : null,
-                librarySections,
                 copyPaths,
                 content is not null ? RecordsOf([.. codes.Union(ownCodes).OrderBy(c => c.Value, StringComparer.Ordinal)]) : remembered?.Airports ?? [],
                 content is not null ? DesignatorsOf(content) : remembered?.TypeDesignators ?? [])

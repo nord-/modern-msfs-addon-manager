@@ -77,7 +77,7 @@ public sealed class SqliteUserStateStoreTests : IDisposable
     {
         var state = new UserState
         {
-            Libraries = [new LibraryRoot(@"C:\Sim\B", [Category.Scenery, Category.Aircraft]), new LibraryRoot(@"C:\Sim\A", [Category.Other])],
+            Libraries = [new LibraryRoot(@"C:\Sim\B"), new LibraryRoot(@"C:\Sim\A")],
             NextCardId = 9,
             PackagesRoot = @"C:\Packages",
         };
@@ -96,7 +96,6 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         var loaded = store.Load();
 
         Assert.Equal(["C:\\Sim\\B", "C:\\Sim\\A"], loaded.Libraries.Select(l => l.Path));
-        Assert.Equal([Category.Scenery, Category.Aircraft], loaded.Libraries[0].Sections);
         Assert.Equal(9, loaded.NextCardId);
         Assert.Equal(@"C:\Packages", loaded.PackagesRoot);
         var c = loaded.FindCard(4)!;
@@ -224,7 +223,7 @@ public sealed class SqliteUserStateStoreTests : IDisposable
     [Fact]
     public void A_new_cache_version_leaves_the_user_tables_untouched()
     {
-        var state = new UserState { Libraries = [new LibraryRoot(@"C:\L", [Category.Scenery])] };
+        var state = new UserState { Libraries = [new LibraryRoot(@"C:\L")] };
         state.Packages[new("p")] = new PackageState { Memo = Memo() };
         store.Save(state);
         db.Dispose();
@@ -256,7 +255,6 @@ public sealed class SqliteUserStateStoreTests : IDisposable
 
     [Theory]
     [InlineData("INSERT INTO card(id, section, tab, created) VALUES (1, 'Bogus', 'Airports', '2026-10-01T12:00:00.0000000+00:00')")]
-    [InlineData("INSERT INTO library(position, path, sections) VALUES (0, 'C:\\L', '')")]
     [InlineData("INSERT INTO package(kind, name_key, name, is_on, memo) VALUES ('Folder', 'P', 'p', 1, '{ broken')")]
     [InlineData("INSERT INTO package(kind, name_key, name, is_on) VALUES ('Weird', 'P', 'p', 1)")]
     public void A_user_row_that_cannot_be_read_stops_the_load_naming_the_file(string sql)
@@ -337,13 +335,19 @@ public sealed class SqliteUserStateStoreTests : IDisposable
     }
 
     [Fact]
-    public void A_library_section_item_that_is_empty_is_damage_and_duplicates_collapse()
+    public void Libraries_round_trip_as_paths_in_order()
     {
-        Raw(@"INSERT INTO library(position, path, sections) VALUES (0, 'C:\L', 'Scenery,Scenery,Aircraft')");
-        Assert.Equal([Category.Scenery, Category.Aircraft], store.Load().Libraries.Single().Sections);
+        store.Save(new UserState { Libraries = [new LibraryRoot(@"D:\B"), new LibraryRoot(@"D:\A")] });
 
-        Raw("UPDATE library SET sections = 'Scenery,,Aircraft'");
-        Assert.Throws<UserDataDamagedException>(() => store.Load());
+        Assert.Equal([@"D:\B", @"D:\A"], store.Load().Libraries.Select(l => l.Path));
+    }
+
+    [Fact]
+    public void A_library_row_from_before_plan_3_loads_as_one_library()
+    {
+        Raw(@"INSERT INTO library(position, path, sections) VALUES (0, 'D:\Lib', 'Aircraft,Scenery')");
+
+        Assert.Equal(new LibraryRoot(@"D:\Lib"), Assert.Single(store.Load().Libraries));
     }
 
     [Fact]

@@ -10,10 +10,10 @@ public sealed class PackageCatalogTests
 {
     private const string SimAddons = @"C:\Sim\Addons";
 
-    private static World WorldWithLibrary(params Category[] sections)
+    private static World WorldWithLibrary()
     {
         var w = new World();
-        w.Library(SimAddons, sections);
+        w.Library(SimAddons);
         return w;
     }
 
@@ -29,7 +29,7 @@ public sealed class PackageCatalogTests
     [Fact]
     public void A_library_package_with_content_is_found_with_its_facts()
     {
-        var w = WorldWithLibrary(Category.Scenery);
+        var w = WorldWithLibrary();
         w.Add(Scenery("eham-x", ["EHAM"]));
 
         var s = Of(Packages(w), "eham-x");
@@ -39,9 +39,8 @@ public sealed class PackageCatalogTests
         Assert.Equal(LockReason.None, s.Lock);
         Assert.Equal(Category.Scenery, s.Section);
         Assert.Equal([Code("EHAM")], s.Codes);
-        Assert.Equal([Category.Scenery], s.LibrarySections);
         Assert.True(s.HasContent);
-        Assert.Equal(new LibraryRoot(SimAddons, LibraryRoot.AllSections), s.Library);
+        Assert.Equal(new LibraryRoot(SimAddons), s.Library);
         Assert.Equal([Path.Combine(SimAddons, "eham-x")], s.Copies);
     }
 
@@ -50,7 +49,7 @@ public sealed class PackageCatalogTests
     {
         var w = new World();
         w.Library(SimAddons);
-        var inner = w.Library(Path.Combine(SimAddons, "Scenery"), Category.Scenery);
+        var inner = w.Library(Path.Combine(SimAddons, "Scenery"));
         w.Add(Scenery("eham-x", ["EHAM"]), library: inner);
 
         Assert.Equal(inner, Of(Packages(w), "eham-x").Library);
@@ -82,7 +81,7 @@ public sealed class PackageCatalogTests
     [Fact]
     public void A_vanished_package_is_not_found_with_its_remembered_facts()
     {
-        var w = WorldWithLibrary(Category.Scenery);
+        var w = WorldWithLibrary();
         w.Add(Scenery("eham-x", ["EHAM"], title: "Schiphol"));
         Place(w, "eham-x");
         Assert.True(Remember(w));
@@ -95,7 +94,6 @@ public sealed class PackageCatalogTests
         Assert.Equal("Schiphol", s.DisplayName);
         Assert.Equal(Category.Scenery, s.Section);
         Assert.Equal([Code("EHAM")], s.Codes);
-        Assert.Equal([Category.Scenery], s.LibrarySections);
         Assert.Equal(Path.Combine(SimAddons, "eham-x"), s.Path);
     }
 
@@ -105,6 +103,20 @@ public sealed class PackageCatalogTests
         var w = WorldWithLibrary();
         w.Add(Scenery("x"));
         Remember(w);
+
+        w.Without("x");
+        w.State.Libraries.Clear();
+
+        Assert.Empty(Packages(w));
+    }
+
+    [Fact]
+    public void A_memo_under_no_library_gives_no_summary()
+    {
+        var w = WorldWithLibrary();
+        w.Add(Scenery("x"));
+        Remember(w);
+        Place(w, "x");
 
         w.Without("x");
         w.State.Libraries.Clear();
@@ -131,16 +143,17 @@ public sealed class PackageCatalogTests
     }
 
     [Fact]
-    public void Library_sections_come_from_the_current_state()
+    public void A_library_package_of_any_section_is_eligible()
     {
-        var w = WorldWithLibrary(Category.Scenery);
-        w.Add(Scenery("x"));
-        var input = w.Input();
+        var w = new World();
+        w.Library(SimAddons);
+        w.Add(Build("ac-x", "AIRCRAFT"));
+        w.Add(Build("misc-x", "MISC"));
 
-        w.State.Libraries[0] = new LibraryRoot(SimAddons, [Category.Aircraft, Category.Scenery]);
-        var s = Of(PackageCatalog.Build(w.State, input), "x");
+        var packages = Packages(w);
 
-        Assert.Equal([Category.Scenery, Category.Aircraft], s.LibrarySections);
+        Assert.True(Of(packages, "ac-x").IsEligible);
+        Assert.True(Of(packages, "misc-x").IsEligible);
     }
 
     [Fact]
@@ -205,7 +218,7 @@ public sealed class PackageCatalogTests
     [Fact]
     public void The_memo_keeps_the_packages_own_icao_codes_whatever_the_card_says()
     {
-        var w = WorldWithLibrary(Category.Scenery);
+        var w = WorldWithLibrary();
         w.Add(Scenery("x", fullRecords: [Rec("EHAM", "Schiphol"), Rec("EHLE", "Lelystad")]));
         var card = w.Group(Category.Scenery, CardTab.Landscapes, "x");
         card.AddCode(Code("EHAM"));
@@ -229,7 +242,7 @@ public sealed class PackageCatalogTests
     public void A_carded_package_that_is_gone_is_not_found()
     {
         var w = new World();
-        w.Library(@"D:\Lib", Category.Scenery);
+        w.Library(@"D:\Lib");
         w.State.Packages[new PackageName("foo")] = new PackageState { Memo = MemoAt(@"D:\Lib\foo") };
         w.Group(Category.Scenery, CardTab.Landscapes, "foo");
 
@@ -244,8 +257,8 @@ public sealed class PackageCatalogTests
     public void The_package_uses_the_copy_community_links_to()
     {
         var w = new World();
-        var a = w.Library(@"D:\A", Category.Scenery);
-        var b = w.Library(@"D:\B", Category.Scenery);
+        var a = w.Library(@"D:\A");
+        var b = w.Library(@"D:\B");
         w.Add(Scenery("foo"), library: a);
         var onB = w.Add(Scenery("foo"), library: b);
         w.LinkTo("foo", onB.Path);
@@ -262,7 +275,7 @@ public sealed class PackageCatalogTests
     public void A_carded_package_in_an_inaccessible_folder_is_not_found()
     {
         var w = new World();
-        w.Library(SimAddons, Category.Scenery);
+        w.Library(SimAddons);
         var locked = Path.Combine(SimAddons, "Locked");
         w.State.Packages[new PackageName("x")] = new PackageState { Memo = MemoAt(Path.Combine(locked, "x")) };
         w.Group(Category.Scenery, CardTab.Landscapes, "x");

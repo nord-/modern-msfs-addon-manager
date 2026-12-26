@@ -43,7 +43,7 @@ public static class Settlement
     }
 
     /// <summary>
-    /// Forgets every Package that is on no card and has no summary, unless its memo sits on an unreachable Library or
+    /// Forgets every Package that has no summary, and the card it leaves empty, unless its memo sits on an unreachable Library or
     /// in a folder discovery could not read: those may come back.
     /// </summary>
     private static bool Forget(UserState state, BoardInput input, IReadOnlyDictionary<PackageName, PackageSummary> summaries)
@@ -55,7 +55,7 @@ public static class Settlement
         foreach (var (name, package) in state.Packages.ToList())
         {
             var key = PackageKey.Folder(name);
-            if (state.CardOf(key) is not null || summaries.ContainsKey(name) || MayReturn(package.Memo?.Path))
+            if (summaries.ContainsKey(name) || MayReturn(package.Memo?.Path))
             {
                 continue;
             }
@@ -99,6 +99,6 @@ public static class Settlement
            && s.Source != PackageSource.SimManaged
            && s.HasContent
            && input.IsSettled(s.Path)
-           && s.IsEligible(s.Section)
+           && s.IsEligible
            && state.CardOf(PackageKey.Folder(s.Name)) is null;
 }

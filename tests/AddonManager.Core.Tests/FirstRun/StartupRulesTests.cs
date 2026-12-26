@@ -14,7 +14,7 @@ public class StartupRulesTests
     public void A_library_is_not_first_run()
     {
         var state = new UserState();
-        state.Libraries.Add(new LibraryRoot(@"C:\Sim\Addons", LibraryRoot.AllSections));
+        state.Libraries.Add(new LibraryRoot(@"C:\Sim\Addons"));
 
         Assert.False(StartupRules.IsFirstRun(state));
     }

@@ -10,10 +10,10 @@ public sealed class SettlementTests
 {
     private const string Addons = @"C:\Sim\Addons";
 
-    private static World NewWorld(params Category[] sections)
+    private static World NewWorld()
     {
         var w = new World();
-        w.Library(Addons, sections);
+        w.Library(Addons);
         return w;
     }
 
@@ -86,7 +86,7 @@ public sealed class SettlementTests
     [Fact]
     public void A_package_without_a_card_read_with_an_error_gets_no_card_when_its_section_is_registered()
     {
-        var w = NewWorld(Category.Scenery);
+        var w = NewWorld();
         w.Add(Scenery("a", ["EHAM"]));
         w.State.Packages[Name("a")] = new PackageState();
         var input = w.Input() with { Failed = Paths(Path.Combine(Addons, "a")) };
@@ -95,50 +95,6 @@ public sealed class SettlementTests
 
         Assert.Empty(w.State.Cards);
         Assert.Null(w.State.CardOf(Key("a")));
-    }
-
-    [Fact]
-    public void Only_packages_in_a_library_registered_for_their_section_get_cards()
-    {
-        var w = NewWorld(Category.Other);
-        w.Add(Scenery("a", ["EHAM"]));
-        w.Add(Build("misc", "MISC"));
-
-        Settlement.Apply(w.State, w.Input(), World.Now);
-
-        Assert.Null(w.State.CardOf(Key("a")));
-        Assert.NotNull(w.State.CardOf(Key("misc")));
-        Assert.DoesNotContain(BoardBuilder.Build(w.State, w.Input()).Cards, c => c.Packages.Any(p => p.Name == Name("a")));
-    }
-
-    [Fact]
-    public void A_duplicate_copy_in_a_scenery_library_makes_the_package_eligible()
-    {
-        var w = NewWorld(Category.Other);
-        var scenery = w.Library(@"C:\Sim\Scenery Library", Category.Scenery);
-        w.Add(Scenery("dup", ["EHAM"]));
-        w.Add(Scenery("dup", ["EHAM"]), library: scenery);
-
-        Settlement.Apply(w.State, w.Input(), World.Now);
-
-        Assert.NotNull(w.State.CardOf(Key("dup")));
-    }
-
-    [Fact]
-    public void Registering_a_section_later_groups_the_packages_it_makes_eligible_among_themselves()
-    {
-        var w = NewWorld(Category.Other);
-        w.Add(Scenery("eham-a", ["EHAM"]));
-        w.Add(Scenery("eham-b", ["EHAM"]));
-        Settlement.Apply(w.State, w.Input(), World.Now);
-        Assert.Empty(w.State.Cards);
-
-        w.State.Libraries[0] = w.State.Libraries[0] with { Sections = [Category.Other, Category.Scenery] };
-        Settlement.Apply(w.State, w.Input(), World.Now);
-
-        var card = Assert.Single(w.State.Cards);
-        Assert.Equal([Code("EHAM")], card.Codes);
-        Assert.Equal([Key("eham-a"), Key("eham-b")], w.State.PackagesOn(card.Id));
     }
 
     [Fact]
@@ -179,6 +135,34 @@ public sealed class SettlementTests
         Settlement.Apply(w.State, input, World.Now);
 
         Assert.Equal(path, w.State.Packages[Name("x")].Memo!.Path);
+    }
+
+    [Fact]
+    public void A_package_last_seen_under_no_library_is_forgotten_with_its_empty_card()
+    {
+        var w = NewWorld();
+        var card = w.State.NewCard(Category.Scenery, CardTab.Landscapes, [], World.Now);
+        w.State.Packages[Name("a")] = new PackageState { CardId = card.Id, Memo = MemoAt(@"D:\Removed\a") };
+
+        Assert.True(Settlement.Apply(w.State, w.Input(), World.Now));
+
+        Assert.False(w.State.Packages.ContainsKey(Name("a")));
+        Assert.Null(w.State.FindCard(card.Id));
+    }
+
+    [Fact]
+    public void A_carded_package_under_an_unreachable_library_stays_not_found()
+    {
+        var w = NewWorld();
+        w.Unreachable(w.State.Libraries[0]);
+        var card = w.State.NewCard(Category.Scenery, CardTab.Landscapes, [], World.Now);
+        w.State.Packages[Name("a")] = new PackageState { CardId = card.Id, Memo = MemoAt(Path.Combine(Addons, "a")) };
+
+        Settlement.Apply(w.State, w.Input(), World.Now);
+
+        Assert.True(w.State.Packages.ContainsKey(Name("a")));
+        var package = Assert.Single(Assert.Single(BoardBuilder.Build(w.State, w.Input()).Cards).Packages);
+        Assert.Equal(Presence.NotFound, package.Presence);
     }
 
     [Fact]

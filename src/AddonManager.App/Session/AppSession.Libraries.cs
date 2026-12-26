@@ -1,5 +1,3 @@
-using AddonManager.Core.Content;
-using AddonManager.Core.FirstRun;
 using AddonManager.Core.Packages;
 using AddonManager.Core.State;
 using AddonManager.Infrastructure;
@@ -10,14 +8,11 @@ public sealed partial class AppSession
 {
     public string? LibraryRefusal(string folder)
     {
-        if (Paths is not { } paths)
+        if (Paths is null)
             return null;
 
         try
         {
-            if (FirstRunLibraries.Refusal(folder, paths.CommunityPath, paths.PackagesPath) is { } refusal)
-                return refusal;
-
             using var entries = Directory.EnumerateFileSystemEntries(folder).GetEnumerator();
             entries.MoveNext();
             return null;
@@ -28,22 +23,22 @@ public sealed partial class AppSession
         }
     }
 
-    public Task<string?> AddLibraryAsync(string path, Category section) => Task.Run(() =>
+    public Task<string?> AddLibraryAsync(string path) => Task.Run(() =>
     {
         if (disposed || !IsReady)
             return null;
         // A folder that is already listed is ignored even when its drive or share is down, so the readability check is not made for it.
-        if (Current.Libraries.Any(l => PathNormalizer.AreEqual(l.Path, path) && l.IsRegisteredFor(section)))
+        if (Current.Libraries.Any(l => PathNormalizer.AreEqual(l.Path, path)))
             return null;
         // Made before the lock: the check can block for a long time on a share that is down.
         if (LibraryRefusal(path) is { } refusal)
             return refusal;
 
-        return EditLibraries(editor => editor.RegisterLibrary(State, path, section));
+        return EditLibraries(editor => editor.Add(State, path));
     });
 
-    public Task<string?> RemoveLibraryAsync(string path, Category section)
-        => Task.Run(() => disposed ? null : EditLibraries(editor => editor.UnregisterLibrary(State, path, section)));
+    public Task<string?> RemoveLibraryAsync(string path)
+        => Task.Run(() => disposed ? null : EditLibraries(editor => editor.Remove(State, path)));
 
     /// <summary>
     /// Saves a change of the Library list and requests a run, which does the rest at its discovery and completion and shows Scanning until

@@ -1,6 +1,5 @@
 using AddonManager.App.Session;
 using AddonManager.App.ViewModels;
-using AddonManager.Core.Content;
 
 namespace AddonManager.App.Tests.ViewModels;
 
@@ -13,36 +12,18 @@ public sealed class FirstRunViewModelTests
         => new(session, post ?? (a => a()), () => picked);
 
     [Fact]
-    public async Task The_same_folder_in_two_sections_is_one_library()
+    public async Task The_same_folder_added_twice_is_one_library()
     {
         var vm = Create();
         picked = @"D:\Addons\";
-        await vm.AddSceneryCommand.ExecuteAsync(null);
-        await vm.AddAircraftCommand.ExecuteAsync(null);
+        await vm.AddCommand.ExecuteAsync(null);
         picked = @"D:\Addons";
-        await vm.AddSceneryCommand.ExecuteAsync(null);
+        await vm.AddCommand.ExecuteAsync(null);
 
-        Assert.Single(vm.Scenery);
+        Assert.Single(vm.Libraries);
         await vm.StartCommand.ExecuteAsync(null);
 
-        var library = Assert.Single(session.Completed!);
-        Assert.Equal([Category.Scenery, Category.Aircraft], library.Sections);
-    }
-
-    [Fact]
-    public async Task A_community_folder_is_refused_with_its_reason()
-    {
-        var vm = Create();
-        picked = @"C:\Sim\Packages\Community\x";
-        await vm.AddOtherCommand.ExecuteAsync(null);
-
-        Assert.Empty(vm.Other);
-        Assert.NotNull(vm.LibraryRefusal);
-        Assert.Contains("Community", vm.LibraryRefusal);
-
-        picked = @"D:\Addons";
-        await vm.AddOtherCommand.ExecuteAsync(null);
-        Assert.Null(vm.LibraryRefusal);
+        Assert.Single(session.Completed!);
     }
 
     [Fact]
@@ -52,9 +33,9 @@ public sealed class FirstRunViewModelTests
         picked = @"\\nas\gone";
         session.Refuse = f => $"The folder can't be read: {f}";
 
-        await vm.AddSceneryCommand.ExecuteAsync(null);
+        await vm.AddCommand.ExecuteAsync(null);
 
-        Assert.Empty(vm.Scenery);
+        Assert.Empty(vm.Libraries);
         Assert.Equal(@"The folder can't be read: \\nas\gone", vm.LibraryRefusal);
     }
 
@@ -63,35 +44,35 @@ public sealed class FirstRunViewModelTests
     {
         var vm = Create();
         picked = @"D:\Addons";
-        await vm.AddSceneryCommand.ExecuteAsync(null);
+        await vm.AddCommand.ExecuteAsync(null);
         Assert.True(vm.StartCommand.CanExecute(null));
         var release = new TaskCompletionSource();
         session.Refuse = _ => { release.Task.Wait(); return null; };
         picked = @"E:\Slow";
 
-        var add = vm.AddAircraftCommand.ExecuteAsync(null);
+        var add = vm.AddCommand.ExecuteAsync(null);
 
         Assert.False(vm.StartCommand.CanExecute(null));
         release.SetResult();
         await add;
         Assert.True(vm.StartCommand.CanExecute(null));
-        Assert.Single(vm.Aircraft);
+        Assert.Equal([@"D:\Addons", @"E:\Slow"], vm.Libraries);
     }
 
     [Fact]
-    public async Task A_folder_already_in_the_section_is_not_checked_again()
+    public async Task A_folder_already_listed_is_not_checked_again()
     {
         var vm = Create();
         picked = @"D:\Addons";
-        await vm.AddSceneryCommand.ExecuteAsync(null);
+        await vm.AddCommand.ExecuteAsync(null);
         var checks = 0;
         session.Refuse = _ => { checks++; return null; };
 
         picked = @"d:\addons\";
-        await vm.AddSceneryCommand.ExecuteAsync(null);
+        await vm.AddCommand.ExecuteAsync(null);
 
         Assert.Equal(0, checks);
-        Assert.Single(vm.Scenery);
+        Assert.Single(vm.Libraries);
     }
 
     [Fact]
@@ -99,11 +80,11 @@ public sealed class FirstRunViewModelTests
     {
         var vm = Create();
         picked = @"D:\Addons";
-        await vm.AddAircraftCommand.ExecuteAsync(null);
+        await vm.AddCommand.ExecuteAsync(null);
 
-        vm.RemoveAircraftCommand.Execute(@"D:\Addons\");
+        vm.RemoveCommand.Execute(@"D:\Addons\");
 
-        Assert.Empty(vm.Aircraft);
+        Assert.Empty(vm.Libraries);
     }
 
     [Fact]
@@ -113,10 +94,10 @@ public sealed class FirstRunViewModelTests
         Assert.False(vm.StartCommand.CanExecute(null));
 
         picked = @"D:\Addons";
-        await vm.AddSceneryCommand.ExecuteAsync(null);
+        await vm.AddCommand.ExecuteAsync(null);
         Assert.True(vm.StartCommand.CanExecute(null));
 
-        vm.RemoveSceneryCommand.Execute(@"D:\Addons");
+        vm.RemoveCommand.Execute(@"D:\Addons");
         Assert.False(vm.StartCommand.CanExecute(null));
     }
 
@@ -125,9 +106,9 @@ public sealed class FirstRunViewModelTests
     {
         var vm = Create();
         picked = @"D:\S";
-        await vm.AddSceneryCommand.ExecuteAsync(null);
+        await vm.AddCommand.ExecuteAsync(null);
         picked = @"D:\A";
-        await vm.AddAircraftCommand.ExecuteAsync(null);
+        await vm.AddCommand.ExecuteAsync(null);
 
         await vm.StartCommand.ExecuteAsync(null);
 
@@ -139,9 +120,9 @@ public sealed class FirstRunViewModelTests
     {
         var vm = Create();
         picked = @"D:\A";
-        await vm.AddAircraftCommand.ExecuteAsync(null);
+        await vm.AddCommand.ExecuteAsync(null);
         picked = @"D:\S";
-        await vm.AddSceneryCommand.ExecuteAsync(null);
+        await vm.AddCommand.ExecuteAsync(null);
 
         await vm.StartCommand.ExecuteAsync(null);
 
@@ -169,10 +150,10 @@ public sealed class FirstRunViewModelTests
         var vm = Create();
         picked = null;
 
-        await vm.AddSceneryCommand.ExecuteAsync(null);
+        await vm.AddCommand.ExecuteAsync(null);
         vm.PickPackagesRootCommand.Execute(null);
 
-        Assert.Empty(vm.Scenery);
+        Assert.Empty(vm.Libraries);
         Assert.Null(vm.LibraryRefusal);
         Assert.Null(vm.RootRefusal);
         Assert.Empty(session.RootsTried);

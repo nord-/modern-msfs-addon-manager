@@ -128,7 +128,7 @@ public abstract class SessionHarness : IDisposable
             return [.. views];
     }
 
-    protected static IReadOnlyList<LibraryRoot> Libraries(params string[] paths) => [.. paths.Select(p => new LibraryRoot(p, LibraryRoot.AllSections))];
+    protected static IReadOnlyList<LibraryRoot> Libraries(params string[] paths) => [.. paths.Select(p => new LibraryRoot(p))];
 
     protected static async Task Until(Func<bool> condition)
     {

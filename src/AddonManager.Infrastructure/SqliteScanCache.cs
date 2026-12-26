@@ -6,7 +6,7 @@ namespace AddonManager.Infrastructure;
 
 /// <summary>
 /// The scan cache, kept in the <c>scan_package</c> table of the shared user data file. A row that cannot be read
-/// rebuilds the cache tables (user rows stay). A locked file throws <see cref="UserDataLockedException"/>: the caller
+/// rebuilds the cache tables (user rows stay). A locked file throws <see cref="UserDataException"/>: the caller
 /// pauses the scan, nothing is kept in memory instead.
 /// </summary>
 public sealed class SqliteScanCache(UserDataDatabase db) : IScanCache

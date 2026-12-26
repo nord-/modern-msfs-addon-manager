@@ -47,7 +47,7 @@ public abstract class SessionHarness : IDisposable
         public IDisposable BeginChange()
         {
             if (Interlocked.Increment(ref beginCalls) == FailBeginCall)
-                throw new UserDataLockedException("userdata.db");
+                throw new UserDataException("'userdata.db' is locked by another program.", "userdata.db");
             return inner.BeginChange();
         }
     }

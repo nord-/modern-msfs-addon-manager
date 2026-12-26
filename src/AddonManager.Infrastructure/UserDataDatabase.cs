@@ -9,25 +9,21 @@ public enum UserDataAccess { Full, CacheOnly }
 /// <summary>Which tables a write touches.</summary>
 public enum WriteScope { Cache, User }
 
-/// <summary>One step from user data version <paramref name="From"/> to the next, run inside the migration transaction.</summary>
-internal sealed record UserMigration(int From, Action<SqliteConnection, SqliteTransaction> Apply);
-
 /// <summary>
 /// The one SQLite file holding the user's data and the scan cache. One connection, one writer in the process.
-/// <see cref="Open(string, UserDataAccess)"/> runs <c>PRAGMA quick_check</c>, so call it off the UI thread.
+/// Its one version is <c>PRAGMA user_version</c>. Nothing is repaired: a file that cannot be used throws <see cref="UserDataException"/>.
 /// </summary>
 public sealed class UserDataDatabase : IDisposable
 {
-    public const int UserVersion = 1;
-    public const int CacheVersion = 5;
+    public const int SchemaVersion = 2;
 
-    private const int SqliteError = 1;
     private const int SqliteBusy = 5;
     private const int SqliteLocked = 6;
     private const int SqliteCorrupt = 11;
     private const int SqliteNotADb = 26;
 
-    private static readonly TimeSpan DefaultBusyTimeout = TimeSpan.FromSeconds(2);
+    // The provider's shortest wait for a lock: 0 means wait forever.
+    private const int TimeoutSeconds = 1;
 
     private readonly SqliteConnection _db;
     private readonly Lock _gate = new();
@@ -44,118 +40,74 @@ public sealed class UserDataDatabase : IDisposable
 
     public UserDataAccess Access { get; }
 
-    /// <summary>Opens or creates the file and runs <c>PRAGMA quick_check</c>, so call it off the UI thread.</summary>
-    public static UserDataDatabase Open(string filePath, UserDataAccess access = UserDataAccess.Full)
-        => Open(filePath, access, UserVersion, [], null, null);
-
     /// <summary>
-    /// As the public overload, with the version, migrations and check injectable. Runs the check, so call it off the UI thread.
-    /// <paramref name="busyTimeout"/> is rounded up to whole seconds (minimum 1): the provider sets the busy handler from the command timeout.
+    /// Opens or creates the file. A file of another schema version gets new cache tables; one from before the rework is set aside under another
+    /// name and a new one is created.
     /// </summary>
-    internal static UserDataDatabase Open(string filePath, UserDataAccess access, int userVersion,
-        IReadOnlyList<UserMigration> migrations, Func<SqliteConnection, bool>? quickCheck = null, TimeSpan? busyTimeout = null)
+    public static UserDataDatabase Open(string filePath, UserDataAccess access = UserDataAccess.Full)
     {
         var file = Path.GetFullPath(filePath);
-        var timeout = busyTimeout ?? DefaultBusyTimeout;
-        var check = quickCheck ?? DefaultQuickCheck;
-        var copies = new List<string>();
-        var repair = false;
-        var isNew = true;
-        var fileCacheVersion = 0;
-
         SqliteConnection? db = null;
         try
         {
+            int? version = null; // null: no file, or one without tables
+            var old = false;
             if (File.Exists(file))
             {
-                // Steps 1-3 on a read-only connection: it never checkpoints the -wal on close, so nothing is written.
-                using var ro = Connect(file, SqliteOpenMode.ReadOnly, timeout);
-                try
+                // Read-only, and closed before anything is written: it never checkpoints the -wal on close.
+                using var ro = Connect(file, SqliteOpenMode.ReadOnly);
+                var tables = Column(ro, "SELECT name FROM sqlite_master WHERE type = 'table'");
+                if (tables.Count > 0)
                 {
-                    repair = !check(ro);
-                }
-                catch (SqliteException ex) when (IsDamage(ex))
-                {
-                    repair = true;
-                }
-
-                if (repair)
-                    CopyDamaged(file, copies);
-
-                try
-                {
-                    var tables = Column(ro, "SELECT name FROM sqlite_master WHERE type = 'table'");
-                    if (tables.Count > 0)
-                    {
-                        if (!tables.Contains("meta"))
-                            throw Damaged(file, copies, "It is not a user data file.");
-
-                        var fileVersion = ReadMeta(ro, "user_version") ?? throw Damaged(file, copies, "Its user data version is missing.");
-                        if (fileVersion > userVersion)
-                            throw new UserDataTooNewException(file, fileVersion);
-
-                        isNew = false;
-                        fileCacheVersion = ReadMeta(ro, "cache_version") ?? 0;
-                    }
-                }
-                catch (SqliteException ex) when (IsDamage(ex))
-                {
-                    throw Damaged(file, copies);
+                    version = int.Parse(Column(ro, "PRAGMA user_version")[0], CultureInfo.InvariantCulture);
+                    // Every file from before the rework has no version and a snapshot_entry table.
+                    old = version == 0 && tables.Contains("snapshot_entry");
+                    if (version == 0 && !old)
+                        throw new UserDataException($"'{file}' is not a user data file.", file, isDamaged: true);
+                    if (version > SchemaVersion)
+                        throw new UserDataException($"'{file}' was written by a newer version of the app (user data version {version}).", file);
+                    // A version alone does not make it ours: another program's file may carry one, and nothing may be written to it.
+                    if (version > 0 && !UserDataSchema.UserTableNames.All(tables.Contains))
+                        throw new UserDataException($"'{file}' is not a user data file.", file, isDamaged: true);
                 }
             }
 
-            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            db = Connect(file, SqliteOpenMode.ReadWriteCreate, timeout);
+            if (old)
+            {
+                if (access == UserDataAccess.CacheOnly)
+                    throw new UserDataException($"Run the app once to update '{file}'.", file);
+                SetAside(file);
+                version = null;
+            }
 
-            // Step 4: another program holding the write lock stops a full open at startup.
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            db = Connect(file, SqliteOpenMode.ReadWriteCreate);
+
+            // Another program holding the write lock stops a full open at startup.
             if (access == UserDataAccess.Full)
             {
                 Exec(db, null, "BEGIN IMMEDIATE");
                 Exec(db, null, "ROLLBACK");
             }
 
-            // Step 5: writes may start.
             Exec(db, null, "PRAGMA journal_mode = WAL");
             Exec(db, null, "PRAGMA foreign_keys = ON");
-            if (isNew)
-                CreateSchema(db, userVersion);
-
-            if (isNew || repair || fileCacheVersion != CacheVersion)
-                ResetCache(db);
-
-            if (repair && !check(db))
-                throw Damaged(file, copies);
-
-            // Step 6: migrate an older file.
-            var current = ReadMeta(db, "user_version")!.Value;
-            if (current < userVersion)
+            if (version != SchemaVersion)
             {
-                if (access == UserDataAccess.CacheOnly)
-                    throw new UserDataTooOldException(file);
-
-                Migrate(db, file, current, userVersion, migrations);
+                using var tx = db.BeginTransaction(deferred: false);
+                if (version is null)
+                    Exec(db, tx, UserDataSchema.UserTables);
+                ResetCacheTables(db, tx);
+                Exec(db, tx, $"PRAGMA user_version = {SchemaVersion}");
+                tx.Commit();
             }
 
             return new UserDataDatabase(file, access, db);
         }
-        catch (SqliteException ex) when (ex.SqliteErrorCode is SqliteBusy or SqliteLocked)
-        {
-            db?.Dispose();
-            throw new UserDataLockedException(file);
-        }
-        catch (SqliteException ex) when (IsDamage(ex))
-        {
-            // Damage found after the check passed (or while repairing): copy the file unless that is done already.
-            db?.Dispose();
-            if (!repair && File.Exists(file))
-                CopyDamaged(file, copies);
-            throw Damaged(file, copies);
-        }
         catch (SqliteException ex)
         {
-            // Read-only, disk full, I/O error and the like: name the file instead of a bare provider message.
             db?.Dispose();
-            throw new UserDataUnavailableException(file, ex.Message, ex);
+            throw Translate(ex, file);
         }
         catch
         {
@@ -163,6 +115,34 @@ public sealed class UserDataDatabase : IDisposable
             throw;
         }
     }
+
+    // The log is folded into the file first, so one rename moves everything.
+    private static void SetAside(string file)
+    {
+        try
+        {
+            using (var db = Connect(file, SqliteOpenMode.ReadWrite))
+            {
+                // A blocked checkpoint answers busy = 1 instead of throwing, and rows would stay in the log under the old name.
+                if (Column(db, "PRAGMA wal_checkpoint(TRUNCATE)")[0] != "0")
+                    throw UserDataException.Locked(file);
+            }
+
+            var stamp = DateTime.Now.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture);
+            File.Move(file, $"{file}.before-rework-{stamp}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw UserDataException.Unusable(file, ex);
+        }
+    }
+
+    private static UserDataException Translate(SqliteException ex, string file) => ex.SqliteErrorCode switch
+    {
+        SqliteBusy or SqliteLocked => UserDataException.Locked(file),
+        SqliteCorrupt or SqliteNotADb => UserDataException.Damaged(file),
+        _ => UserDataException.Unusable(file, ex),
+    };
 
     /// <summary>Runs <paramref name="work"/> on the connection; it must not write.</summary>
     internal T Read<T>(Func<SqliteConnection, T> work)
@@ -173,9 +153,9 @@ public sealed class UserDataDatabase : IDisposable
             {
                 return work(_db);
             }
-            catch (SqliteException ex) when (ex.SqliteErrorCode is SqliteBusy or SqliteLocked)
+            catch (SqliteException ex)
             {
-                throw new UserDataLockedException(FilePath);
+                throw Translate(ex, FilePath);
             }
         }
     }
@@ -200,13 +180,9 @@ public sealed class UserDataDatabase : IDisposable
                 {
                     _change = new Change(_db.BeginTransaction(deferred: false));
                 }
-                catch (SqliteException ex) when (ex.SqliteErrorCode is SqliteBusy or SqliteLocked)
-                {
-                    throw new UserDataLockedException(FilePath);
-                }
                 catch (SqliteException ex)
                 {
-                    throw new UserDataUnavailableException(FilePath, ex.Message, ex);
+                    throw Translate(ex, FilePath);
                 }
             }
 
@@ -245,6 +221,10 @@ public sealed class UserDataDatabase : IDisposable
                     change.Tx.Commit();
                 else
                     change.Tx.Rollback();
+            }
+            catch (SqliteException ex)
+            {
+                throw Translate(ex, FilePath);
             }
             finally
             {
@@ -300,15 +280,10 @@ public sealed class UserDataDatabase : IDisposable
                     change.Wrote = true;
                     return inner;
                 }
-                catch (SqliteException ex) when (ex.SqliteErrorCode is SqliteBusy or SqliteLocked)
-                {
-                    change.Failed = true;
-                    throw new UserDataLockedException(FilePath);
-                }
                 catch (SqliteException ex)
                 {
                     change.Failed = true;
-                    throw new UserDataUnavailableException(FilePath, ex.Message, ex);
+                    throw Translate(ex, FilePath);
                 }
                 catch
                 {
@@ -324,19 +299,14 @@ public sealed class UserDataDatabase : IDisposable
                 tx.Commit();
                 return result;
             }
-            catch (SqliteException ex) when (ex.SqliteErrorCode is SqliteBusy or SqliteLocked)
-            {
-                throw new UserDataLockedException(FilePath);
-            }
             catch (SqliteException ex)
             {
-                // Disk full, I/O error and the like: name the file instead of a bare provider message.
-                throw new UserDataUnavailableException(FilePath, ex.Message, ex);
+                throw Translate(ex, FilePath);
             }
         }
     }
 
-    /// <summary>Drops and recreates the cache tables and sets <c>cache_version</c>.</summary>
+    /// <summary>Drops and recreates the cache tables.</summary>
     internal void ResetCache() => Write(WriteScope.Cache, (c, t) =>
     {
         ResetCacheTables(c, t);
@@ -349,11 +319,11 @@ public sealed class UserDataDatabase : IDisposable
             _db.Dispose();
     }
 
-    // Microsoft.Data.Sqlite sets the busy handler from the command timeout (whole seconds, from DefaultTimeout) before every command,
-    // so a PRAGMA busy_timeout would be overridden; a shorter timeout than one second is therefore rounded up.
-    private static SqliteConnection Connect(string file, SqliteOpenMode mode, TimeSpan timeout)
+    // Microsoft.Data.Sqlite sets the busy handler from the command timeout (from DefaultTimeout) before every command,
+    // so a PRAGMA busy_timeout would be overridden.
+    private static SqliteConnection Connect(string file, SqliteOpenMode mode)
     {
-        var db = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = file, Mode = mode, Pooling = false, DefaultTimeout = Math.Max(1, (int)Math.Ceiling(timeout.TotalSeconds)) }.ToString());
+        var db = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = file, Mode = mode, Pooling = false, DefaultTimeout = TimeoutSeconds }.ToString());
         try
         {
             db.Open();
@@ -366,101 +336,10 @@ public sealed class UserDataDatabase : IDisposable
         }
     }
 
-    private static bool DefaultQuickCheck(SqliteConnection db)
-    {
-        var rows = Column(db, "PRAGMA quick_check");
-        return rows is ["ok"];
-    }
-
-    private static bool IsDamage(SqliteException ex) => ex.SqliteErrorCode is SqliteCorrupt or SqliteNotADb;
-
-    private static UserDataDamagedException Damaged(string file, List<string> copies, string? detail = null)
-    {
-        if (copies.Count == 0)
-            CopyDamaged(file, copies);
-        return new UserDataDamagedException(file, copies.ToArray(), detail);
-    }
-
-    // Byte for byte, the -wal and -shm with the same suffix; never overwrites an earlier copy.
-    private static void CopyDamaged(string file, List<string> copies)
-    {
-        if (copies.Count > 0)
-            return;
-
-        var stamp = DateTime.Now.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture);
-        var target = UniquePath($"{file}.damaged-{stamp}", "");
-        File.Copy(file, target);
-        copies.Add(target);
-        foreach (var side in new[] { "-wal", "-shm" })
-        {
-            if (File.Exists(file + side))
-                File.Copy(file + side, target + side);
-        }
-    }
-
-    // Returns "<stem><suffix>", or "<stem>-2<suffix>", "-3" ... when taken (the side files are checked too).
-    private static string UniquePath(string stem, string suffix)
-    {
-        var path = stem + suffix;
-        for (var n = 2; File.Exists(path) || File.Exists(path + "-wal") || File.Exists(path + "-shm"); n++)
-            path = $"{stem}-{n}{suffix}";
-        return path;
-    }
-
-    private static void CreateSchema(SqliteConnection db, int userVersion)
-    {
-        using var tx = db.BeginTransaction(deferred: false);
-        Exec(db, tx, UserDataSchema.UserTables);
-        Exec(db, tx, $"INSERT INTO meta(key, value) VALUES ('user_version', '{userVersion}')");
-        tx.Commit();
-    }
-
-    private static void ResetCache(SqliteConnection db)
-    {
-        using var tx = db.BeginTransaction(deferred: false);
-        ResetCacheTables(db, tx);
-        tx.Commit();
-    }
-
     private static void ResetCacheTables(SqliteConnection db, SqliteTransaction tx)
     {
         Exec(db, tx, UserDataSchema.DropCacheTables);
         Exec(db, tx, UserDataSchema.CacheTables);
-        Exec(db, tx, $"INSERT INTO meta(key, value) VALUES ('cache_version', '{CacheVersion}') ON CONFLICT(key) DO UPDATE SET value = excluded.value");
-    }
-
-    private static void Migrate(SqliteConnection db, string file, int from, int to, IReadOnlyList<UserMigration> migrations)
-    {
-        var stamp = DateTime.Now.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture);
-        var backup = UniquePath(Path.Combine(Path.GetDirectoryName(file)!, $"userdata.v{from}-{stamp}"), ".db.bak");
-        using (var cmd = db.CreateCommand())
-        {
-            cmd.CommandText = "VACUUM INTO $path";
-            cmd.Parameters.AddWithValue("$path", backup);
-            cmd.ExecuteNonQuery();
-        }
-
-        using var tx = db.BeginTransaction(deferred: false);
-        foreach (var migration in migrations.Where(m => m.From >= from).OrderBy(m => m.From))
-            migration.Apply(db, tx);
-
-        Exec(db, tx, $"UPDATE meta SET value = '{to}' WHERE key = 'user_version'");
-        tx.Commit();
-    }
-
-    private static int? ReadMeta(SqliteConnection db, string key)
-    {
-        try
-        {
-            using var cmd = db.CreateCommand();
-            cmd.CommandText = "SELECT value FROM meta WHERE key = $key";
-            cmd.Parameters.AddWithValue("$key", key);
-            return int.TryParse(cmd.ExecuteScalar() as string, NumberStyles.None, CultureInfo.InvariantCulture, out var value) ? value : null;
-        }
-        catch (SqliteException ex) when (ex.SqliteErrorCode == SqliteError)
-        {
-            return null; // a foreign meta table without our columns
-        }
     }
 
     private static List<string> Column(SqliteConnection db, string sql)
@@ -470,7 +349,7 @@ public sealed class UserDataDatabase : IDisposable
         using var reader = cmd.ExecuteReader();
         var rows = new List<string>();
         while (reader.Read())
-            rows.Add(reader.GetString(0));
+            rows.Add(Convert.ToString(reader.GetValue(0), CultureInfo.InvariantCulture)!);
         return rows;
     }
 

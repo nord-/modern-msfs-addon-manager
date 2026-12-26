@@ -379,7 +379,7 @@ public sealed class AppSessionTests : SessionHarness
         await Bounded(session.StartAsync());
         await Bounded(session.CompleteFirstRunAsync(Libraries(lib)));
         machine.AddPackage("fresh");
-        store!.ArmSaveFailure(new UserDataUnavailableException(machine.DatabaseFile, "disk full", new IOException()));
+        store!.ArmSaveFailure(new UserDataException("disk full", machine.DatabaseFile));
 
         await Bounded(session.RescanAsync(false));
 

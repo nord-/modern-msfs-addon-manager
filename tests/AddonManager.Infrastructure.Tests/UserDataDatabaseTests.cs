@@ -31,11 +31,32 @@ public sealed class UserDataDatabaseTests : IDisposable
         return c;
     }
 
-    private static readonly TimeSpan Short = TimeSpan.FromMilliseconds(200);
+    private const int Corrupt = 11;
 
-    private static UserDataDatabase OpenAt(string file, UserDataAccess access = UserDataAccess.Full, int userVersion = UserDataDatabase.UserVersion,
-        IReadOnlyList<UserMigration>? migrations = null, Func<SqliteConnection, bool>? quickCheck = null)
-        => UserDataDatabase.Open(file, access, userVersion, migrations ?? [], quickCheck, Short);
+    private const string OldFile = """
+        CREATE TABLE snapshot_entry (name TEXT NOT NULL);
+        CREATE TABLE library (position INTEGER PRIMARY KEY, path TEXT NOT NULL, sections TEXT NOT NULL);
+        """;
+
+    private static void CreateRaw(string file, string sql)
+    {
+        using var c = Raw(file, SqliteOpenMode.ReadWriteCreate);
+        Exec(c, null, sql);
+    }
+
+    private static string[] SetAside(string folder)
+        => Directory.GetFiles(folder, "userdata.db.before-rework-*").Where(f => !f.EndsWith("-wal") && !f.EndsWith("-shm")).ToArray();
+
+    private static UserDataException AssertError(string file, bool damaged, string message, Action open)
+    {
+        var ex = Assert.Throws<UserDataException>(open);
+        Assert.Equal(file, ex.FilePath);
+        Assert.Equal(damaged, ex.IsDamaged);
+        Assert.Contains(message, ex.Message);
+        return ex;
+    }
+
+    private static string Locked(string file) => $"'{file}' is locked by another program. Close it and try again.";
 
     [Fact]
     public void Open_creates_a_missing_folder()
@@ -46,28 +67,163 @@ public sealed class UserDataDatabaseTests : IDisposable
     }
 
     [Fact]
-    public void Open_creates_the_schema_with_both_versions_in_wal_mode()
+    public void Open_creates_the_schema_with_one_version_in_wal_mode()
     {
         using var db = UserDataDatabase.Open(DbFile);
+
         Assert.Equal("wal", db.Read(c => Scalar(c, "PRAGMA journal_mode")));
-        Assert.Equal("1", db.Read(c => Scalar(c, "SELECT value FROM meta WHERE key = 'user_version'")));
-        Assert.Equal(UserDataDatabase.CacheVersion.ToString(), db.Read(c => Scalar(c, "SELECT value FROM meta WHERE key = 'cache_version'")));
+        Assert.Equal(UserDataDatabase.SchemaVersion.ToString(), db.Read(c => Scalar(c, "PRAGMA user_version")));
+        Assert.Equal("0", db.Read(c => Scalar(c, "SELECT count(*) FROM sqlite_master WHERE name IN ('meta', 'snapshot_entry')")));
     }
 
     [Fact]
-    public void A_new_cache_version_drops_only_the_cache_tables()
+    public void Another_schema_version_drops_only_the_cache_tables()
     {
         using (var db = UserDataDatabase.Open(DbFile))
         {
-            db.Write(WriteScope.User, (c, t) => { Exec(c, t, "INSERT INTO card(id, section, tab, created) VALUES (1, 'Scenery', 'A', 'now')"); return 0; });
+            db.Write(WriteScope.User, (c, t) => { Exec(c, t, "INSERT INTO card(id, section, created) VALUES (1, 'Scenery', 'now')"); return 0; });
             db.Write(WriteScope.Cache, (c, t) => { Exec(c, t, "INSERT INTO scan_package(key, content) VALUES ('K', '{}')"); return 0; });
-            db.Write(WriteScope.Cache, (c, t) => { Exec(c, t, $"UPDATE meta SET value = '{UserDataDatabase.CacheVersion - 1}' WHERE key = 'cache_version'"); return 0; });
         }
+
+        CreateRaw(DbFile, "PRAGMA user_version = 1");
 
         using var again = UserDataDatabase.Open(DbFile);
         Assert.Equal("0", again.Read(c => Scalar(c, "SELECT count(*) FROM scan_package")));
         Assert.Equal("1", again.Read(c => Scalar(c, "SELECT count(*) FROM card")));
-        Assert.Equal(UserDataDatabase.CacheVersion.ToString(), again.Read(c => Scalar(c, "SELECT value FROM meta WHERE key = 'cache_version'")));
+        Assert.Equal(UserDataDatabase.SchemaVersion.ToString(), again.Read(c => Scalar(c, "PRAGMA user_version")));
+    }
+
+    [Fact]
+    public void A_file_from_before_the_rework_is_set_aside_and_a_new_one_created()
+    {
+        CreateRaw(DbFile, OldFile + "INSERT INTO library VALUES (0, 'D:\\Lib', '')");
+        var old = File.ReadAllBytes(DbFile);
+
+        using var db = UserDataDatabase.Open(DbFile);
+
+        Assert.Equal("0", db.Read(c => Scalar(c, "SELECT count(*) FROM library")));
+        Assert.Equal(old, File.ReadAllBytes(Assert.Single(SetAside(_temp.Root))));
+    }
+
+    [Fact]
+    public void Rows_only_in_the_log_of_an_old_file_are_kept()
+    {
+        var source = Path.Combine(_temp.Root, "source.db");
+        using var writer = Raw(source, SqliteOpenMode.ReadWriteCreate);
+        Exec(writer, null, "PRAGMA journal_mode = WAL");
+        Exec(writer, null, "PRAGMA wal_autocheckpoint = 0");
+        Exec(writer, null, OldFile);
+        Exec(writer, null, "PRAGMA wal_checkpoint(TRUNCATE)");
+        Exec(writer, null, "INSERT INTO library VALUES (0, 'D:\\OnlyInTheLog', '')");
+        File.Copy(source, DbFile);
+        File.Copy(source + "-wal", DbFile + "-wal");
+
+        using (UserDataDatabase.Open(DbFile))
+        {
+        }
+
+        var alone = Path.Combine(_temp.Root, "alone.db");
+        File.Copy(Assert.Single(SetAside(_temp.Root)), alone);
+        using var kept = Raw(alone);
+        Assert.Equal(@"D:\OnlyInTheLog", Scalar(kept, "SELECT path FROM library"));
+    }
+
+    [Fact]
+    public void An_old_file_held_open_is_reported_and_stays()
+    {
+        CreateRaw(DbFile, OldFile);
+        var old = File.ReadAllBytes(DbFile);
+
+        using (new FileStream(DbFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            AssertError(DbFile, false, $"'{DbFile}' cannot be used:", () => UserDataDatabase.Open(DbFile));
+
+        Assert.Equal(old, File.ReadAllBytes(DbFile));
+        Assert.Empty(SetAside(_temp.Root));
+    }
+
+    [Fact]
+    public void An_old_file_with_a_reader_on_its_log_is_locked_and_stays()
+    {
+        CreateRaw(DbFile, "PRAGMA journal_mode = WAL;" + OldFile);
+        using var reader = Raw(DbFile);
+        Assert.Equal("0", Scalar(reader, "SELECT count(*) FROM library"));
+        // A row that stays in the log, since the reader keeps the writer from being the last connection.
+        CreateRaw(DbFile, "INSERT INTO library VALUES (0, 'D:\\Lib', '')");
+        using var read = reader.BeginTransaction(deferred: true);
+        using var count = reader.CreateCommand();
+        count.Transaction = read;
+        count.CommandText = "SELECT count(*) FROM library";
+        count.ExecuteScalar();
+
+        AssertError(DbFile, false, Locked(DbFile), () => UserDataDatabase.Open(DbFile));
+
+        Assert.True(File.Exists(DbFile));
+        Assert.Empty(SetAside(_temp.Root));
+    }
+
+    [Fact]
+    public void Cache_only_access_to_an_old_file_asks_to_run_the_app()
+    {
+        CreateRaw(DbFile, OldFile);
+        var old = File.ReadAllBytes(DbFile);
+
+        AssertError(DbFile, false, $"Run the app once to update '{DbFile}'.", () => UserDataDatabase.Open(DbFile, UserDataAccess.CacheOnly));
+
+        Assert.Equal(old, File.ReadAllBytes(DbFile));
+        Assert.Empty(SetAside(_temp.Root));
+    }
+
+    [Fact]
+    public void A_file_that_is_not_a_database_is_never_written()
+    {
+        var junk = Enumerable.Repeat((byte)0x5A, 4096).ToArray();
+        File.WriteAllBytes(DbFile, junk);
+
+        AssertError(DbFile, true, $"'{DbFile}' is damaged.", () => UserDataDatabase.Open(DbFile));
+
+        Assert.Equal(junk, File.ReadAllBytes(DbFile));
+        Assert.Equal([DbFile], Directory.GetFiles(_temp.Root));
+    }
+
+    [Theory]
+    [InlineData("CREATE TABLE t (a TEXT)")]
+    [InlineData("CREATE TABLE meta (a TEXT)")]
+    [InlineData("CREATE TABLE scan_package (a TEXT); PRAGMA user_version = 1")]
+    [InlineData("CREATE TABLE scan_package (a TEXT); PRAGMA user_version = 2")]
+    public void A_foreign_database_is_never_written(string schema)
+    {
+        CreateRaw(DbFile, schema);
+        var before = File.ReadAllBytes(DbFile);
+
+        AssertError(DbFile, true, $"'{DbFile}' is not a user data file.", () => UserDataDatabase.Open(DbFile));
+
+        Assert.Equal(before, File.ReadAllBytes(DbFile));
+        Assert.Equal([DbFile], Directory.GetFiles(_temp.Root));
+    }
+
+    [Fact]
+    public void A_damaged_page_met_by_a_read_names_the_file()
+    {
+        using var db = UserDataDatabase.Open(DbFile);
+
+        AssertError(DbFile, true, $"'{DbFile}' is damaged.", () => db.Read<int>(_ => throw new SqliteException("x", Corrupt)));
+    }
+
+    [Fact]
+    public void A_commit_that_fails_names_the_file_and_releases_the_lock()
+    {
+        using var db = UserDataDatabase.Open(DbFile);
+        var scope = db.BeginUserChange();
+        db.Write(WriteScope.User, (c, t) =>
+        {
+            Exec(c, t, "PRAGMA defer_foreign_keys = ON");
+            Exec(c, t, "INSERT INTO package(kind, name_key, name, card_id) VALUES ('Folder', 'P', 'p', 99)");
+            return 0;
+        });
+
+        AssertError(DbFile, false, $"'{DbFile}' cannot be used:", scope.Dispose);
+
+        Assert.Equal(0, db.Write(WriteScope.User, (c, t) => 0));
     }
 
     [Fact]
@@ -75,18 +231,11 @@ public sealed class UserDataDatabaseTests : IDisposable
     {
         using (var db = UserDataDatabase.Open(DbFile))
         {
-            db.Write(WriteScope.User, (c, t) =>
-            {
-                Exec(c, t, "UPDATE meta SET value = '9' WHERE key = 'user_version'");
-                Exec(c, t, "UPDATE meta SET value = '9' WHERE key = 'cache_version'");
-                return 0;
-            });
+            db.Write(WriteScope.User, (c, t) => { Exec(c, t, "PRAGMA user_version = 9"); return 0; });
         }
 
         var before = File.ReadAllBytes(DbFile);
-        var ex = Assert.Throws<UserDataTooNewException>(() => UserDataDatabase.Open(DbFile));
-        Assert.Equal(DbFile, ex.FilePath);
-        Assert.Contains(DbFile, ex.Message);
+        AssertError(DbFile, false, $"'{DbFile}' was written by a newer version of the app (user data version 9).", () => UserDataDatabase.Open(DbFile));
         Assert.Equal(before, File.ReadAllBytes(DbFile));
     }
 
@@ -100,14 +249,14 @@ public sealed class UserDataDatabaseTests : IDisposable
         using var writer = Raw(DbFile);
         Exec(writer, null, "PRAGMA wal_autocheckpoint = 0");
         Exec(writer, null, "PRAGMA journal_mode = WAL");
-        Exec(writer, null, "UPDATE meta SET value = '9' WHERE key = 'user_version'");
+        Exec(writer, null, "PRAGMA user_version = 9");
 
         var copy = Path.Combine(_temp.Root, "copy.db");
         File.Copy(DbFile, copy);
         File.Copy(DbFile + "-wal", copy + "-wal");
         var before = File.ReadAllBytes(copy);
 
-        Assert.Throws<UserDataTooNewException>(() => UserDataDatabase.Open(copy));
+        AssertError(copy, false, "was written by a newer version", () => UserDataDatabase.Open(copy));
         Assert.Equal(before, File.ReadAllBytes(copy));
         Assert.True(File.Exists(copy + "-wal"));
     }
@@ -122,186 +271,35 @@ public sealed class UserDataDatabaseTests : IDisposable
         using var holder = Raw(DbFile);
         Exec(holder, null, "BEGIN IMMEDIATE");
 
-        var ex = Assert.Throws<UserDataLockedException>(() => OpenAt(DbFile));
-        Assert.Equal(DbFile, ex.FilePath);
-        using var cacheOnly = OpenAt(DbFile, UserDataAccess.CacheOnly);
+        AssertError(DbFile, false, Locked(DbFile), () => UserDataDatabase.Open(DbFile));
+        using var cacheOnly = UserDataDatabase.Open(DbFile, UserDataAccess.CacheOnly);
         Assert.Equal(UserDataAccess.CacheOnly, cacheOnly.Access);
-    }
-
-    [Fact]
-    public void An_older_user_version_is_migrated_after_a_vacuum_into_backup()
-    {
-        using (var db = UserDataDatabase.Open(DbFile))
-            db.Write(WriteScope.User, (c, t) => { Exec(c, t, "INSERT INTO card(id, section, tab, created) VALUES (1, 'Scenery', 'A', 'now')"); return 0; });
-
-        IReadOnlyList<UserMigration> migrations = [new(1, (c, t) => Exec(c, t, "ALTER TABLE card ADD COLUMN x TEXT"))];
-        using (var db = OpenAt(DbFile, UserDataAccess.Full, 2, migrations))
-        {
-            Assert.Equal("2", db.Read(c => Scalar(c, "SELECT value FROM meta WHERE key = 'user_version'")));
-            Assert.Equal("1", db.Read(c => Scalar(c, "SELECT count(*) FROM pragma_table_info('card') WHERE name = 'x'")));
-        }
-
-        var backup = Assert.Single(Directory.GetFiles(_temp.Root, "userdata.v1-*.db.bak"));
-        using var old = Raw(backup, SqliteOpenMode.ReadOnly);
-        Assert.Equal("1", Scalar(old, "SELECT value FROM meta WHERE key = 'user_version'"));
-        Assert.Equal("1", Scalar(old, "SELECT count(*) FROM card"));
-    }
-
-    [Fact]
-    public void A_retried_migration_never_overwrites_an_earlier_backup()
-    {
-        using (UserDataDatabase.Open(DbFile))
-        {
-        }
-
-        var earlier = Path.Combine(_temp.Root, "userdata.v1-20000101000000.db.bak");
-        byte[] known = [1, 2, 3, 4, 5];
-        File.WriteAllBytes(earlier, known);
-
-        IReadOnlyList<UserMigration> migrations = [new(1, (c, t) => Exec(c, t, "ALTER TABLE card ADD COLUMN x TEXT"))];
-        using (OpenAt(DbFile, UserDataAccess.Full, 2, migrations))
-        {
-        }
-
-        Assert.Equal(known, File.ReadAllBytes(earlier));
-        Assert.Equal(2, Directory.GetFiles(_temp.Root, "userdata.v1-*.db.bak").Length);
-    }
-
-    [Fact]
-    public void A_file_that_is_not_a_database_is_copied_and_never_written()
-    {
-        var junk = Enumerable.Repeat((byte)0x5A, 4096).ToArray();
-        File.WriteAllBytes(DbFile, junk);
-
-        var ex = Assert.Throws<UserDataDamagedException>(() => UserDataDatabase.Open(DbFile));
-        Assert.Equal(DbFile, ex.FilePath);
-        Assert.Equal(junk, File.ReadAllBytes(DbFile));
-        Assert.Equal(junk, File.ReadAllBytes(ex.Copies.Single()));
-    }
-
-    [Fact]
-    public void Damage_in_the_cache_is_repaired_after_the_copy_and_user_rows_stay()
-    {
-        using (var db = UserDataDatabase.Open(DbFile))
-        {
-            db.Write(WriteScope.User, (c, t) => { Exec(c, t, "INSERT INTO card(id, section, tab, created) VALUES (1, 'Scenery', 'A', 'now')"); return 0; });
-            db.Write(WriteScope.Cache, (c, t) => { Exec(c, t, "INSERT INTO scan_package(key, content) VALUES ('K', '{}')"); return 0; });
-        }
-
-        var original = File.ReadAllBytes(DbFile);
-        var calls = 0;
-        using var again = OpenAt(DbFile, quickCheck: _ => ++calls > 1);
-        var copy = Assert.Single(Directory.GetFiles(_temp.Root, "userdata.db.damaged-*"), f => !f.EndsWith("-wal") && !f.EndsWith("-shm"));
-        Assert.Equal(original, File.ReadAllBytes(copy));
-        Assert.Equal("0", again.Read(c => Scalar(c, "SELECT count(*) FROM scan_package")));
-        Assert.Equal("1", again.Read(c => Scalar(c, "SELECT count(*) FROM card")));
-    }
-
-    [Fact]
-    public void A_repair_whose_second_check_fails_is_reported_as_damaged_with_the_copy()
-    {
-        using (UserDataDatabase.Open(DbFile))
-        {
-        }
-
-        var original = File.ReadAllBytes(DbFile);
-        var ex = Assert.Throws<UserDataDamagedException>(() => OpenAt(DbFile, quickCheck: _ => false));
-        Assert.Equal(original, File.ReadAllBytes(ex.Copies.Single()));
-    }
-
-    [Fact]
-    public void Corruption_found_during_the_repair_is_reported_as_damaged_with_the_copy()
-    {
-        using (UserDataDatabase.Open(DbFile))
-        {
-        }
-
-        var calls = 0;
-        var ex = Assert.Throws<UserDataDamagedException>(() => OpenAt(DbFile, quickCheck: _ => ++calls > 1 ? throw new SqliteException("corrupt", 11) : false));
-        Assert.Equal(DbFile, ex.FilePath);
-        Assert.Single(ex.Copies);
-        Assert.True(File.Exists(ex.Copies[0]));
-    }
-
-    [Fact]
-    public void A_database_without_a_meta_table_is_copied_and_never_written()
-    {
-        using (var foreign = Raw(DbFile, SqliteOpenMode.ReadWriteCreate))
-            Exec(foreign, null, "CREATE TABLE t (a TEXT)");
-
-        var before = File.ReadAllBytes(DbFile);
-        var ex = Assert.Throws<UserDataDamagedException>(() => UserDataDatabase.Open(DbFile));
-        Assert.Equal(before, File.ReadAllBytes(DbFile));
-        Assert.Equal(before, File.ReadAllBytes(ex.Copies.Single()));
-    }
-
-    [Fact]
-    public void A_meta_table_with_other_columns_is_treated_as_a_foreign_file()
-    {
-        using (var foreign = Raw(DbFile, SqliteOpenMode.ReadWriteCreate))
-            Exec(foreign, null, "CREATE TABLE meta (a TEXT)");
-
-        var before = File.ReadAllBytes(DbFile);
-        var ex = Assert.Throws<UserDataDamagedException>(() => UserDataDatabase.Open(DbFile));
-        Assert.Equal(before, File.ReadAllBytes(DbFile));
-        Assert.Equal(before, File.ReadAllBytes(ex.Copies.Single()));
-    }
-
-    [Fact]
-    public void Cache_only_access_to_an_older_user_version_asks_to_run_the_app()
-    {
-        using (UserDataDatabase.Open(DbFile))
-        {
-        }
-
-        var ex = Assert.Throws<UserDataTooOldException>(() => OpenAt(DbFile, UserDataAccess.CacheOnly, 2));
-        Assert.Contains(DbFile, ex.Message);
-        Assert.Equal(DbFile, ex.FilePath);
-    }
-
-    [Fact]
-    public void An_sqlite_error_that_is_neither_a_lock_nor_damage_is_reported_naming_the_file()
-    {
-        using (UserDataDatabase.Open(DbFile))
-        {
-        }
-
-        var before = File.ReadAllBytes(DbFile);
-
-        // SQLITE_IOERR (10) from the check: not a lock, not damage.
-        var ex = Assert.Throws<UserDataUnavailableException>(() => UserDataDatabase.Open(DbFile, UserDataAccess.Full,
-            UserDataDatabase.UserVersion, [], _ => throw new SqliteException("disk I/O error", 10)));
-
-        Assert.Equal(DbFile, ex.FilePath);
-        Assert.Contains(DbFile, ex.Message);
-        Assert.Equal(before, File.ReadAllBytes(DbFile));
     }
 
     [Fact]
     public void A_write_lock_held_by_another_program_is_reported_as_locked()
     {
-        using var db = OpenAt(DbFile);
+        using var db = UserDataDatabase.Open(DbFile);
         using var holder = Raw(DbFile);
         Exec(holder, null, "BEGIN IMMEDIATE");
 
-        var ex = Assert.Throws<UserDataLockedException>(() => db.Write(WriteScope.Cache, (c, t) => 0));
-        Assert.Equal(DbFile, ex.FilePath);
+        AssertError(DbFile, false, Locked(DbFile), () => db.Write(WriteScope.Cache, (c, t) => 0));
     }
 
     [Fact]
     public void A_failed_user_write_names_the_file()
     {
-        using var db = OpenAt(DbFile);
+        using var db = UserDataDatabase.Open(DbFile);
 
         // A statement against a missing table is SQLITE_ERROR: neither busy nor damage.
-        var outside = Assert.Throws<UserDataUnavailableException>(() =>
+        var outside = Assert.Throws<UserDataException>(() =>
             db.Write(WriteScope.User, (c, t) => { Exec(c, t, "INSERT INTO no_such_table(x) VALUES (1)"); return 0; }));
         Assert.Equal(DbFile, outside.FilePath);
 
         using (var scope = db.BeginUserChange())
         {
-            db.Write(WriteScope.User, (c, t) => { Exec(c, t, "INSERT INTO card(id, section, tab, created) VALUES (1, 'Scenery', 'A', 'now')"); return 0; });
-            var inside = Assert.Throws<UserDataUnavailableException>(() =>
+            db.Write(WriteScope.User, (c, t) => { Exec(c, t, "INSERT INTO card(id, section, created) VALUES (1, 'Scenery', 'now')"); return 0; });
+            var inside = Assert.Throws<UserDataException>(() =>
                 db.Write(WriteScope.User, (c, t) => { Exec(c, t, "INSERT INTO no_such_table(x) VALUES (1)"); return 0; }));
             Assert.Equal(DbFile, inside.FilePath);
         }
@@ -318,7 +316,7 @@ public sealed class UserDataDatabaseTests : IDisposable
     [Fact]
     public void A_change_scope_disposed_on_another_thread_fails_and_can_still_be_disposed_on_its_own()
     {
-        using var db = OpenAt(DbFile);
+        using var db = UserDataDatabase.Open(DbFile);
         var scope = db.BeginUserChange();
         Exception? failure = null;
         var other = new Thread(() =>

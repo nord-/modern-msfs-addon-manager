@@ -141,7 +141,7 @@ public sealed class SqliteScanCacheTests : IDisposable
         {
             using var cmd = c.CreateCommand();
             cmd.Transaction = t;
-            cmd.CommandText = "INSERT INTO card(id, section, tab, created) VALUES (1, 'Scenery', 'A', 'now')";
+            cmd.CommandText = "INSERT INTO card(id, section, created) VALUES (1, 'Scenery', 'now')";
             cmd.ExecuteNonQuery();
             return 0;
         });
@@ -163,7 +163,7 @@ public sealed class SqliteScanCacheTests : IDisposable
         {
             other.Open();
             ExecRaw(other, "BEGIN IMMEDIATE");
-            Assert.Throws<UserDataLockedException>(() => cache.Upsert([Sample()]));
+            Assert.Throws<UserDataException>(() => cache.Upsert([Sample()]));
             ExecRaw(other, "ROLLBACK");
         }
 

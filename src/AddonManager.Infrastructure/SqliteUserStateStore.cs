@@ -13,7 +13,7 @@ namespace AddonManager.Infrastructure;
 /// <summary>
 /// Stores <see cref="UserState"/> in the user tables of the shared <see cref="UserDataDatabase"/> (spec 11). <see cref="Save"/> replaces every
 /// user row in one transaction. <see cref="Load"/> repairs what a hand edit can break (ICAO codes, card invariants) and throws
-/// <see cref="UserDataDamagedException"/> for a row it cannot read, leaving the file untouched.
+/// a damaged <see cref="UserDataException"/> for a row it cannot read, leaving the file untouched.
 /// </summary>
 public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
 {
@@ -31,10 +31,6 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
         try
         {
             return db.Read(Load);
-        }
-        catch (SqliteException ex)
-        {
-            throw Damaged(ex.Message);
         }
         catch (Exception ex) when (ex is JsonException or FormatException or ArgumentException or InvalidCastException or OverflowException)
         {
@@ -108,8 +104,7 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
             }
         }
 
-        // removed = 1 rows are from before plan 4 (#41), which no longer remembers removed codes.
-        foreach (var row in Rows(c, "SELECT card_id, code FROM card_code WHERE removed = 0 ORDER BY code", r => (CardId: r.GetInt64(0), Code: r.GetString(1))))
+        foreach (var row in Rows(c, "SELECT card_id, code FROM card_code ORDER BY code", r => (CardId: r.GetInt64(0), Code: r.GetString(1))))
         {
             // An invalid ICAO code is dropped (C3).
             if (cards.TryGetValue(row.CardId, out var card) && AirportCode.TryParse(row.Code, out var code))
@@ -121,7 +116,6 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
 
     private void ReadPackages(SqliteConnection c, UserState state)
     {
-        // is_on, section and active_copy are not read: an older file may still hold them, and storage is plan 5's.
         foreach (var r in Rows(c, "SELECT kind, name, card_id, memo FROM package", r => (
             Kind: r.GetString(0), Name: r.GetString(1), CardId: r.IsDBNull(2) ? (long?)null : r.GetInt64(2), Memo: r.IsDBNull(3) ? null : r.GetString(3))))
         {
@@ -136,26 +130,23 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
 
     private static void InsertLibraries(SqliteConnection c, SqliteTransaction tx, UserState state)
     {
-        using var cmd = Command(c, tx, "INSERT INTO library(position, path, sections) VALUES ($position, $path, $sections)");
+        using var cmd = Command(c, tx, "INSERT INTO library(position, path) VALUES ($position, $path)");
         for (var i = 0; i < state.Libraries.Count; i++)
         {
             Set(cmd, "$position", i);
             Set(cmd, "$path", state.Libraries[i].Path);
-            // The column goes with plan 5 (#42); nothing reads it.
-            Set(cmd, "$sections", "");
             cmd.ExecuteNonQuery();
         }
     }
 
     private static void InsertCards(SqliteConnection c, SqliteTransaction tx, UserState state)
     {
-        using var card = Command(c, tx, "INSERT INTO card(id, section, tab, name, image_path, created) VALUES ($id, $section, $tab, $name, $image, $created)");
-        using var code = Command(c, tx, "INSERT INTO card_code(card_id, code, removed) VALUES ($id, $code, 0)");
+        using var card = Command(c, tx, "INSERT INTO card(id, section, name, image_path, created) VALUES ($id, $section, $name, $image, $created)");
+        using var code = Command(c, tx, "INSERT INTO card_code(card_id, code) VALUES ($id, $code)");
         foreach (var record in state.Cards)
         {
             Set(card, "$id", record.Id);
             Set(card, "$section", record.Section.ToString());
-            Set(card, "$tab", CardTabs.For(record.Section, record.Codes.Count).ToString());
             Set(card, "$name", record.Name);
             Set(card, "$image", record.ImagePath);
             Set(card, "$created", record.Created.ToString("O", CultureInfo.InvariantCulture));
@@ -172,8 +163,7 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
 
     private static void InsertPackages(SqliteConnection c, SqliteTransaction tx, UserState state)
     {
-        // The DDL keeps is_on, section and active_copy until plan 5; they are written as Off, no section and no copy.
-        using var cmd = Command(c, tx, "INSERT INTO package(kind, name_key, name, card_id, section, is_on, active_copy, memo) VALUES ($kind, $key, $name, $card, NULL, 0, NULL, $memo)");
+        using var cmd = Command(c, tx, "INSERT INTO package(kind, name_key, name, card_id, memo) VALUES ($kind, $key, $name, $card, $memo)");
         var cardIds = state.Cards.Select(card => card.Id).ToHashSet();
         foreach (var (kind, states) in new[] { (PackageKind.Folder, state.Packages), (PackageKind.GsxProfile, state.Profiles) })
         {
@@ -206,7 +196,7 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
         Put(PackagesRootKey, state.PackagesRoot);
     }
 
-    private UserDataDamagedException Damaged(string detail) => new(db.FilePath, [], detail);
+    private UserDataException Damaged(string detail) => UserDataException.Damaged(db.FilePath, detail);
 
     private T ParseEnum<T>(string text, string table) where T : struct, Enum
         => Enum.TryParse<T>(text, out var value) && Enum.IsDefined(value) && !int.TryParse(text, out _)

@@ -39,6 +39,8 @@ internal sealed class FirstRunFakeSession : IAppSession
         return Task.CompletedTask;
     }
 
+    public Task DeleteDamagedFileAsync() => Task.CompletedTask;
+
     public Task RescanAsync(bool full) => Task.CompletedTask;
 
     public bool IsSimRunning => false;

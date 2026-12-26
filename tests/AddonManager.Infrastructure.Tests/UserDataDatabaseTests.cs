@@ -343,4 +343,16 @@ public sealed class UserDataDatabaseTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => db.Write(WriteScope.User, (c, t) => 0));
         Assert.Equal(0, db.Write(WriteScope.Cache, (c, t) => 0));
     }
+
+    [Fact]
+    public void Delete_removes_the_file_and_its_log_and_nothing_else()
+    {
+        foreach (var name in new[] { "userdata.db", "userdata.db-wal", "userdata.db-shm", "userdata.db.before-rework-1" })
+            File.WriteAllText(Path.Combine(_temp.Root, name), "x");
+
+        UserDataDatabase.Delete(DbFile);
+        UserDataDatabase.Delete(DbFile);
+
+        Assert.Equal([DbFile + ".before-rework-1"], Directory.GetFiles(_temp.Root));
+    }
 }

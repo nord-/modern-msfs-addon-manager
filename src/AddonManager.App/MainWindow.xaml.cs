@@ -23,8 +23,8 @@ public partial class MainWindow : FluentWindow
     /// <summary>The open Yes/No question, if any.</summary>
     private ContentDialog? asking;
 
-    /// <summary>Asks Yes or No in the app's own dialog over the window; Yes is the default button and Esc answers No.</summary>
-    public async Task<bool> ConfirmAsync(string caption, string text)
+    /// <summary>Asks Yes or No in the app's own dialog over the window; Yes is the default button unless <paramref name="defaultNo"/>, and Esc answers No.</summary>
+    public async Task<bool> ConfirmAsync(string caption, string text, bool defaultNo)
     {
         var dialog = new ContentDialog(DialogHost)
         {
@@ -32,7 +32,7 @@ public partial class MainWindow : FluentWindow
             Content = text,
             PrimaryButtonText = "Yes",
             CloseButtonText = "No",
-            DefaultButton = ContentDialogButton.Primary,
+            DefaultButton = defaultNo ? ContentDialogButton.Close : ContentDialogButton.Primary,
         };
         asking = dialog;
         try

@@ -29,7 +29,7 @@ public sealed class CardDialogViewModelTests
         Func<string?, Task<ImageSource?>>? load = null,
         Func<string?>? pick = null,
         Action<string>? open = null)
-        => new((caption, text) => Task.FromResult(confirm?.Invoke(caption, text) ?? true), load ?? (_ => Task.FromResult<ImageSource?>(null)), pick ?? (() => null), open ?? (_ => { }));
+        => new((caption, text, _) => Task.FromResult(confirm?.Invoke(caption, text) ?? true), load ?? (_ => Task.FromResult<ImageSource?>(null)), pick ?? (() => null), open ?? (_ => { }));
 
     private static CardDialogViewModel Dialog(
         FakeSession session,

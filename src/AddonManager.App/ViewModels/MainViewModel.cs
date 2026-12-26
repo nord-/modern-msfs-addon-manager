@@ -45,7 +45,7 @@ public sealed partial class MainViewModel : ObservableObject
     private string searchText = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowWall), nameof(ShowScanning), nameof(ShowFirstRun), nameof(ShowError), nameof(ShowMenu), nameof(ShowSettings), nameof(ShowRetryHint))]
+    [NotifyPropertyChangedFor(nameof(ShowWall), nameof(ShowScanning), nameof(ShowFirstRun), nameof(ShowError), nameof(ShowMenu), nameof(ShowSettings), nameof(ShowRetryHint), nameof(ShowDeleteFile))]
     [NotifyCanExecuteChangedFor(nameof(RescanCommand))]
     private SessionPhase phase = SessionPhase.Starting;
 
@@ -56,6 +56,10 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private string? errorText;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowDeleteFile))]
+    private string? damagedFile;
 
     /// <summary>The open card dialog, or <c>null</c>.</summary>
     [ObservableProperty]
@@ -92,6 +96,8 @@ public sealed partial class MainViewModel : ObservableObject
     public bool ShowMenu => Phase == SessionPhase.Ready;
 
     public bool ShowRetryHint => Phase == SessionPhase.Failed && CanRetry;
+
+    public bool ShowDeleteFile => Phase == SessionPhase.Failed && DamagedFile is not null;
 
     private bool CanRescan => Phase == SessionPhase.Ready || (Phase == SessionPhase.Failed && CanRetry);
 
@@ -210,10 +216,22 @@ public sealed partial class MainViewModel : ObservableObject
     private async Task DropAsync(bool valid, (string Caption, string Text)? confirm, Func<Task<string?>> change)
     {
         ClearNotice();
-        if (!valid || (confirm is { } c && !await services.Confirm(c.Caption, c.Text)))
+        if (!valid || (confirm is { } c && !await services.Confirm(c.Caption, c.Text, false)))
             return;
         if (await change() is { } refused)
             ShowNotice(refused);
+    }
+
+    /// <summary>Gives up a damaged user data file, after a Yes that names it.</summary>
+    [RelayCommand]
+    private async Task DeleteFile()
+    {
+        if (DamagedFile is { } file && await services.Confirm("Delete the app's database?",
+                $"{file} will be deleted. Your Libraries and everything you changed on cards are lost. Your add-ons, picture files and the links in Community are not touched.",
+                true))
+        {
+            await session.DeleteDamagedFileAsync();
+        }
     }
 
     [RelayCommand(CanExecute = nameof(CanRescan))]
@@ -262,6 +280,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         CanRetry = view.CanRetry;
+        DamagedFile = view.DamagedFile;
         ErrorText = view.Phase == SessionPhase.Ready ? null : view.Error;
         sessionLines = BannerText.Lines(view.Progress, view.Error);
         UpdateBanner();

@@ -15,15 +15,17 @@ public sealed class MainViewModelTests
     private readonly FakeSession session = new();
     private readonly List<string?> loads = [];
     private readonly List<(string Caption, string Text)> prompts = [];
+    private readonly List<bool> defaults = [];
     private bool answer = true;
     private Func<string?, Task<ImageSource?>> loader;
 
     public MainViewModelTests() => loader = _ => Task.FromResult<ImageSource?>(null);
 
     private MainViewModel Create(Action<Action>? post = null)
-        => new(session, post ?? (a => a()), new DialogServices((caption, text) =>
+        => new(session, post ?? (a => a()), new DialogServices((caption, text, defaultNo) =>
         {
             prompts.Add((caption, text));
+            defaults.Add(defaultNo);
             return Task.FromResult(answer);
         }, path =>
         {
@@ -961,5 +963,43 @@ public sealed class MainViewModelTests
 
         Assert.Single(session.Removed);
         Assert.Equal("no", vm.BannerLines[^1]);
+    }
+
+    private static SessionView FailedWith(string? damagedFile) => new(SessionPhase.Failed, null, null, "Broken.", DamagedFile: damagedFile);
+
+    [Fact]
+    public void The_delete_button_shows_only_for_a_damaged_file()
+    {
+        var vm = Create();
+
+        Show(FailedWith(null));
+        Assert.False(vm.ShowDeleteFile);
+
+        Show(FailedWith(@"C:\Data\userdata.db"));
+        Assert.True(vm.ShowDeleteFile);
+
+        Show(Ready(Board()));
+        Assert.False(vm.ShowDeleteFile);
+    }
+
+    [Fact]
+    public async Task Delete_asks_first_and_a_no_deletes_nothing()
+    {
+        var vm = Create();
+        Show(FailedWith(@"C:\Data\userdata.db"));
+        answer = false;
+
+        await vm.DeleteFileCommand.ExecuteAsync(null);
+
+        var text = Assert.Single(prompts).Text;
+        Assert.Contains(@"C:\Data\userdata.db", text);
+        Assert.Contains("picture files", text);
+        Assert.True(Assert.Single(defaults));
+        Assert.Equal(0, session.Deletes);
+
+        answer = true;
+        await vm.DeleteFileCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, session.Deletes);
     }
 }

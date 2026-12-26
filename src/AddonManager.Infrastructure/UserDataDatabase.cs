@@ -116,6 +116,21 @@ public sealed class UserDataDatabase : IDisposable
         }
     }
 
+    /// <summary>Deletes the file and its log, for a damaged file the user chose to give up. A missing one is fine.</summary>
+    public static void Delete(string filePath)
+    {
+        try
+        {
+            // The file first: when another program holds it, nothing is touched.
+            foreach (var side in new[] { "", "-wal", "-shm" })
+                File.Delete(filePath + side);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw UserDataException.Unusable(filePath, ex);
+        }
+    }
+
     // The log is folded into the file first, so one rename moves everything.
     private static void SetAside(string file)
     {

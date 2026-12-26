@@ -51,7 +51,7 @@ public partial class App : Application
         Action<Action> post = action => Dispatcher.InvokeAsync(action);
         var thumbnails = new ThumbnailCache();
         var services = new DialogServices(
-            (caption, text) => ((MainWindow)MainWindow).ConfirmAsync(caption, text),
+            (caption, text, defaultNo) => ((MainWindow)MainWindow).ConfirmAsync(caption, text, defaultNo),
             thumbnails.LoadAsync,
             PickImage,
             url => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }));

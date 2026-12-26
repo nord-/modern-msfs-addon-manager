@@ -28,6 +28,12 @@ public interface IAppSession
     Task RescanAsync(bool full);
 
     /// <summary>
+    /// Deletes the damaged user data file of a Failed view and starts again, at first run. Does nothing without one; a file that cannot be
+    /// deleted shows the error and keeps the offer.
+    /// </summary>
+    Task DeleteDamagedFileAsync();
+
+    /// <summary>
     /// Why <paramref name="folder"/> can't be a Library, or <c>null</c> when it can: whether the folder can be read. Can block for a long
     /// time on a share that is down, so call it off the UI thread. <c>null</c> before the install is known.
     /// </summary>

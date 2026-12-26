@@ -14,8 +14,8 @@ public sealed class CardDialogViewModelTests
     private const string SimText = "MSFS is running. Close it to change add-ons.";
     private const string Locked = "userdata.db is locked";
 
-    private static CardPackage With(string name, bool on = true, bool canSwitch = true, string? reason = null, bool removable = false, string[]? copies = null)
-        => Package(name) with { On = on, CanSwitch = canSwitch, DisabledReason = reason, Removable = removable, Copies = [.. (copies ?? []).Select(p => new PackageCopy(new PackageName(name), p, new LibraryRoot(@"C:\Lib"), new Manifest(null, null, null, null, [])))] };
+    private static CardPackage With(string name, bool on = true, bool canSwitch = true, bool removable = false, string[]? copies = null)
+        => Package(name) with { On = on, CanSwitch = canSwitch, Removable = removable, Copies = [.. (copies ?? []).Select(p => new PackageCopy(new PackageName(name), p, new LibraryRoot(@"C:\Lib"), new Manifest(null, null, null, null, [])))] };
 
     private static CardPackage Profile(string name) => Package(name) with { Kind = PackageKind.GsxProfile, Lock = LockReason.GsxProfile };
 
@@ -49,104 +49,12 @@ public sealed class CardDialogViewModelTests
         => new(session, board, CardRef.Of(card), services ?? Services(), notice ?? (_ => { }), changeStarting ?? (() => { }));
 
     [Fact]
-    public void Rows_show_the_package_facts_and_the_reason()
-    {
-        var dup = With("dup", copies: [@"C:\A\dup", @"C:\B\dup"]) with { Version = "1.2" };
-        var gone = With("gone", on: false, canSwitch: false, reason: "Not found", removable: true);
-        var vm = Dialog(new FakeSession(), CardOf(1, "Schiphol", dup, gone));
-
-        Assert.Equal("Schiphol", vm.NameText);
-        var first = vm.Rows[0];
-        Assert.Equal(@"C:\Lib\dup", first.Path);
-        Assert.Equal("dup", first.FolderName);
-        Assert.Equal(new CreditLine(null, "v1.2"), first.Credit);
-        Assert.Equal(@"C:\Lib\dup", first.ActiveCopy);
-        Assert.Null(first.Reason);
-        Assert.False(first.CanRemove);
-        var second = vm.Rows[1];
-        Assert.Null(second.ActiveCopy);
-        Assert.Equal("Not found", second.Reason);
-        Assert.True(second.CanRemove);
-    }
-
-    [Fact]
     public void The_switch_shows_the_switchable_packages_only()
     {
         var vm = Dialog(new FakeSession(), CardOf(1, "Mixed", With("a"), With("locked", on: false, canSwitch: false), With("gone", on: false, canSwitch: false)));
 
         Assert.True(vm.SwitchOn);
-        Assert.True(vm.CanToggle);
-        Assert.Null(vm.SwitchReason);
-    }
-
-    [Fact]
-    public void A_card_without_switchable_packages_disables_the_switch()
-    {
-        var vm = Dialog(new FakeSession(), CardOf(1, "Locked", With("a", on: false, canSwitch: false)));
-
-        Assert.False(vm.SwitchOn);
-        Assert.False(vm.CanToggle);
-        Assert.Equal("No package on this card can be switched", vm.SwitchReason);
-    }
-
-    [Fact]
-    public void While_the_sim_runs_the_sim_text_wins()
-    {
-        var vm = Dialog(new FakeSession { IsSimRunning = true }, CardOf(1, "Locked", With("a", on: false, canSwitch: false)));
-
-        Assert.False(vm.CanToggle);
-        Assert.Equal(SimText, vm.SwitchReason);
-    }
-
-    [Fact]
-    public async Task A_click_refused_by_the_sim_keeps_the_switch_disabled()
-    {
-        var session = new FakeSession { SwitchMessage = SimText };
-        var vm = Dialog(session, CardOf(1, "A", With("a")));
-
-        await vm.ToggleCommand.ExecuteAsync(null);
-        vm.Update(BoardOf(CardOf(1, "A", With("a", on: false))));
-
-        Assert.Null(vm.Message);
-        Assert.Equal(SimText, vm.SwitchReason);
-        Assert.False(vm.CanToggle);
-        Assert.False(vm.ToggleCommand.CanExecute(null));
-    }
-
-    [Fact]
-    public async Task The_message_clears_at_the_next_command()
-    {
-        var session = new FakeSession { SwitchMessage = "Could not change a: locked" };
-        var vm = Dialog(session, CardOf(1, "A", With("a"), With("gone", on: false, canSwitch: false, removable: true)));
-        await vm.ToggleCommand.ExecuteAsync(null);
-        Assert.NotNull(vm.Message);
-
-        string? seen = "unset";
-        session.OnSwitch = _ => seen = vm.Message;
-        session.SwitchMessage = null;
-        await vm.ToggleCommand.ExecuteAsync(null);
-        Assert.Null(seen);
-        Assert.Null(vm.Message);
-
-        session.SwitchMessage = "Could not change a: locked";
-        await vm.ToggleCommand.ExecuteAsync(null);
-        Assert.NotNull(vm.Message);
-        await vm.RemoveCommand.ExecuteAsync(vm.Rows[1]);
-        Assert.Null(vm.Message);
-    }
-
-    [Fact]
-    public async Task A_failed_switch_shows_its_message()
-    {
-        var session = new FakeSession { SwitchMessage = "Could not change a: locked" };
-        var vm = Dialog(session, CardOf(1, "A", With("a")));
-
-        await vm.ToggleCommand.ExecuteAsync(null);
-
-        Assert.Equal("Could not change a: locked", vm.Message);
-        Assert.True(vm.CanToggle);
-        Assert.Null(vm.SwitchReason);
-        Assert.Equal([new CardRef(1)], session.Switched);
+        Assert.True(vm.HasSwitch);
     }
 
     [Theory]
@@ -175,6 +83,112 @@ public sealed class CardDialogViewModelTests
         await vm.ToggleCommand.ExecuteAsync(null);
 
         Assert.True(raised >= 1);
+    }
+
+    [Theory]
+    [InlineData("Orbx", "1.2", @"Orbx · v1.2 · C:\Lib\a")]
+    [InlineData(null, "v1.2", @"v1.2 · C:\Lib\a")]
+    [InlineData("Orbx", " ", @"Orbx · C:\Lib\a")]
+    public void A_package_row_shows_creator_version_and_path(string? creator, string version, string detail)
+    {
+        var vm = Dialog(new FakeSession(), CardOf(1, "A", With("a") with { Creator = creator, Version = version }));
+
+        var row = Assert.Single(vm.Rows);
+        Assert.Equal(("a", detail), (row.Title, row.Detail));
+        Assert.False(row.InUse);
+        Assert.False(row.CanUse);
+        Assert.False(vm.OnlyOneCanBeOn);
+    }
+
+    [Fact]
+    public void A_not_found_row_says_so_and_shows_where_it_was()
+    {
+        var gone = With("a", on: false, canSwitch: false, removable: true) with { Presence = Presence.NotFound, Version = "1.2" };
+
+        var row = Assert.Single(Dialog(new FakeSession(), CardOf(1, "A", gone)).Rows);
+
+        Assert.Equal(("a · Not found", @"C:\Lib\a", true), (row.Title, row.Detail, row.CanRemove));
+    }
+
+    [Fact]
+    public void Built_in_rows_say_built_in()
+    {
+        BuiltInPart builtIn = new(new PackageName("microsoft-airport-essa"), "Kiruna", Code("ESNQ")) { Creator = "Microsoft", Version = "1.2.3" };
+        var vm = Dialog(new FakeSession(), Card(1, "Kiruna", builtIns: [builtIn]));
+
+        Assert.Equal(new BuiltInRow("Kiruna", "Microsoft · v1.2.3 · built in"), Assert.Single(vm.BuiltIns));
+    }
+
+    private static CardPackage TwoCopies(bool on) => With("a", on: on, copies: [@"C:\Old\a", @"C:\Lib\a"]);
+
+    [Fact]
+    public void Two_copies_give_two_rows_with_the_one_in_use_first()
+    {
+        var vm = Dialog(new FakeSession(), CardOf(1, "A", TwoCopies(on: true)));
+
+        Assert.Equal([(@"C:\Lib\a", true), (@"C:\Old\a", false)], vm.Rows.Select(r => (r.Detail, r.InUse)));
+        Assert.True(vm.OnlyOneCanBeOn);
+    }
+
+    [Fact]
+    public void Use_this_copy_shows_only_while_the_package_is_on()
+    {
+        Assert.Equal([false, true], Dialog(new FakeSession(), CardOf(1, "A", TwoCopies(on: true))).Rows.Select(r => r.CanUse));
+        Assert.Equal([false, false], Dialog(new FakeSession(), CardOf(1, "A", TwoCopies(on: false))).Rows.Select(r => r.CanUse));
+    }
+
+    [Fact]
+    public async Task Use_this_copy_sends_the_copy_path()
+    {
+        var session = new FakeSession();
+        var vm = Dialog(session, CardOf(1, "A", TwoCopies(on: true)));
+
+        await vm.UseCopyCommand.ExecuteAsync(vm.Rows[1]);
+
+        Assert.Equal([(new CardRef(1), new PackageName("a"), @"C:\Old\a")], session.CopiesUsed);
+    }
+
+    [Fact]
+    public void Two_copies_of_one_package_do_not_offer_split()
+    {
+        var vm = Dialog(new FakeSession(), CardOf(1, "A", TwoCopies(on: true)));
+
+        Assert.False(vm.CanSplit);
+        Assert.False(vm.SplitCommand.CanExecute(vm.Rows[0]));
+    }
+
+    [Fact]
+    public async Task A_refused_switch_goes_to_the_banner_and_snaps_back()
+    {
+        var session = new FakeSession { IsSimRunning = true, SwitchMessage = SimText };
+        var notices = new List<string>();
+        var vm = Dialog(session, CardOf(1, "A", With("a")), notice: notices.Add);
+        var raised = 0;
+        vm.PropertyChanged += (_, e) => raised += e.PropertyName == nameof(CardDialogViewModel.SwitchOn) ? 1 : 0;
+
+        Assert.True(vm.ToggleCommand.CanExecute(null));
+        await vm.ToggleCommand.ExecuteAsync(null);
+
+        Assert.Equal([SimText], notices);
+        Assert.True(raised >= 1);
+        Assert.True(vm.SwitchOn);
+    }
+
+    [Fact]
+    public void A_card_without_switchable_packages_has_no_switch()
+        => Assert.False(Dialog(new FakeSession(), CardOf(1, "A", With("a", on: false, canSwitch: false))).HasSwitch);
+
+    [Fact]
+    public async Task A_name_refused_on_enter_goes_to_the_banner()
+    {
+        var session = new FakeSession { RenameMessage = Locked };
+        var notices = new List<string>();
+        var vm = Dialog(session, CardOf(1, "A", With("a")), notice: notices.Add);
+        vm.NameText = "B";
+
+        await vm.SaveNameAsync();
+
+        Assert.Equal([Locked], notices);
     }
 
     [Fact]
@@ -209,54 +223,6 @@ public sealed class CardDialogViewModelTests
         Assert.Equal(0, asked);
         var removed = Assert.Single(session.Removed);
         Assert.Equal(PackageKey.Folder(new PackageName("gone")), removed.Package);
-    }
-
-    [Fact]
-    public void Built_in_rows_follow_the_package_rows()
-    {
-        BuiltInPart builtIn = new(new PackageName("microsoft-airport-essa"), "Kiruna", Code("ESNQ")) { Creator = "Microsoft", Version = "1.2.3" };
-        var vm = Dialog(new FakeSession(), Card(1, "Kiruna", builtIns: [builtIn]));
-
-        Assert.Equal(new BuiltInRow("Kiruna", "microsoft-airport-essa", new CreditLine("Microsoft", " · v1.2.3")), Assert.Single(vm.BuiltIns));
-    }
-
-    [Fact]
-    public async Task Remove_does_nothing_for_a_row_without_a_key()
-    {
-        var session = new FakeSession();
-        var vm = Dialog(session, CardOf(1, "A", With("a")));
-
-        await vm.RemoveCommand.ExecuteAsync(new GsxProfileRow("EHAM-other", null, false, null, null, true));
-
-        Assert.Empty(session.Removed);
-    }
-
-    [Fact]
-    public async Task A_failed_remove_shows_its_message()
-    {
-        var session = new FakeSession { RemoveMessage = "Could not remove gone: in use" };
-        var vm = Dialog(session, CardOf(1, "A", With("gone", on: false, canSwitch: false, removable: true)));
-
-        await vm.RemoveCommand.ExecuteAsync(vm.Rows[0]);
-
-        Assert.Equal("Could not remove gone: in use", vm.Message);
-        Assert.True(vm.RemoveCommand.CanExecute(vm.Rows[0]));
-    }
-
-    [Fact]
-    public async Task Remove_is_offered_only_on_removable_rows_and_not_while_the_sim_runs()
-    {
-        var card = CardOf(1, "A", With("ok"), With("gone", on: false, canSwitch: false, removable: true));
-        var vm = Dialog(new FakeSession(), card);
-        Assert.False(vm.RemoveCommand.CanExecute(vm.Rows[0]));
-        Assert.True(vm.RemoveCommand.CanExecute(vm.Rows[1]));
-
-        var running = Dialog(new FakeSession { IsSimRunning = true }, card);
-        Assert.All(running.Rows, r => Assert.False(running.RemoveCommand.CanExecute(r)));
-
-        var refused = Dialog(new FakeSession { RemoveMessage = SimText }, card);
-        await refused.RemoveCommand.ExecuteAsync(refused.Rows[1]);
-        Assert.All(refused.Rows, r => Assert.False(refused.RemoveCommand.CanExecute(r)));
     }
 
     [Fact]
@@ -314,14 +280,15 @@ public sealed class CardDialogViewModelTests
     public async Task A_name_refused_on_focus_loss_stays_and_is_sent_again_by_the_next_commit()
     {
         var session = new FakeSession { RenameMessage = Locked };
-        var vm = Dialog(session, CardOf(1, "A", With("a")));
+        var notices = new List<string>();
+        var vm = Dialog(session, CardOf(1, "A", With("a")), notice: notices.Add);
         vm.NameFocused = true;
         vm.NameText = "Home";
 
         await vm.NameLostFocusAsync();
 
         Assert.False(vm.NameFocused);
-        Assert.Equal(Locked, vm.Message);
+        Assert.Equal([Locked], notices);
         Assert.Equal("Home", vm.NameText);
         vm.Update(BoardOf(CardOf(1, "A2", With("a"))));
         Assert.Equal("Home", vm.NameText);
@@ -378,27 +345,6 @@ public sealed class CardDialogViewModelTests
 
         Assert.Null(await vm.CommitNameAsync());
         Assert.Empty(session.Renamed);
-    }
-
-    [Fact]
-    public async Task Switching_to_another_card_saves_the_name_and_shows_that_card()
-    {
-        var session = new FakeSession();
-        var a = CardOf(1, "A", With("a"));
-        var b = Card(2, "B", packages: ["b1", "b2"]);
-        var vm = Dialog(session, Board(a, b), a);
-        vm.NameText = "Home";
-
-        await vm.ShowCardCommand.ExecuteAsync(CardRef.Of(b));
-
-        Assert.Equal([(new CardRef(1), (string?)"Home")], session.Renamed);
-        Assert.Equal("B", vm.NameText);
-        Assert.Equal(["b1", "b2"], vm.Rows.Select(r => r.FolderName));
-        Assert.Null(await vm.CommitNameAsync());
-        Assert.Single(session.Renamed);
-
-        await vm.ToggleCommand.ExecuteAsync(null);
-        Assert.Equal([new CardRef(2)], session.Switched);
     }
 
     [Fact]
@@ -567,15 +513,17 @@ public sealed class CardDialogViewModelTests
     }
 
     [Fact]
-    public async Task A_session_refusal_shows_the_message()
+    public async Task A_session_refusal_goes_to_the_banner()
     {
-        var (session, vm) = CodeDialog();
+        var session = new FakeSession { Airports = Known() };
+        var notices = new List<string>();
+        var vm = Dialog(session, CardOf(1, "A", With("a")), notice: notices.Add);
         session.AddCodeResult = (null, "userdata.db is locked");
         vm.CodeText = "EHAM";
 
         await vm.AddCodeCommand.ExecuteAsync(null);
 
-        Assert.Equal("userdata.db is locked", vm.Message);
+        Assert.Equal(["userdata.db is locked"], notices);
         Assert.Equal("EHAM", vm.CodeText);
         Assert.Null(vm.CodeMessage);
     }
@@ -602,12 +550,12 @@ public sealed class CardDialogViewModelTests
     public void Profiles_are_not_package_rows_and_split_needs_two_other_packages()
     {
         var one = Dialog(new FakeSession(), CardOf(1, "A", With("a"), Profile("EHAM-xyz")));
-        Assert.Equal(["a"], one.Rows.Select(r => r.FolderName));
+        Assert.Equal(["a"], one.Rows.Select(r => r.Key.Name.Value));
         Assert.False(one.CanSplit);
         Assert.False(one.SplitCommand.CanExecute(one.Rows[0]));
 
         var two = Dialog(new FakeSession(), CardOf(1, "A", With("a"), With("b"), Profile("EHAM-xyz")));
-        Assert.Equal(["a", "b"], two.Rows.Select(r => r.FolderName));
+        Assert.Equal(["a", "b"], two.Rows.Select(r => r.Key.Name.Value));
         Assert.True(two.CanSplit);
         Assert.True(two.SplitCommand.CanExecute(two.Rows[0]));
     }
@@ -616,22 +564,13 @@ public sealed class CardDialogViewModelTests
     public async Task Split_calls_the_session_with_the_row()
     {
         var session = new FakeSession { SplitMessage = Locked };
-        var vm = Dialog(session, CardOf(1, "A", With("a"), With("b")));
+        var notices = new List<string>();
+        var vm = Dialog(session, CardOf(1, "A", With("a"), With("b")), notice: notices.Add);
 
         await vm.SplitCommand.ExecuteAsync(vm.Rows[1]);
 
         Assert.Equal([(new CardRef(1), PackageKey.Folder(new PackageName("b")))], session.Splits);
-        Assert.Equal(Locked, vm.Message);
-    }
-
-    [Fact]
-    public void Locked_rows_are_dimmed()
-    {
-        var vm = Dialog(new FakeSession(), CardOf(1, "A", With("a"), With("held") with { Lock = LockReason.GsxProfile }));
-
-        Assert.False(vm.Rows[0].Dimmed);
-        Assert.True(vm.Rows[1].Dimmed);
-        Assert.Equal(PackageKey.Folder(new PackageName("held")), ((IRemovableRow)vm.Rows[1]).Key);
+        Assert.Equal([Locked], notices);
     }
 
     [Fact]
@@ -714,28 +653,6 @@ public sealed class CardDialogViewModelTests
         var vm = Dialog(new FakeSession(), GsxCard(1, "Kiruna", "ESSA"), services: Services(open: _ => throw new InvalidOperationException("No browser")));
 
         vm.SearchCommand.Execute(null);
-
-        Assert.Null(vm.Message);
     }
 
-    [Fact]
-    public void A_package_row_carries_its_credit()
-    {
-        var card = Card(1, "Gdansk", codes: ["EPGD"]) with { Packages = [Package("epgd") with { Creator = "Drzewiecki Design", Version = "1.6.0" }] };
-
-        var vm = Dialog(new FakeSession(), card);
-
-        Assert.Equal(new CreditLine("Drzewiecki Design", " · v1.6.0"), Assert.Single(vm.Rows).Credit);
-    }
-
-    [Fact]
-    public void A_card_where_nothing_can_be_switched_has_no_switch_but_keeps_the_reason()
-    {
-        var card = Card(1, "Fixed") with { Packages = [Package("a") with { CanSwitch = false }, Package("b") with { CanSwitch = false }] };
-
-        var vm = Dialog(new FakeSession(), card);
-
-        Assert.False(vm.HasSwitch);
-        Assert.Equal("No package on this card can be switched", vm.SwitchReason);
-    }
 }

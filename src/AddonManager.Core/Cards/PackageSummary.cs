@@ -13,7 +13,7 @@ public enum LockReason { None, GsxProfile }
 
 /// <summary>Everything the board, placement and editor need to know about one Package (spec 6.1 to 6.4).</summary>
 /// <param name="Path">The active copy, or the last known path.</param>
-/// <param name="Codes">The Package's real Airport links as the card shows them (manual links added, removed ICAO codes gone), sorted.</param>
+/// <param name="Codes">The Package's real Airport links as the card shows them (manual links added), sorted.</param>
 /// <param name="OwnCodes">The ICAO codes the Package's own content gives it (BGL records and name or title tokens), whatever its card says; what the memo stores.</param>
 /// <param name="Copies">Every Library copy path, for the Duplicate copy choice.</param>
 /// <param name="Airports">The records (name and position) of the Airports among <paramref name="Codes"/>, sorted by ICAO code; an ICAO code with neither is absent.</param>

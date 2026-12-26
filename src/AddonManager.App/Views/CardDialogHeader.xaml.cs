@@ -26,8 +26,7 @@ public partial class CardDialogHeader : UserControl
         if (e.Key != Key.Enter || Dialog is not { } dialog)
             return;
         e.Handled = true;
-        if (await dialog.CommitNameAsync() is { } refused)
-            dialog.Message = refused;
+        await dialog.SaveNameAsync();
     }
 
     private void OnNameGotFocus(object sender, KeyboardFocusChangedEventArgs e)

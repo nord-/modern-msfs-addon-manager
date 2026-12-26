@@ -11,4 +11,7 @@ public static class CardText
             return null;
         return trimmed[0] is 'v' or 'V' ? trimmed : "v" + trimmed;
     }
+
+    /// <summary>The parts that are there, with " · " between them.</summary>
+    public static string Join(params string?[] parts) => string.Join(" · ", parts.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p!.Trim()));
 }

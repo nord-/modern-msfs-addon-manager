@@ -668,25 +668,6 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
-    public async Task A_refused_save_on_switch_does_not_carry_the_text_to_the_other_card()
-    {
-        session.RenameMessage = Locked;
-        var vm = Create();
-        Show(Ready(Board(Card(1, "A", codes: ["ESSA"]), Card(2, "B", codes: ["ESSB"]))));
-        var dialog = Open(vm);
-        dialog.NameText = "Home";
-        dialog.CodeText = "EH";
-
-        await dialog.ShowCardCommand.ExecuteAsync(new CardRef(2));
-
-        Assert.Same(dialog, vm.CardDialog);
-        Assert.Equal("B", dialog.NameText);
-        Assert.Equal("", dialog.CodeText);
-        Assert.Null(dialog.Message);
-        Assert.Equal(Locked, vm.BannerLines[^1]);
-    }
-
-    [Fact]
     public async Task A_refusal_of_the_focus_loss_commit_reaches_the_banner_on_close()
     {
         var hold = new TaskCompletionSource<string?>();
@@ -706,26 +687,6 @@ public sealed class MainViewModelTests
         Assert.Null(vm.CardDialog);
         Assert.Equal(Locked, vm.BannerLines[^1]);
         Assert.Single(session.Renamed);
-    }
-
-    [Fact]
-    public async Task A_switch_whose_commit_finishes_after_escape_does_nothing_more()
-    {
-        var hold = new TaskCompletionSource<string?>();
-        session.RenameHold = hold;
-        var vm = Create();
-        Show(Ready(Board(Card(1, "A", codes: ["ESSA"]), Card(2, "B", codes: ["ESSB"]))));
-        var dialog = Open(vm);
-        dialog.NameText = "Home";
-
-        var show = dialog.ShowCardCommand.ExecuteAsync(new CardRef(2));
-        vm.DiscardCardCommand.Execute(null);
-        hold.SetResult(Locked);
-        await show;
-
-        Assert.Null(vm.CardDialog);
-        Assert.Equal("A", dialog.NameText);
-        Assert.Empty(vm.BannerLines);
     }
 
     private const string Gone = "The card is no longer there.";

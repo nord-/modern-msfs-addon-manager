@@ -84,7 +84,6 @@ public class CardTitlesTests
             airports,
             false,
             true,
-            null,
             true);
 
         return new Card(

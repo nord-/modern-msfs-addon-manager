@@ -106,12 +106,18 @@ public sealed partial class CardDialogViewModel
         return result;
     }
 
-    /// <summary>The view's only focus-loss entry: commits, shows a refusal as <see cref="Message"/>, then refreshes the box as a new board would.</summary>
+    /// <summary>The view's Enter entry: commits and shows a refusal in the banner.</summary>
+    public async Task SaveNameAsync()
+    {
+        if (await CommitNameAsync() is { } refused)
+            notice(refused);
+    }
+
+    /// <summary>The view's only focus-loss entry: saves, then refreshes the box as a new board would.</summary>
     public async Task NameLostFocusAsync()
     {
         NameFocused = false;
-        if (await CommitNameAsync() is { } refused)
-            Message = refused;
+        await SaveNameAsync();
         RefreshName();
     }
 
@@ -123,7 +129,6 @@ public sealed partial class CardDialogViewModel
 
     private async Task<string?> SendNameAsync(string text)
     {
-        Message = null;
         changeStarting();
         var result = await session.RenameAsync(cardRef, text.Length == 0 ? null : text);
         if (result is null)
@@ -141,13 +146,6 @@ public sealed partial class CardDialogViewModel
     {
         filledName = card.Name;
         NameText = card.Name;
-    }
-
-    private void ResetCodeField()
-    {
-        CodeText = "";
-        CodeMessage = null;
-        SuggestionsOpen = false;
     }
 
     partial void OnCodeTextChanged(string value)

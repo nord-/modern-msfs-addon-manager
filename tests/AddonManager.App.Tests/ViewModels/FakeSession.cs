@@ -106,7 +106,14 @@ internal sealed class FakeSession : IAppSession
     /// <summary>Runs inside <c>SwitchCardAsync</c> before it returns; a test throws or changes <c>IsSimRunning</c> here.</summary>
     public Action<CardRef>? OnSwitch { get; set; }
 
-    public Task<string?> UseCopyAsync(CardRef card, PackageName package, string copyPath) => Task.FromResult<string?>(null);
+    /// <summary>The card, Package and copy of each <c>UseCopyAsync</c> call.</summary>
+    public List<(CardRef Card, PackageName Package, string Path)> CopiesUsed { get; } = [];
+
+    public Task<string?> UseCopyAsync(CardRef card, PackageName package, string copyPath)
+    {
+        CopiesUsed.Add((card, package, copyPath));
+        return Task.FromResult<string?>(null);
+    }
 
     public Task<string?> SwitchCardAsync(CardRef card)
     {
@@ -226,7 +233,7 @@ internal static class Boards
 
     public static CardPackage Package(string name) => new(
         PackageKind.Folder, new PackageName(name), name, @"C:\Lib\" + name, null, null, PackageSource.Library, Presence.Found, LockReason.None,
-        null, [], [], true, true, null, false);
+        null, [], [], true, true, false);
 
     public static Card Card(
         long id,

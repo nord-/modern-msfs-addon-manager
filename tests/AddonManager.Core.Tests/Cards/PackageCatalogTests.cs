@@ -24,7 +24,7 @@ public sealed class PackageCatalogTests
     private static PackageSummary Of(IReadOnlyDictionary<PackageName, PackageSummary> packages, string name) => packages[new PackageName(name)];
 
     private static void Place(World w, params string[] names)
-        => w.Group(Category.Scenery, CardTab.Landscapes, names);
+        => w.Group(Category.Scenery, names);
 
     [Fact]
     public void A_library_package_with_content_is_found_with_its_facts()
@@ -220,10 +220,9 @@ public sealed class PackageCatalogTests
     {
         var w = WorldWithLibrary();
         w.Add(Scenery("x", fullRecords: [Rec("EHAM", "Schiphol"), Rec("EHLE", "Lelystad")]));
-        var card = w.Group(Category.Scenery, CardTab.Landscapes, "x");
+        var card = w.Group(Category.Scenery, "x");
         card.AddCode(Code("EHAM"));
         card.AddCode(Code("EHRD"));
-        card.RemoveCode(Code("EHLE"));
 
         w.Place();
 
@@ -231,7 +230,7 @@ public sealed class PackageCatalogTests
         Assert.Equal([Code("EHAM"), Code("EHLE")], memo.Codes);
         Assert.Equal([Code("EHAM"), Code("EHLE")], memo.Airports.Select(a => a.Code));
         var s = Of(Packages(w), "x");
-        Assert.Equal([Code("EHAM"), Code("EHRD")], s.Codes);
+        Assert.Equal([Code("EHAM"), Code("EHLE"), Code("EHRD")], s.Codes);
         Assert.Equal([Code("EHAM"), Code("EHLE")], s.OwnCodes);
     }
 
@@ -244,7 +243,7 @@ public sealed class PackageCatalogTests
         var w = new World();
         w.Library(@"D:\Lib");
         w.State.Packages[new PackageName("foo")] = new PackageState { Memo = MemoAt(@"D:\Lib\foo") };
-        w.Group(Category.Scenery, CardTab.Landscapes, "foo");
+        w.Group(Category.Scenery, "foo");
 
         var s = Of(Packages(w), "foo");
 
@@ -278,7 +277,7 @@ public sealed class PackageCatalogTests
         w.Library(SimAddons);
         var locked = Path.Combine(SimAddons, "Locked");
         w.State.Packages[new PackageName("x")] = new PackageState { Memo = MemoAt(Path.Combine(locked, "x")) };
-        w.Group(Category.Scenery, CardTab.Landscapes, "x");
+        w.Group(Category.Scenery, "x");
         w.Inaccessible(locked);
 
         var s = Of(Packages(w), "x");
@@ -320,7 +319,7 @@ public sealed class PackageCatalogTests
         w.Add(Scenery("grancanaria"));
         var input = w.Input();
 
-        w.Group(Category.Scenery, CardTab.Airports, "grancanaria").AddCode(Code("GCLP"));
+        w.Group(Category.Scenery, "grancanaria").AddCode(Code("GCLP"));
         var s = Of(PackageCatalog.Build(w.State, input.Reanalyze(w.State)), "grancanaria");
 
         Assert.Equal([Code("GCLP")], s.Codes);

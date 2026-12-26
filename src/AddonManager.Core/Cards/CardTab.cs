@@ -7,14 +7,13 @@ public enum CardTab
     Airports,
     Landscapes,
     Aircraft,
-    Instruments,
     Other,
 }
 
 public static class CardTabs
 {
     private static readonly CardTab[] Scenery = [CardTab.Airports, CardTab.Landscapes];
-    private static readonly CardTab[] Aircraft = [CardTab.Aircraft, CardTab.Instruments, CardTab.Other];
+    private static readonly CardTab[] Aircraft = [CardTab.Aircraft];
     private static readonly CardTab[] Other = [CardTab.Other];
 
     /// <summary>The tabs of a section, in display order.</summary>
@@ -25,34 +24,11 @@ public static class CardTabs
         _ => Other,
     };
 
-    public static bool IsValid(Category section, CardTab tab) => Of(section).Contains(tab);
-
-    /// <summary>
-    /// The tab a new card starts on (spec 6.5). Scenery: Airports with ICAO codes, else Landscapes. Aircraft: Instruments for an
-    /// INSTRUMENTS Package, Aircraft when a Package's Container has a provider or a locked base, else Other.
-    /// </summary>
-    public static CardTab Initial(Category section, IReadOnlyList<PackageSummary> packages, int codeCount, AircraftIndex aircraft)
+    /// <summary>The tab of a card: computed from its section and number of ICAO codes, never stored (spec 4).</summary>
+    public static CardTab For(Category section, int codeCount) => section switch
     {
-        var ordered = packages.OrderBy(p => p.Name.Value, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Path, StringComparer.OrdinalIgnoreCase).ToList();
-        switch (section)
-        {
-            case Category.Scenery:
-                return codeCount > 0 ? CardTab.Airports : CardTab.Landscapes;
-            case Category.Aircraft:
-                if (ordered.Count > 0 && CategoryRules.IsInstruments(ordered[0].ContentType))
-                {
-                    return CardTab.Instruments;
-                }
-
-                return ordered.Any(p => p.Containers.Any(c => HasProviderOrBase(aircraft, c))) ? CardTab.Aircraft : CardTab.Other;
-            default:
-                return CardTab.Other;
-        }
-    }
-
-    private static bool HasProviderOrBase(AircraftIndex aircraft, string container)
-    {
-        var group = aircraft.Groups.FirstOrDefault(g => string.Equals(g.Key, container, StringComparison.OrdinalIgnoreCase)).Value;
-        return group is not null && (group.Providers.Count > 0 || group.LockedBases.Count > 0);
-    }
+        Category.Scenery => codeCount > 0 ? CardTab.Airports : CardTab.Landscapes,
+        Category.Aircraft => CardTab.Aircraft,
+        _ => CardTab.Other,
+    };
 }

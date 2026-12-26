@@ -18,8 +18,8 @@ public class UserStateTests
     public void Forget_removes_a_card_left_without_packages()
     {
         var state = new UserState();
-        var two = state.NewCard(Category.Scenery, CardTab.Airports, [], Now);
-        var one = state.NewCard(Category.Scenery, CardTab.Airports, [], Now);
+        var two = state.NewCard(Category.Scenery, [], Now);
+        var one = state.NewCard(Category.Scenery, [], Now);
         state.SetCard(Key("a"), two.Id);
         state.SetCard(Key("b"), two.Id);
         state.SetCard(Key("c"), one.Id);
@@ -40,10 +40,10 @@ public class UserStateTests
     {
         var state = new UserState();
 
-        var first = state.NewCard(Category.Other, CardTab.Other, [], Now);
-        var second = state.NewCard(Category.Other, CardTab.Other, [], Now);
+        var first = state.NewCard(Category.Other, [], Now);
+        var second = state.NewCard(Category.Other, [], Now);
         state.Cards.Remove(second);
-        var third = state.NewCard(Category.Other, CardTab.Other, [], Now);
+        var third = state.NewCard(Category.Other, [], Now);
 
         Assert.Equal([1, 2, 3], [first.Id, second.Id, third.Id]);
         Assert.Equal(4, state.NextCardId);
@@ -57,8 +57,8 @@ public class UserStateTests
         AirportCode.TryParse("EHRD", out var ehrd);
         AirportCode.TryParse("EHAM", out var eham);
 
-        var scenery = state.NewCard(Category.Scenery, CardTab.Airports, [ehrd, eham, ehrd], Now);
-        var aircraft = state.NewCard(Category.Aircraft, CardTab.Other, [eham], Now);
+        var scenery = state.NewCard(Category.Scenery, [ehrd, eham, ehrd], Now);
+        var aircraft = state.NewCard(Category.Aircraft, [eham], Now);
 
         Assert.Equal([eham, ehrd], scenery.Codes);
         Assert.Empty(aircraft.Codes);
@@ -68,7 +68,7 @@ public class UserStateTests
     public void SetCard_adds_a_state_for_a_package_without_one_and_keeps_the_other_fields_of_one_with()
     {
         var state = new UserState();
-        var card = state.NewCard(Category.Other, CardTab.Other, [], Now);
+        var card = state.NewCard(Category.Other, [], Now);
         state.Packages[new("b")] = new PackageState { Memo = Memo };
 
         state.SetCard(Key("a"), card.Id);
@@ -83,8 +83,8 @@ public class UserStateTests
     public void RemoveEmptyCards_keeps_only_cards_with_a_package()
     {
         var state = new UserState();
-        var used = state.NewCard(Category.Other, CardTab.Other, [], Now);
-        state.NewCard(Category.Other, CardTab.Other, [], Now);
+        var used = state.NewCard(Category.Other, [], Now);
+        state.NewCard(Category.Other, [], Now);
         state.SetCard(Key("a"), used.Id);
 
         state.RemoveEmptyCards();
@@ -97,7 +97,7 @@ public class UserStateTests
     {
         var store = new Fakes.InMemoryUserStateStore();
         var state = new UserState();
-        var card = state.NewCard(Category.Scenery, CardTab.Airports, [], Now);
+        var card = state.NewCard(Category.Scenery, [], Now);
         state.SetCard(Key("a"), card.Id);
         store.Save(state);
 

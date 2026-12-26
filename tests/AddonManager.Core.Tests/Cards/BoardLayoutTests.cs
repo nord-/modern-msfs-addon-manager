@@ -33,16 +33,16 @@ public sealed class BoardLayoutTests
     // ---- section, visibility ----
 
     [Fact]
-    public void A_stored_card_shows_in_its_stored_section_and_tab_with_its_packages_by_name()
+    public void A_stored_card_shows_in_its_stored_section_with_its_packages_by_name()
     {
         var w = NewWorld();
         w.Add(Build("zz-misc", "MISC"));
         w.Add(Scenery("aa-scenery", ["EHAM"]));
-        w.Group(Category.Scenery, CardTab.Airports, "zz-misc", "aa-scenery");
+        w.Group(Category.Scenery, "zz-misc", "aa-scenery");
 
         var card = Assert.Single(Wall(w, place: false).Cards);
 
-        Assert.Equal((Category.Scenery, CardTab.Airports), (card.Section, card.Tab));
+        Assert.Equal((Category.Scenery, CardTab.Landscapes), (card.Section, card.Tab));
         Assert.Equal(["aa-scenery", "zz-misc"], card.Packages.Select(p => p.Name.Value));
         Assert.All(card.Packages, p => Assert.Equal(PackageKind.Folder, p.Kind));
     }
@@ -52,7 +52,7 @@ public sealed class BoardLayoutTests
     {
         var w = NewWorld();
         w.Add(Scenery("eham-x", ["EHAM"]));
-        w.Group(Category.Other, CardTab.Other, "eham-x");
+        w.Group(Category.Other, "eham-x");
 
         var board = Wall(w, place: false);
 
@@ -138,24 +138,6 @@ public sealed class BoardLayoutTests
     }
 
     [Fact]
-    public void Instruments_aircraft_and_other_tabs()
-    {
-        var w = NewWorld();
-        w.Add(Build("instr", "INSTRUMENTS"));
-        w.Add(Aircraft("ac-prov", [("Cessna", null)]));
-        w.Add(Aircraft("ac-nothing"));
-        w.Add(Aircraft("livery-only", [("L_Red", "Elsewhere")]));
-
-        var board = Wall(w);
-
-        Assert.Equal(CardTab.Instruments, CardOf(board, "instr").Tab);
-        Assert.Equal(CardTab.Aircraft, CardOf(board, "ac-prov").Tab);
-        Assert.Equal(CardTab.Other, CardOf(board, "ac-nothing").Tab);
-        Assert.Equal(CardTab.Other, CardOf(board, "livery-only").Tab);
-        Assert.All(board.Cards, c => Assert.Equal(Category.Aircraft, c.Section));
-    }
-
-    [Fact]
     public void The_other_section_has_the_other_tab()
     {
         var w = NewWorld();
@@ -174,7 +156,7 @@ public sealed class BoardLayoutTests
         var w = NewWorld();
         w.Add(Scenery("b-pkg", title: "Bravo"));
         w.Add(Scenery("a-pkg", title: "Alpha"));
-        var card = w.Group(Category.Scenery, CardTab.Landscapes, "b-pkg", "a-pkg");
+        var card = w.Group(Category.Scenery, "b-pkg", "a-pkg");
 
         Assert.Equal("Alpha", Assert.Single(Wall(w, place: false).Cards).Name);
 
@@ -219,7 +201,6 @@ public sealed class BoardLayoutTests
         Assert.True(card.Several);
         Assert.Null(card.AirportName);
         Assert.Equal([Code("FEFA"), Code("FEGK")], card.Codes);
-        Assert.Empty(card.RemovedCodes);
     }
 
     [Fact]
@@ -229,7 +210,7 @@ public sealed class BoardLayoutTests
         w.Add(Scenery("c-pkg") with { ThumbnailPath = @"C:\c.png" });
         w.Add(Scenery("b-pkg") with { ThumbnailPath = @"C:\b.png" });
         w.Add(Scenery("a-pkg"));
-        var card = w.Group(Category.Scenery, CardTab.Landscapes, "c-pkg", "b-pkg", "a-pkg");
+        var card = w.Group(Category.Scenery, "c-pkg", "b-pkg", "a-pkg");
 
         Assert.Equal(@"C:\b.png", Assert.Single(Wall(w, place: false).Cards).ImagePath);
 
@@ -274,19 +255,6 @@ public sealed class BoardLayoutTests
     }
 
     [Fact]
-    public void CardsAt_also_finds_a_card_by_the_icao_codes_of_its_packages()
-    {
-        var w = NewWorld();
-        w.Add(Scenery("eham-x", ["EHAM"]));
-        var card = w.Group(Category.Scenery, CardTab.Landscapes, "eham-x");
-
-        var board = Wall(w, place: false);
-
-        Assert.Empty(card.Codes);
-        Assert.Equal(card.Id, Assert.Single(board.CardsAt(Code("EHAM"))).Id);
-    }
-
-    [Fact]
     public void Find_and_CardOf_look_up_stored_cards_and_their_packages()
     {
         var w = NewWorld();
@@ -310,7 +278,7 @@ public sealed class BoardLayoutTests
 
     private static string NameOfAircraftCard(World w, params string[] names)
     {
-        w.Group(Category.Aircraft, CardTab.Aircraft, names);
+        w.Group(Category.Aircraft, names);
         return Assert.Single(Wall(w, place: false).Cards).Name;
     }
 
@@ -367,11 +335,11 @@ public sealed class BoardLayoutTests
     {
         var w = NewWorld();
         w.Add(Titled(Aircraft("prov", [("Cessna", null)]), "Cessna") with { ThumbnailPath = @"C:\p.png" });
-        var aircraft = w.Group(Category.Aircraft, CardTab.Aircraft, "prov");
+        var aircraft = w.Group(Category.Aircraft, "prov");
         aircraft.Name = "My Cessna";
         aircraft.ImagePath = @"D:\mine.png";
         w.Add(Scenery("eham-x", fullRecords: [Rec("EHAM", "Schiphol")]));
-        var scenery = w.Group(Category.Scenery, CardTab.Airports, "eham-x");
+        var scenery = w.Group(Category.Scenery, "eham-x");
         scenery.AddCode(Code("EHAM"));
         scenery.Name = "Home";
 
@@ -401,7 +369,7 @@ public sealed class BoardLayoutTests
         var w = NewWorld();
         w.Add(Designated(Aircraft("c152", [("C152", null)]), "C152", "C152"), @"Cessna\c152");
         w.Add(Designated(Aircraft("c172", [("C172", null)]), "C172", "C172"), @"Cessna\c172");
-        w.Group(Category.Aircraft, CardTab.Aircraft, "c152", "c172");
+        w.Group(Category.Aircraft, "c152", "c172");
         w.Add(Scenery("eham-x", ["EHAM"]), @"Europe\eham-x");
         w.Add(Scenery("ehrd-x", ["EHRD"]), @"Europe\ehrd-x");
 
@@ -426,13 +394,13 @@ public sealed class BoardLayoutTests
         w.Add(Scenery("single-ehbk", ["EHBK"]));
         w.Add(Scenery("eham-x", fullRecords: [Rec("EHAM", "Schiphol")]));
         w.Add(Scenery("aaa-nocode"));
-        w.Group(Category.Scenery, CardTab.Airports, "aaa-nocode");
+        w.Group(Category.Scenery, "aaa-nocode");
 
         var board = Wall(w);
         w.State.Cards.Reverse();
         var reversed = BoardBuilder.Build(w.State, w.Input());
 
-        var expected = new[] { "EHAM Schiphol", "m-several", "single-ehbk", "single-ehrd", "aaa-nocode" };
+        var expected = new[] { "EHAM Schiphol", "m-several", "single-ehbk", "single-ehrd" };
         Assert.Equal(expected, Names(board.On(Category.Scenery, CardTab.Airports)));
         Assert.Equal(expected, Names(reversed.On(Category.Scenery, CardTab.Airports)));
     }
@@ -443,8 +411,8 @@ public sealed class BoardLayoutTests
         var w = NewWorld();
         w.Add(Scenery("zz-first", title: "Same"));
         w.Add(Scenery("aa-second", title: "Same"));
-        w.Group(Category.Scenery, CardTab.Landscapes, "zz-first");
-        w.Group(Category.Scenery, CardTab.Landscapes, "aa-second");
+        w.Group(Category.Scenery, "zz-first");
+        w.Group(Category.Scenery, "aa-second");
         w.Add(Scenery("aa-provisional", title: "Same"));
         w.Add(Scenery("a-provisional", title: "Same"));
 
@@ -464,10 +432,10 @@ public sealed class BoardLayoutTests
         w.Add(Scenery("zz-old", ["EHAM"]));
         w.Add(Scenery("aa-new", ["EHAM"]));
         w.Add(Scenery("aa-several", ["EHAM", "EHRD"]));
-        var oldest = w.Group(Category.Scenery, CardTab.Airports, "zz-old");
+        var oldest = w.Group(Category.Scenery, "zz-old");
         oldest.AddCode(Code("EHAM"));
-        w.Group(Category.Scenery, CardTab.Airports, "aa-several").AddCode(Code("EHAM"));
-        var newer = w.Group(Category.Scenery, CardTab.Airports, "aa-new");
+        w.Group(Category.Scenery, "aa-several").AddCode(Code("EHAM"));
+        var newer = w.Group(Category.Scenery, "aa-new");
         newer.AddCode(Code("EHAM"));
 
         var board = Wall(w, place: false);
@@ -485,13 +453,6 @@ public sealed class BoardLayoutTests
         var board = Wall(w);
 
         Assert.Equal("aa-demo", board.MarkerCard(Code("EHAM"))!.Name);
-
-        // Another card holding an EHAM Package, and no Scenery card for it, is what the marker opens.
-        var other = NewWorld();
-        other.Add(Scenery("eham-x", ["EHAM"]));
-        var otherCard = other.Group(Category.Other, CardTab.Other, "eham-x");
-
-        Assert.Equal(otherCard.Id, Wall(other, place: false).MarkerCard(Code("EHAM"))!.Id);
     }
 
     // ---- provisional ----
@@ -508,7 +469,7 @@ public sealed class BoardLayoutTests
 
         Assert.Empty(w.State.Cards);
         var aircraft = CardOf(board, "ac-x");
-        Assert.Equal((Category.Aircraft, CardTab.Other), (aircraft.Section, aircraft.Tab));
+        Assert.Equal((Category.Aircraft, CardTab.Aircraft), (aircraft.Section, aircraft.Tab));
         Assert.Equal(PackageKey.Folder(new PackageName("ac-x")), aircraft.ProvisionalPackage);
         Assert.Null(aircraft.Id);
         Assert.Equal((Category.Scenery, CardTab.Landscapes), (CardOf(board, "sc-x").Section, CardOf(board, "sc-x").Tab));
@@ -522,7 +483,7 @@ public sealed class BoardLayoutTests
         w.Add(Scenery("zz-stored", hasBgl: false));
         w.Add(Scenery("bb-new", hasBgl: false));
         w.Add(Scenery("aa-new", hasBgl: false));
-        var stored = w.Group(Category.Scenery, CardTab.Landscapes, "zz-stored");
+        var stored = w.Group(Category.Scenery, "zz-stored");
 
         var cards = Wall(w, place: false).On(Category.Scenery, CardTab.Landscapes).ToList();
 
@@ -570,5 +531,48 @@ public sealed class BoardLayoutTests
         Assert.Equal(@"C:\Sim\Addons\dup-x", package.Path, StringComparer.OrdinalIgnoreCase);
         Assert.Equal(2, package.Copies.Count);
         Assert.Contains(package.Copies, c => c.Equals(@"C:\Sim\Backup\dup-x", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void The_tab_follows_the_codes()
+    {
+        var w = NewWorld();
+        w.Add(Scenery("plain"));
+        w.Place();
+        var card = Assert.Single(w.State.Cards);
+        CardTab Tab() => Assert.Single(BoardBuilder.Build(w.State, w.Input()).Cards).Tab;
+        Assert.Equal(CardTab.Landscapes, Tab());
+
+        card.AddCode(Code("EHAM"));
+        Assert.Equal(CardTab.Airports, Tab());
+
+        card.RemoveCode(Code("EHAM"));
+        Assert.Equal(CardTab.Landscapes, Tab());
+    }
+
+    [Fact]
+    public void Every_aircraft_card_is_on_the_aircraft_tab()
+    {
+        var w = NewWorld();
+        w.Add(Build("instr", "INSTRUMENTS"));
+        w.Add(Aircraft("ac-nothing"));
+        w.Add(Aircraft("livery-only", [("L_Red", "Elsewhere")]));
+
+        Assert.All(Wall(w).Cards, c => Assert.Equal((Category.Aircraft, CardTab.Aircraft), (c.Section, c.Tab)));
+    }
+
+    [Fact]
+    public void A_built_in_airport_leaves_with_the_code()
+    {
+        var w = NewWorld();
+        w.Add(Scenery("eham-x", ["EHAM"]));
+        w.SimManaged(Scenery("asobo-airport-eham", ["EHAM"]));
+        w.Place();
+        var card = Assert.Single(w.State.Cards);
+        Assert.Single(Assert.Single(Wall(w).Cards).BuiltIns);
+
+        card.RemoveCode(Code("EHAM"));
+
+        Assert.Empty(Assert.Single(Wall(w).Cards).BuiltIns);
     }
 }

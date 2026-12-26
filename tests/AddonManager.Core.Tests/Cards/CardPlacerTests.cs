@@ -53,8 +53,6 @@ public sealed class CardPlacerTests
 
         var card = Assert.Single(w.State.Cards);
         Assert.Equal([Code("EHAM")], card.Codes);
-        Assert.Equal(CardTab.Airports, card.Tab);
-        Assert.Empty(card.RemovedCodes);
     }
 
     [Fact]
@@ -129,16 +127,11 @@ public sealed class CardPlacerTests
 
     // ---- Scenery cards by ICAO-code set ----
 
-    /// <summary>An existing Scenery card on Airports with the given ICAO codes (and removed ones), holding a placeholder Package named <paramref name="holder"/>.</summary>
-    private static CardRecord OldCard(World w, string holder, string[] codes, string[]? removed = null)
+    /// <summary>An existing Scenery card on Airports with the given ICAO codes holding a placeholder Package named <paramref name="holder"/>.</summary>
+    private static CardRecord OldCard(World w, string holder, params string[] codes)
     {
         w.Add(Scenery(holder));
-        var card = w.State.NewCard(Category.Scenery, CardTab.Airports, codes.Select(Code), World.Now);
-        foreach (var code in removed ?? [])
-        {
-            card.RemoveCode(Code(code));
-        }
-
+        var card = w.State.NewCard(Category.Scenery, codes.Select(Code), World.Now);
         w.State.SetCard(Key(holder), card.Id);
         return card;
     }
@@ -170,7 +163,6 @@ public sealed class CardPlacerTests
 
         var card = Assert.Single(w.State.Cards);
         Assert.Equal(["YMUZ", "YQ05"], CodesOf(card));
-        Assert.Equal(CardTab.Airports, card.Tab);
     }
 
     [Fact]
@@ -205,8 +197,8 @@ public sealed class CardPlacerTests
     public void A_later_package_joins_the_oldest_card_whose_icao_codes_include_all_of_its()
     {
         var w = NewWorld();
-        var one = OldCard(w, "h1", ["EHAM", "EHRD"]);
-        OldCard(w, "h2", ["EHAM", "EHLE"]);
+        var one = OldCard(w, "h1", "EHAM", "EHRD");
+        OldCard(w, "h2", "EHAM", "EHLE");
         w.Add(Scenery("orbx-eham-1-5", ["EHAM"]));
 
         Place(w);
@@ -219,7 +211,7 @@ public sealed class CardPlacerTests
     public void An_update_with_two_icao_codes_joins_a_card_with_more()
     {
         var w = NewWorld();
-        var card = OldCard(w, "h1", ["EHAM", "EHLE", "EHRD"]);
+        var card = OldCard(w, "h1", "EHAM", "EHLE", "EHRD");
         w.Add(Scenery("update", ["EHAM", "EHRD"]));
 
         Place(w);
@@ -232,7 +224,7 @@ public sealed class CardPlacerTests
     public void A_lone_yq05_package_joins_the_several_card_when_no_yq05_card_exists()
     {
         var w = NewWorld();
-        var several = OldCard(w, "h1", ["YMUZ", "YQ05"]);
+        var several = OldCard(w, "h1", "YMUZ", "YQ05");
         w.Add(Scenery("lone", ["YQ05"]));
 
         Place(w);
@@ -245,7 +237,7 @@ public sealed class CardPlacerTests
     public void An_icao_code_no_card_has_gives_a_new_card()
     {
         var w = NewWorld();
-        var old = OldCard(w, "h1", ["EHAM"]);
+        var old = OldCard(w, "h1", "EHAM");
         w.Add(Scenery("pair", ["EHAM", "EHGG"]));
 
         Place(w);
@@ -256,50 +248,11 @@ public sealed class CardPlacerTests
     }
 
     [Fact]
-    public void A_removed_icao_code_still_matches()
-    {
-        var w = NewWorld();
-        var card = OldCard(w, "h1", ["EHAM"], ["EHRD"]);
-        w.Add(Scenery("rd", ["EHRD"]));
-
-        Place(w);
-
-        Assert.Equal(card.Id, w.State.CardOf(Key("rd"))!.Id);
-        Assert.Single(w.State.Cards);
-    }
-
-    [Fact]
-    public void A_card_that_has_the_icao_codes_wins_over_an_older_card_covering_them_through_removals()
-    {
-        var w = NewWorld();
-        OldCard(w, "h1", ["EHAM"], ["EHRD", "EHLE"]);
-        var newer = OldCard(w, "h2", ["EHAM", "EHRD", "EHLE"]);
-        w.Add(Scenery("pair", ["EHAM", "EHRD"]));
-
-        Place(w);
-
-        Assert.Equal(newer.Id, w.State.CardOf(Key("pair"))!.Id);
-    }
-
-    [Fact]
-    public void An_exact_match_on_codes_wins_over_an_older_exact_match_through_removals()
-    {
-        var w = NewWorld();
-        OldCard(w, "h1", [], ["EHAM"]);
-        var newer = OldCard(w, "h2", ["EHAM"]);
-        w.Add(Scenery("eham", ["EHAM"]));
-
-        Place(w);
-
-        Assert.Equal(newer.Id, w.State.CardOf(Key("eham"))!.Id);
-    }
-
-    [Fact]
     public void When_several_cards_match_the_oldest_wins()
     {
         var w = NewWorld();
-        var first = OldCard(w, "h1", ["EHAM"]);
-        OldCard(w, "h2", ["EHAM"]);
+        var first = OldCard(w, "h1", "EHAM");
+        OldCard(w, "h2", "EHAM");
         w.Add(Scenery("eham", ["EHAM"]));
         w.State.Cards.Reverse();
 
@@ -312,7 +265,7 @@ public sealed class CardPlacerTests
     public void A_scenery_package_without_icao_codes_matches_no_card()
     {
         var w = NewWorld();
-        OldCard(w, "h1", []);
+        OldCard(w, "h1");
         w.Add(Scenery("a-none"));
         w.Add(Scenery("b-none"));
 
@@ -324,21 +277,60 @@ public sealed class CardPlacerTests
     }
 
     [Fact]
-    public void Packages_new_in_this_scan_never_join_a_card_made_in_the_same_scan()
+    public void A_package_joins_the_card_with_exactly_its_codes_before_an_older_one_that_has_them_all()
     {
         var w = NewWorld();
-        w.Add(Scenery("a-pair", ["EHAM", "EHRD"]));
-        w.Add(Scenery("b-lone", ["EHAM"]));
+        OldCard(w, "h1", "EHAM", "EHRD");
+        var exact = OldCard(w, "h2", "EHAM");
+        w.Add(Scenery("eham", ["EHAM"]));
 
         Place(w);
 
+        Assert.Equal(exact.Id, w.State.CardOf(Key("eham"))!.Id);
+    }
+
+    [Fact]
+    public void Joins_the_oldest_card_that_has_all_its_codes()
+    {
+        var w = NewWorld();
+        var pair = OldCard(w, "h1", "EHAM", "EHRD");
+        w.Add(Scenery("eham", ["EHAM"]));
+
+        Place(w);
+
+        Assert.Equal(pair.Id, w.State.CardOf(Key("eham"))!.Id);
+    }
+
+    [Fact]
+    public void An_airport_and_a_pack_in_one_scan_get_a_card_each()
+    {
+        var w = NewWorld();
+        w.Add(Scenery("a-pack", ["EHAM", "EHRD"]));
+        w.Add(Scenery("z-eham", ["EHAM"]));
+        w.Profile("eham-x", "EHAM");
+
+        w.Place();
+
         Assert.Equal(2, w.State.Cards.Count);
-        Assert.NotEqual(w.State.CardOf(Key("a-pair"))!.Id, w.State.CardOf(Key("b-lone"))!.Id);
+        Assert.Equal(w.State.CardOf(Key("z-eham"))!.Id, w.State.CardOf(new PackageKey(PackageKind.GsxProfile, new PackageName("eham-x")))!.Id);
+    }
+
+    [Fact]
+    public void A_removed_code_does_not_attract_new_packages()
+    {
+        var w = NewWorld();
+        var card = OldCard(w, "h1", "EHAM");
+        card.RemoveCode(Code("EHAM"));
+        w.Add(Scenery("eham", ["EHAM"]));
+
+        Place(w);
+
+        Assert.NotEqual(card.Id, w.State.CardOf(Key("eham"))!.Id);
     }
 
     // ---- Aircraft cards by Container ----
 
-    private static CardRecord AircraftCard(World w, params string[] names) => w.Group(Category.Aircraft, CardTab.Aircraft, names);
+    private static CardRecord AircraftCard(World w, params string[] names) => w.Group(Category.Aircraft, names);
 
     [Fact]
     public void Packages_that_provide_one_container_share_one_card()
@@ -351,7 +343,6 @@ public sealed class CardPlacerTests
 
         var card = Assert.Single(w.State.Cards);
         Assert.Equal(2, w.State.PackagesOn(card.Id).Count);
-        Assert.Equal(CardTab.Aircraft, card.Tab);
     }
 
     [Fact]
@@ -472,12 +463,11 @@ public sealed class CardPlacerTests
         Place(w);
 
         var card = Assert.Single(w.State.Cards);
-        Assert.Equal(CardTab.Aircraft, card.Tab);
         Assert.Equal(2, w.State.PackagesOn(card.Id).Count);
     }
 
     [Fact]
-    public void A_livery_whose_aircraft_nothing_provides_gets_its_own_card_on_the_other_tab()
+    public void A_livery_whose_aircraft_nothing_provides_gets_its_own_card()
     {
         var w = NewWorld();
         w.Add(Aircraft("lonely-livery", [("L_Red", "Nowhere")]));
@@ -485,38 +475,9 @@ public sealed class CardPlacerTests
         Place(w);
 
         var card = Assert.Single(w.State.Cards);
-        Assert.Equal(CardTab.Other, card.Tab);
-    }
-
-    [Fact]
-    public void Instruments_packages_get_their_own_card_on_the_instruments_tab()
-    {
-        var w = NewWorld();
-        w.Add(Build("instr-a", "INSTRUMENTS"));
-        w.Add(Build("instr-b", "INSTRUMENTS"));
-
-        Place(w);
-
-        Assert.Equal(2, w.State.Cards.Count);
-        Assert.All(w.State.Cards, c => Assert.Equal(CardTab.Instruments, c.Tab));
     }
 
     // ---- initial tab ----
-
-    [Fact]
-    public void An_instruments_package_starts_on_instruments_and_an_aircraft_with_a_provider_on_aircraft()
-    {
-        var w = NewWorld();
-        w.Add(Build("instr", "INSTRUMENTS"));
-        w.Add(Aircraft("ac-prov", [("Cessna", null)]));
-        w.Add(Aircraft("livery-only", [("L_Red", "Elsewhere")]));
-
-        Place(w);
-
-        Assert.Equal(CardTab.Instruments, w.State.CardOf(Key("instr"))!.Tab);
-        Assert.Equal(CardTab.Aircraft, w.State.CardOf(Key("ac-prov"))!.Tab);
-        Assert.Equal(CardTab.Other, w.State.CardOf(Key("livery-only"))!.Tab);
-    }
 
     [Fact]
     public void A_livery_of_a_built_in_aircraft_starts_on_aircraft_because_the_base_is_locked()
@@ -527,7 +488,6 @@ public sealed class CardPlacerTests
 
         Place(w);
 
-        Assert.Equal(CardTab.Aircraft, Assert.Single(w.State.Cards).Tab);
     }
 
     [Fact]
@@ -538,6 +498,5 @@ public sealed class CardPlacerTests
 
         Place(w);
 
-        Assert.Equal(CardTab.Landscapes, w.State.CardOf(Key("lands"))!.Tab);
     }
 }

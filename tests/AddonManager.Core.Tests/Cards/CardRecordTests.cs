@@ -9,42 +9,18 @@ public sealed class CardRecordTests
     private static CardRecord NewCard() => new() { Id = 1, Created = World.Now, Section = Category.Scenery };
 
     [Fact]
-    public void AddCode_keeps_codes_distinct_sorted_and_out_of_the_removed_ones()
+    public void AddCode_keeps_codes_distinct_and_sorted_and_RemoveCode_only_removes()
     {
         var card = NewCard();
-        card.RemoveCode(Code("EHRD"));
-
         card.AddCode(Code("EHRD"));
         card.AddCode(Code("EHAM"));
         card.AddCode(Code("eham"));
-
         Assert.Equal([Code("EHAM"), Code("EHRD")], card.Codes);
-        Assert.Empty(card.RemovedCodes);
-    }
-
-    [Fact]
-    public void RemoveCode_moves_a_code_to_the_removed_ones_in_order()
-    {
-        var card = NewCard();
-        card.AddCode(Code("EHAM"));
-        card.AddCode(Code("EHRD"));
 
         card.RemoveCode(Code("EHRD"));
         card.RemoveCode(Code("ESSA"));
-        card.RemoveCode(Code("EHAM"));
 
-        Assert.Empty(card.Codes);
-        Assert.Equal([Code("EHAM"), Code("EHRD"), Code("ESSA")], card.RemovedCodes);
-    }
-
-    [Fact]
-    public void MatchCodes_are_the_codes_and_the_removed_codes_sorted()
-    {
-        var card = NewCard();
-        card.AddCode(Code("EHRD"));
-        card.RemoveCode(Code("EHAM"));
-
-        Assert.Equal([Code("EHAM"), Code("EHRD")], card.MatchCodes);
+        Assert.Equal([Code("EHAM")], card.Codes);
     }
 
     [Fact]

@@ -63,24 +63,6 @@ public partial class MainWindow : FluentWindow
 
     private MainViewModel Main => (MainViewModel)DataContext;
 
-    // A card dropped on a tab header: the header's Border holds the TabViewModel and draws the drop border.
-    private void OnTabDragOver(object sender, DragEventArgs e)
-    {
-        var border = (Border)sender;
-        DropHighlight.Over(e, border, DropHighlight.Dragged(e) is { } dragged && border.DataContext is TabViewModel tab && Main.CanDropOnTab(dragged, tab));
-    }
-
-    private void OnTabDragLeave(object sender, DragEventArgs e) => DropHighlight.Leave(e, (Border)sender, (Border)sender);
-
-    private void OnTabDrop(object sender, DragEventArgs e)
-    {
-        var border = (Border)sender;
-        DropHighlight.Clear(border);
-        e.Handled = true;
-        if (DropHighlight.Dragged(e) is { } dragged && border.DataContext is TabViewModel tab)
-            Dispatcher.BeginInvoke(new Action(() => _ = Main.DropOnTabAsync(dragged, tab)));
-    }
-
     // A card dropped on a menu item: the item's Tag is its section, and the Border it holds draws the drop border.
     private void OnSectionDragOver(object sender, DragEventArgs e)
     {

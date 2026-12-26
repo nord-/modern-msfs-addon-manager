@@ -117,28 +117,6 @@ public class AirportLinkerTests
         => Assert.Contains(Code("K001"), AirportLinker.KnownCodes([Scenery("fs-base-nav", records: Many(11))]));
 
     [Fact]
-    public void Manual_links_win_over_removal_and_removal_drops_automatic_links()
-    {
-        var a = Scenery("a-scenery", records: ["EHAM", "ESGJ"]);
-        Assert.Equal(["ESGJ"], Codes(Link(Overrides(removed: [("a-scenery", "EHAM")]), a)));
-
-        Assert.Equal([("EHAM", AirportLinkReason.Manual), ("ESGJ", AirportLinkReason.Record)], Pairs(Link(Overrides(manual: [("a-scenery", "EHAM")]), a)));
-
-        // A removal next to a manual link for the same ICAO code still lets the manual link through.
-        var both = Overrides(manual: [("a-scenery", "EHAM")], removed: [("a-scenery", "EHAM")]);
-        Assert.Equal([("EHAM", AirportLinkReason.Manual), ("ESGJ", AirportLinkReason.Record)], Pairs(Link(both, a)));
-    }
-
-    [Fact]
-    public void Removal_applies_to_sim_managed_packages()
-    {
-        var eddf = Scenery("asobo-airport-eddf-frankfurt", hasBgl: false, source: PackageSource.SimManaged);
-        var generic = Scenery("fs-base-genericairports", records: [.. Many(11), "EDDF"], source: PackageSource.SimManaged);
-        Assert.Equal(["EDDF"], Codes(Link(generic, eddf)));
-        Assert.Empty(Link(Overrides(removed: [("asobo-airport-eddf-frankfurt", "EDDF")]), generic, eddf));
-    }
-
-    [Fact]
     public void Manual_links_apply_to_sim_managed_packages()
     {
         var mkt = Scenery("somedev-lowi-innsbruck", hasBgl: true, source: PackageSource.SimManaged);
@@ -198,5 +176,13 @@ public class AirportLinkerTests
         Assert.All(AirportLinker.TokenCandidates(Scenery("eham-x", records: ["ABCD"]), known), t => Assert.Equal("counted record", t.Reason));
         Assert.All(AirportLinker.TokenCandidates(Scenery("eham-x", hasBgl: false), known), t => Assert.Equal("not scenery", t.Reason));
         Assert.All(AirportLinker.TokenCandidates(Scenery("eham-x", isAirTraffic: true), known), t => Assert.Equal("air traffic", t.Reason));
+    }
+
+    [Fact]
+    public void A_manual_link_wins_over_the_automatic_one()
+    {
+        var a = Scenery("a-scenery", records: ["EHAM", "ESGJ"]);
+
+        Assert.Equal([("EHAM", AirportLinkReason.Manual), ("ESGJ", AirportLinkReason.Record)], Pairs(Link(Overrides(manual: [("a-scenery", "EHAM")]), a)));
     }
 }

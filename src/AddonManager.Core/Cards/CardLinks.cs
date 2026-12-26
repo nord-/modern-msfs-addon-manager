@@ -5,20 +5,19 @@ using AddonManager.Core.State;
 namespace AddonManager.Core.Cards;
 
 /// <summary>
-/// Derives the manual Airport links and removals from the cards (spec 6.5 rule 3 and 11); nothing is stored per Package.
+/// Derives the manual Airport links from the cards (spec 6.5 rule 3 and 11); nothing is stored per Package.
 /// Pure: reads <see cref="UserState"/> and changes nothing.
 /// </summary>
 public static class CardLinks
 {
     /// <summary>
-    /// Every folder Package on a Scenery card is linked manually to the card's ICAO codes and unlinked from its removed ICAO codes.
+    /// Every folder Package on a Scenery card is linked manually to the card's ICAO codes.
     /// Aircraft and Other cards give no overrides, and neither does a card with no ICAO code.
     /// </summary>
     public static AirportLinkOverrides Overrides(UserState state)
     {
         var scenery = state.Cards.Where(c => c.Section == Category.Scenery).ToDictionary(c => c.Id);
         var manual = new Dictionary<PackageName, IReadOnlySet<AirportCode>>();
-        var removed = new Dictionary<PackageName, IReadOnlySet<AirportCode>>();
         foreach (var (name, package) in state.Packages)
         {
             if (package.CardId is not { } id || !scenery.TryGetValue(id, out var card))
@@ -30,14 +29,9 @@ public static class CardLinks
             {
                 manual[name] = card.Codes.ToHashSet();
             }
-
-            if (card.RemovedCodes.Count > 0)
-            {
-                removed[name] = card.RemovedCodes.ToHashSet();
-            }
         }
 
-        return new AirportLinkOverrides(manual, removed);
+        return new AirportLinkOverrides(manual);
     }
 
     /// <summary>

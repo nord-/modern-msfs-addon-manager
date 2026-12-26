@@ -6,7 +6,7 @@ namespace AddonManager.Core.Cards;
 
 /// <summary>
 /// Gives Packages that are on no card a card of their own (spec 6.5). Placement only adds cards: it never moves, merges or edits
-/// an existing one (rule R5). New Scenery Packages with ICAO codes are grouped by their set of codes and join an existing card when one fits.
+/// an existing one. New Scenery Packages are placed one at a time, fewest ICAO codes first, and may join a card made in the same call.
 /// New aircraft Packages are grouped by Container and join the oldest Aircraft card that provides one of them, else the oldest that only repaints it.
 /// </summary>
 public static class CardPlacer
@@ -34,43 +34,24 @@ public static class CardPlacer
             .Select(n => packages[n])
             .Where(s => state.CardOf(PackageKey.Folder(s.Name)) is null)
             .Concat(found.Where(p => state.CardOf(p.Key) is null))
-            .OrderBy(s => s.Name.Value, Names)
-            .ThenBy(s => s.Kind)
+            // Folder Packages first, fewest codes first, so a pack with many airports doesn't take every airport placed after it.
+            .OrderBy(s => s.Kind)
+            .ThenBy(s => s.Section == Category.Scenery ? s.Codes.Count : 0)
+            .ThenBy(s => s.Name.Value, Names)
             .ThenBy(s => s.Path, Names)
             .ToList();
 
-        // Rule R5: only cards from before this call can be joined.
-        var existing = state.Cards.Where(c => c.Section == Category.Scenery).ToList();
         var aircraftCards = ExistingAircraftCards(state, packages);
         var aircraftGroups = AircraftGroups(unplaced.Where(s => s.Section == Category.Aircraft && IsAircraft(s)).ToList(), analysis.Aircraft);
         var aircraftDone = new HashSet<PackageName>();
-        var groups = unplaced
-            .Where(s => s.Section == Category.Scenery && s.Codes.Count > 0)
-            .GroupBy(s => string.Join(",", s.Codes.Select(c => c.Value).Order(StringComparer.Ordinal)))
-            .ToDictionary(g => g.Key, g => g.ToList());
-        var done = new HashSet<string>();
 
         foreach (var summary in unplaced)
         {
             if (summary.Section == Category.Scenery && summary.Codes.Count > 0)
             {
-                var key = string.Join(",", summary.Codes.Select(c => c.Value).Order(StringComparer.Ordinal));
-                if (done.Add(key))
-                {
-                    var members = groups[key];
-                    var card = JoinableCard(existing, summary.Codes) ?? state.NewCard(
-                        Category.Scenery,
-                        CardTabs.Initial(Category.Scenery, members, summary.Codes.Count, analysis.Aircraft),
-                        summary.Codes,
-                        now);
-                    foreach (var member in members)
-                    {
-                        state.SetCard(member.Key, card.Id);
-                    }
-
-                    placed = true;
-                }
-
+                var card = JoinableCard(state, summary.Codes) ?? state.NewCard(Category.Scenery, summary.Codes, now);
+                state.SetCard(summary.Key, card.Id);
+                placed = true;
                 continue;
             }
 
@@ -79,7 +60,7 @@ public static class CardPlacer
                 if (aircraftDone.Add(group.Members[0].Name))
                 {
                     var card = JoinableAircraftCard(aircraftCards, group.Containers)
-                        ?? state.NewCard(Category.Aircraft, CardTabs.Initial(Category.Aircraft, group.Members, 0, analysis.Aircraft), [], now);
+                        ?? state.NewCard(Category.Aircraft, [], now);
                     foreach (var member in group.Members)
                     {
                         state.SetCard(PackageKey.Folder(member.Name), card.Id);
@@ -91,9 +72,7 @@ public static class CardPlacer
                 continue;
             }
 
-            var section = summary.Section;
-            var tab = CardTabs.Initial(section, [summary], 0, analysis.Aircraft);
-            var own = state.NewCard(section, tab, [], now);
+            var own = state.NewCard(summary.Section, [], now);
             state.SetCard(summary.Key, own.Id);
             placed = true;
         }
@@ -121,22 +100,12 @@ public static class CardPlacer
         return changed;
     }
 
-    /// <summary>
-    /// The oldest existing card that fits a set of ICAO codes, by the first tier that has one: exactly these codes; exactly these codes
-    /// counting removed ones; has all of them; covers all of them counting removed ones (spec 6.5).
-    /// </summary>
-    private static CardRecord? JoinableCard(IReadOnlyList<CardRecord> existing, IReadOnlyList<AirportCode> set)
+    /// <summary>The Scenery card with exactly these ICAO codes, else the oldest that has them all.</summary>
+    internal static CardRecord? JoinableCard(UserState state, IReadOnlyList<AirportCode> set)
     {
-        static bool Equal(IReadOnlyList<AirportCode> have, IReadOnlyList<AirportCode> want)
-            => have.ToHashSet().SetEquals(want);
-
-        static bool Covers(IReadOnlyList<AirportCode> have, IReadOnlyList<AirportCode> want)
-            => want.All(have.Contains);
-
-        return existing.Where(c => Equal(c.Codes, set)).MinBy(c => c.Id)
-            ?? existing.Where(c => Equal(c.MatchCodes, set)).MinBy(c => c.Id)
-            ?? existing.Where(c => Covers(c.Codes, set)).MinBy(c => c.Id)
-            ?? existing.Where(c => Covers(c.MatchCodes, set)).MinBy(c => c.Id);
+        var scenery = state.Cards.Where(c => c.Section == Category.Scenery).ToList();
+        return scenery.Where(c => c.Codes.ToHashSet().SetEquals(set)).MinBy(c => c.Id)
+            ?? scenery.Where(c => set.All(c.Codes.Contains)).MinBy(c => c.Id);
     }
 
     private static bool IsAircraft(PackageSummary s)

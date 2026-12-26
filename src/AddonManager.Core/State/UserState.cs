@@ -24,15 +24,14 @@ public sealed class UserState
     /// <summary>The id the next card gets; ids are never reused (rule R1).</summary>
     public long NextCardId { get; set; } = 1;
 
-    /// <summary>Makes a card with the next id and stores it. ICAO codes are kept only on a Scenery card (rule R2); the caller puts Packages on it.</summary>
-    public CardRecord NewCard(Category section, CardTab tab, IEnumerable<AirportCode> codes, DateTimeOffset now)
+    /// <summary>Makes a card with the next id and stores it. A new card gets ICAO codes only in Scenery; the caller puts Packages on it.</summary>
+    public CardRecord NewCard(Category section, IEnumerable<AirportCode> codes, DateTimeOffset now)
     {
         var card = new CardRecord
         {
             Id = NextCardId++,
             Created = now,
             Section = section,
-            Tab = tab,
         };
 
         if (section == Category.Scenery)

@@ -92,14 +92,13 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
     private List<CardRecord> ReadCards(SqliteConnection c)
     {
         var cards = new Dictionary<long, CardRecord>();
-        foreach (var r in Rows(c, "SELECT id, section, tab, name, image_path, created FROM card ORDER BY id", r => (
-            Id: r.GetInt64(0), Section: r.GetString(1), Tab: r.GetString(2), Name: r.IsDBNull(3) ? null : r.GetString(3), Image: r.IsDBNull(4) ? null : r.GetString(4), Created: r.GetString(5))))
+        foreach (var r in Rows(c, "SELECT id, section, name, image_path, created FROM card ORDER BY id", r => (
+            Id: r.GetInt64(0), Section: r.GetString(1), Name: r.IsDBNull(2) ? null : r.GetString(2), Image: r.IsDBNull(3) ? null : r.GetString(3), Created: r.GetString(4))))
         {
             if (!cards.TryAdd(r.Id, new CardRecord
             {
                 Id = r.Id,
                 Section = ParseEnum<Category>(r.Section, "card"),
-                Tab = ParseEnum<CardTab>(r.Tab, "card"),
                 Name = r.Name,
                 ImagePath = r.Image,
                 Created = DateTimeOffset.Parse(r.Created, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
@@ -109,21 +108,12 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
             }
         }
 
-        var codes = new Dictionary<long, (HashSet<AirportCode> Codes, HashSet<AirportCode> Removed)>();
-        foreach (var row in Rows(c, "SELECT card_id, code, removed FROM card_code", r => (CardId: r.GetInt64(0), Code: r.GetString(1), Removed: r.GetInt64(2) != 0)))
+        // removed = 1 rows are from before plan 4 (#41), which no longer remembers removed codes.
+        foreach (var row in Rows(c, "SELECT card_id, code FROM card_code WHERE removed = 0 ORDER BY code", r => (CardId: r.GetInt64(0), Code: r.GetString(1))))
         {
-            // An invalid ICAO code is dropped (C3); so is any ICAO code on a card that is not Scenery (R2).
-            if (!cards.TryGetValue(row.CardId, out var card) || card.Section != Category.Scenery || !AirportCode.TryParse(row.Code, out var code))
-                continue;
-            var sets = codes.TryGetValue(row.CardId, out var s) ? s : codes[row.CardId] = ([], []);
-            (row.Removed ? sets.Removed : sets.Codes).Add(code);
-        }
-
-        foreach (var (id, (kept, removed)) in codes)
-        {
-            // Codes and RemovedCodes are disjoint; an ICAO code in both stays in Codes.
-            cards[id].Codes = [.. kept.OrderBy(x => x.Value, StringComparer.Ordinal)];
-            cards[id].RemovedCodes = [.. removed.Where(x => !kept.Contains(x)).OrderBy(x => x.Value, StringComparer.Ordinal)];
+            // An invalid ICAO code is dropped (C3).
+            if (cards.TryGetValue(row.CardId, out var card) && AirportCode.TryParse(row.Code, out var code))
+                card.AddCode(code);
         }
 
         return [.. cards.Values];
@@ -160,26 +150,22 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
     private static void InsertCards(SqliteConnection c, SqliteTransaction tx, UserState state)
     {
         using var card = Command(c, tx, "INSERT INTO card(id, section, tab, name, image_path, created) VALUES ($id, $section, $tab, $name, $image, $created)");
-        using var code = Command(c, tx, "INSERT INTO card_code(card_id, code, removed) VALUES ($id, $code, $removed)");
+        using var code = Command(c, tx, "INSERT INTO card_code(card_id, code, removed) VALUES ($id, $code, 0)");
         foreach (var record in state.Cards)
         {
             Set(card, "$id", record.Id);
             Set(card, "$section", record.Section.ToString());
-            Set(card, "$tab", record.Tab.ToString());
+            Set(card, "$tab", CardTabs.For(record.Section, record.Codes.Count).ToString());
             Set(card, "$name", record.Name);
             Set(card, "$image", record.ImagePath);
             Set(card, "$created", record.Created.ToString("O", CultureInfo.InvariantCulture));
             card.ExecuteNonQuery();
 
-            foreach (var (codes, removed) in new[] { (record.Codes, 0), (record.RemovedCodes, 1) })
+            foreach (var value in record.Codes)
             {
-                foreach (var value in codes)
-                {
-                    Set(code, "$id", record.Id);
-                    Set(code, "$code", value.Value);
-                    Set(code, "$removed", removed);
-                    code.ExecuteNonQuery();
-                }
+                Set(code, "$id", record.Id);
+                Set(code, "$code", value.Value);
+                code.ExecuteNonQuery();
             }
         }
     }

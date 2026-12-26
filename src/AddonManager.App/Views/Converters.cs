@@ -14,7 +14,6 @@ public sealed class TabSymbolConverter : IValueConverter
         CardTab.Airports => SymbolRegular.AirplaneTakeOff24,
         CardTab.Landscapes => SymbolRegular.Image24,
         CardTab.Aircraft => SymbolRegular.Airplane24,
-        CardTab.Instruments => SymbolRegular.Gauge24,
         _ => SymbolRegular.Apps24,
     };
 

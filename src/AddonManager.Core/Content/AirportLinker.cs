@@ -13,17 +13,10 @@ public enum AirportLinkReason
 
 public sealed record AirportLink(PackageContent Package, AirportCode Code, AirportLinkReason Reason);
 
-/// <summary>
-/// Manual ICAO code links and removals per Package name, derived from the cards (spec 6.5 rule 3 and 11). A removal drops an
-/// automatic link first; a manual link is applied after it, so a manual link wins.
-/// </summary>
-public sealed record AirportLinkOverrides(
-    IReadOnlyDictionary<PackageName, IReadOnlySet<AirportCode>> Manual,
-    IReadOnlyDictionary<PackageName, IReadOnlySet<AirportCode>> Removed)
+/// <summary>Manual ICAO code links per Package name, derived from the cards.</summary>
+public sealed record AirportLinkOverrides(IReadOnlyDictionary<PackageName, IReadOnlySet<AirportCode>> Manual)
 {
-    public static AirportLinkOverrides None { get; } = new(
-        new Dictionary<PackageName, IReadOnlySet<AirportCode>>(),
-        new Dictionary<PackageName, IReadOnlySet<AirportCode>>());
+    public static AirportLinkOverrides None { get; } = new(new Dictionary<PackageName, IReadOnlySet<AirportCode>>());
 }
 
 /// <summary>Links Packages to Airport codes (spec 6.5, content rules C4, C5 and C7).</summary>
@@ -78,14 +71,6 @@ public static class AirportLinker
                 foreach (var candidate in TokenCandidates(content, known).Where(c => c.Linked))
                 {
                     Add(found, candidate.Code, AirportLinkReason.Token);
-                }
-            }
-
-            if (overrides.Removed.TryGetValue(content.Name, out var removed))
-            {
-                foreach (var code in found.Keys.Where(removed.Contains).ToList())
-                {
-                    found.Remove(code);
                 }
             }
 

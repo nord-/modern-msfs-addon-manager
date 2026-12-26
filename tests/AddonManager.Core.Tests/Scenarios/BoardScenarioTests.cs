@@ -163,9 +163,9 @@ public sealed class BoardScenarioTests
     }
 
     [Fact]
-    public void Instruments_tab_holds_the_two_instrument_packages()
+    public void The_two_instrument_packages_are_on_aircraft()
     {
-        var names = Shared.On(Category.Aircraft, CardTab.Instruments).SelectMany(c => c.Packages).Select(p => p.Name.Value).Order(StringComparer.Ordinal);
+        var names = Shared.On(Category.Aircraft, CardTab.Aircraft).SelectMany(c => c.Packages).Select(p => p.Name.Value).Where(n => n is "pms50-instrument-gtn750-pro" or "sky4sim-os").Order(StringComparer.Ordinal);
 
         Assert.Equal(["pms50-instrument-gtn750-pro", "sky4sim-os"], names);
     }
@@ -180,11 +180,11 @@ public sealed class BoardScenarioTests
     }
 
     [Fact]
-    public void Air_traffic_follows_its_content_type_into_aircraft_other()
+    public void Air_traffic_follows_its_content_type_into_aircraft()
     {
         var card = CardOf("fsltl-traffic-base");
 
-        Assert.Equal((Category.Aircraft, CardTab.Other), (card.Section, card.Tab));
+        Assert.Equal((Category.Aircraft, CardTab.Aircraft), (card.Section, card.Tab));
     }
 
     [Fact]

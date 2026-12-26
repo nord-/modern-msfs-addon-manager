@@ -141,7 +141,7 @@ public sealed class SettlementTests
     public void A_package_last_seen_under_no_library_is_forgotten_with_its_empty_card()
     {
         var w = NewWorld();
-        var card = w.State.NewCard(Category.Scenery, CardTab.Landscapes, [], World.Now);
+        var card = w.State.NewCard(Category.Scenery, [], World.Now);
         w.State.Packages[Name("a")] = new PackageState { CardId = card.Id, Memo = MemoAt(@"D:\Removed\a") };
 
         Assert.True(Settlement.Apply(w.State, w.Input(), World.Now));
@@ -155,7 +155,7 @@ public sealed class SettlementTests
     {
         var w = NewWorld();
         w.Unreachable(w.State.Libraries[0]);
-        var card = w.State.NewCard(Category.Scenery, CardTab.Landscapes, [], World.Now);
+        var card = w.State.NewCard(Category.Scenery, [], World.Now);
         w.State.Packages[Name("a")] = new PackageState { CardId = card.Id, Memo = MemoAt(Path.Combine(Addons, "a")) };
 
         Settlement.Apply(w.State, w.Input(), World.Now);

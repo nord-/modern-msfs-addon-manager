@@ -890,7 +890,6 @@ public sealed class AppSessionTests : SessionHarness
         ["RemoveCode"] = (session, card) => session.RemoveCodeAsync(card, Code("EHAM")),
         ["Split"] = (session, card) => session.SplitAsync(card, Pkg("ehrd-x")),
         ["Merge"] = (session, card) => session.MergeAsync(card, CardRef.Of(CardOf(session.Current, "ehle-x"))),
-        ["MoveToTab"] = (session, card) => session.MoveToTabAsync(card, CardTab.Landscapes),
         ["MoveToSection"] = (session, card) => session.MoveToSectionAsync(card, Category.Other),
     };
 
@@ -917,7 +916,7 @@ public sealed class AppSessionTests : SessionHarness
     /// <summary>The stored cards and the Packages on each, as text to compare.</summary>
     private static IReadOnlyList<string> CardsOf(UserState state)
         => [.. state.Cards.Select(c =>
-            $"{c.Id}|{c.Section}|{c.Tab}|{c.Name}|{c.ImagePath}|{string.Join(",", c.Codes.Select(x => x.Value))}|{string.Join(",", state.PackagesOn(c.Id))}")];
+            $"{c.Id}|{c.Section}|{c.Name}|{c.ImagePath}|{string.Join(",", c.Codes.Select(x => x.Value))}|{string.Join(",", state.PackagesOn(c.Id))}")];
 
     [Fact]
     public async Task Rename_saves_the_name_and_the_wall_shows_it_at_once()
@@ -1054,7 +1053,7 @@ public sealed class AppSessionTests : SessionHarness
     }
 
     [Fact]
-    public async Task Moving_to_a_section_puts_the_card_on_its_initial_tab()
+    public async Task Moving_to_a_section_puts_the_card_on_its_tab()
     {
         var session = await AirportsStartedAsync();
 
@@ -1067,13 +1066,10 @@ public sealed class AppSessionTests : SessionHarness
     }
 
     [Fact]
-    public async Task MoveToTab_and_SetImage_and_RemoveCode_reach_the_editor()
+    public async Task SetImage_and_RemoveCode_reach_the_editor()
     {
         var session = await AirportsStartedAsync();
         var card = CardRef.Of(CardOf(session.Current, "eham-x"));
-
-        Assert.Null(await Bounded(session.MoveToTabAsync(card, CardTab.Landscapes)));
-        Assert.Equal(CardTab.Landscapes, CardOf(session.Current, "eham-x").Tab);
 
         Assert.Null(await Bounded(session.SetImageAsync(card, @"C:\Images\home.png")));
         Assert.Equal(@"C:\Images\home.png", CardOf(session.Current, "eham-x").ImagePath);

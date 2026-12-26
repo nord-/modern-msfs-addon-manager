@@ -86,7 +86,6 @@ public static class BoardBuilder
             layout.Name,
             layout.ImagePath,
             layout.Codes,
-            layout.RemovedCodes,
             layout.AirportName,
             cardPackages,
             designators,
@@ -137,7 +136,7 @@ public static class BoardBuilder
         var airports = facts.SimManagedLinks().GroupBy(l => (l.Package.Path.ToUpperInvariant(), l.Code)).Select(g => g.First());
         foreach (var link in airports)
         {
-            foreach (var target in board.CardsAt(link.Code).Where(c => c.Section == Category.Scenery))
+            foreach (var target in board.CardsAt(link.Code))
             {
                 parts[cards.FindIndex(c => ReferenceEquals(c, target))].Add(Part(link.Package, link.Code, null, AircraftRole.None));
             }

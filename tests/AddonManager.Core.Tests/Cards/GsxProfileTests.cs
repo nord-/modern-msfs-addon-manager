@@ -43,7 +43,7 @@ public sealed class GsxProfileTests
         var board = Wall(w);
 
         var record = Assert.Single(w.State.Cards);
-        Assert.Equal((Category.Scenery, CardTab.Airports), (record.Section, record.Tab));
+        Assert.Equal(Category.Scenery, record.Section);
         Assert.Equal([Code("LPMA")], record.Codes);
         Assert.Equal([Profile("lpma")], w.State.PackagesOn(record.Id));
         var card = Assert.Single(board.Cards);
@@ -240,7 +240,7 @@ public sealed class GsxProfileTests
         editor.MoveToSection(w.State, w.Input(), card.Id, Category.Other);
 
         var moved = Assert.Single(Wall(w, place: false).Cards);
-        Assert.Empty(card.Codes);
+        Assert.Empty(moved.Codes);
         Assert.Equal((Category.Other, "LPMA, LPPT"), (moved.Section, moved.Name));
     }
 
@@ -257,7 +257,7 @@ public sealed class GsxProfileTests
         editor.MoveToSection(w.State, w.Input(), card.Id, Category.Scenery);
 
         Assert.Equal([Code("LPMA")], card.Codes);
-        Assert.Equal((Category.Scenery, CardTab.Airports), (card.Section, card.Tab));
+        Assert.Equal(Category.Scenery, card.Section);
     }
 
     [Fact]
@@ -387,7 +387,7 @@ public sealed class GsxProfileTests
     public void Forgetting_a_profile_touches_only_the_profiles()
     {
         var state = new UserState();
-        var card = state.NewCard(Category.Scenery, CardTab.Airports, [], World.Now);
+        var card = state.NewCard(Category.Scenery, [], World.Now);
         state.SetCard(Profile("lpma"), card.Id);
         state.SetCard(Folder("lpma"), card.Id);
 
@@ -409,7 +409,7 @@ public sealed class GsxProfileTests
     }
 
     [Fact]
-    public void Removing_the_icao_code_from_a_card_does_not_unlink_its_profile()
+    public void A_profile_keeps_its_card_when_the_code_is_removed_from_it()
     {
         var w = NewWorld();
         w.Profile("lpma", "LPMA");
@@ -419,7 +419,8 @@ public sealed class GsxProfileTests
 
         var board = BoardBuilder.Build(w.State, w.Input());
 
-        Assert.Equal(card.Id, Assert.Single(board.CardsAt(Code("LPMA"))).Id);
+        Assert.Equal(card.Id, board.CardOf(Profile("lpma"))!.Id);
+        Assert.Empty(board.CardsAt(Code("LPMA")));
         Assert.Empty(CardLinks.Overrides(w.State).Manual);
     }
 }

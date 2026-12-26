@@ -5,8 +5,7 @@ using AddonManager.Core.Packages;
 namespace AddonManager.Core.Cards;
 
 /// <summary>
-/// The derived card wall (spec 6.4, 10). <c>Cards</c> are every stored card with a Package that can be seen, plus a provisional card
-/// for each Package that is on no card yet.
+/// The derived card wall (spec 6.4, 10). <c>Cards</c> are every stored card with a Package that can be seen.
 /// </summary>
 public sealed record Board(IReadOnlyList<Card> Cards, Banner Banner)
 {
@@ -18,7 +17,7 @@ public sealed record Board(IReadOnlyList<Card> Cards, Banner Banner)
     /// <summary>The card with a stored id.</summary>
     public Card? Find(long id) => Cards.FirstOrDefault(c => c.Id == id);
 
-    /// <summary>The card that holds a Package, provisional or stored.</summary>
+    /// <summary>The card that holds a Package.</summary>
     public Card? CardOf(PackageKey package) => Cards.FirstOrDefault(c => c.Packages.Any(p => p.Kind == package.Kind && p.Name == package.Name));
 
     /// <summary>Scenery cards that hold <paramref name="code"/>, by name, then id.</summary>
@@ -26,19 +25,17 @@ public sealed record Board(IReadOnlyList<Card> Cards, Banner Banner)
         => [.. Cards
             .Where(c => c.Section == Category.Scenery && c.Codes.Contains(code))
             .OrderBy(c => c.Name, Names)
-            .ThenBy(c => c.Id ?? long.MaxValue)
-            .ThenBy(c => c.ProvisionalPackage?.Name.Value ?? "", Names)];
+            .ThenBy(c => c.Id)];
 
     /// <summary>The card a map marker opens (spec 10): the oldest card whose only ICAO code is <paramref name="code"/>, else the first card at it by name.</summary>
     public Card? MarkerCard(AirportCode code)
-        => Cards.Where(c => c.Id is not null && c.Codes.Count == 1 && c.Codes[0] == code).MinBy(c => c.Id)
+        => Cards.Where(c => c.Codes.Count == 1 && c.Codes[0] == code).MinBy(c => c.Id)
            ?? CardsAt(code).FirstOrDefault();
 }
 
-/// <summary>One card: a stored card, or a provisional card for a Package that is on no card yet (<c>Id</c> null, <c>ProvisionalPackage</c> set).</summary>
+/// <summary>One stored card.</summary>
 public sealed record Card(
-    long? Id,
-    PackageKey? ProvisionalPackage,
+    long Id,
     Category Section,
     CardTab Tab,
     string Name,

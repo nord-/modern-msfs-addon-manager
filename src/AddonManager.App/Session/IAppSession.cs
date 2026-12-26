@@ -61,7 +61,7 @@ public interface IAppSession
     IReadOnlyDictionary<AirportCode, Airport> Airports { get; }
 
     // The card edits below run off the UI thread, throw nothing and return the message to show, or null on success. A card that is gone
-    // from the board, or is only provisional, gives AppSession.CardGoneText; a locked user-data file gives its usual message.
+    // from the board gives AppSession.CardGoneText; a locked user-data file gives its usual message.
 
     /// <summary>Sets the user's name of the card; an empty name brings the computed name back.</summary>
     Task<string?> RenameAsync(CardRef card, string? name);

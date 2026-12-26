@@ -58,11 +58,10 @@ public partial class CardView : UserControl
 
     private void OnCaptureLost(object sender, MouseEventArgs e) => pressed = false;
 
-    /// <summary>A press that moves past the system drag distance starts a drag instead of a click. A provisional card cannot be dragged,
-    /// so it still opens on a click that moved a little.</summary>
+    /// <summary>A press that moves past the system drag distance starts a drag instead of a click.</summary>
     private void OnMove(object sender, MouseEventArgs e)
     {
-        if (!pressed || DataContext is not CardViewModel { CanDrag: true } card)
+        if (!pressed || DataContext is not CardViewModel card)
             return;
         var moved = e.GetPosition(Frame) - start;
         if (Math.Abs(moved.X) <= SystemParameters.MinimumHorizontalDragDistance && Math.Abs(moved.Y) <= SystemParameters.MinimumVerticalDragDistance)

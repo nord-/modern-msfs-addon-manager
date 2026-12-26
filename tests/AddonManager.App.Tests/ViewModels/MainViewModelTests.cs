@@ -247,7 +247,7 @@ public sealed class MainViewModelTests
         var vm = Create();
         var a = Card(1, "A", codes: ["ESSA"]);
         var b = Card(2, "B", codes: ["ESSB"]);
-        var c = Card(null, "C", codes: ["ESSC"]);
+        var c = Card(3, "C", codes: ["ESSC"]);
         Show(Ready(Board(a, b, c)));
         var before = vm.Cards.ToArray();
 
@@ -527,7 +527,7 @@ public sealed class MainViewModelTests
         hold.SetResult(null);
         await close;
 
-        Assert.Equal([(new CardRef(1, null), (string?)"Home")], session.Renamed);
+        Assert.Equal([(new CardRef(1), (string?)"Home")], session.Renamed);
         Assert.Null(vm.CardDialog);
         Assert.Null(await dialog.CommitNameAsync());
         Assert.Single(session.Renamed);
@@ -677,7 +677,7 @@ public sealed class MainViewModelTests
         dialog.NameText = "Home";
         dialog.CodeText = "EH";
 
-        await dialog.ShowCardCommand.ExecuteAsync(new CardRef(2, null));
+        await dialog.ShowCardCommand.ExecuteAsync(new CardRef(2));
 
         Assert.Same(dialog, vm.CardDialog);
         Assert.Equal("B", dialog.NameText);
@@ -718,7 +718,7 @@ public sealed class MainViewModelTests
         var dialog = Open(vm);
         dialog.NameText = "Home";
 
-        var show = dialog.ShowCardCommand.ExecuteAsync(new CardRef(2, null));
+        var show = dialog.ShowCardCommand.ExecuteAsync(new CardRef(2));
         vm.DiscardCardCommand.Execute(null);
         hold.SetResult(Locked);
         await show;
@@ -736,33 +736,30 @@ public sealed class MainViewModelTests
     {
         var vm = Create();
         Show(Ready(Board(
-            Card(1, "A", codes: ["ESSA"]), Card(2, "B", codes: ["ESSB"]), Card(null, "P"), Card(3, "Land", tab: CardTab.Landscapes))));
+            Card(1, "A", codes: ["ESSA"]), Card(2, "B", codes: ["ESSB"]), Card(3, "Land", tab: CardTab.Landscapes))));
         return vm;
     }
 
     [Fact]
-    public void Only_stored_different_cards_accept_a_card_drop()
+    public void Only_a_different_card_accepts_a_card_drop()
     {
         var vm = Wall();
-        var (a, b, p) = (Named(vm, "A"), Named(vm, "B"), Named(vm, "P"));
+        var (a, b) = (Named(vm, "A"), Named(vm, "B"));
 
         Assert.True(vm.CanDropOnCard(a, b));
         Assert.False(vm.CanDropOnCard(a, a));
-        Assert.False(vm.CanDropOnCard(a, p));
-        Assert.False(vm.CanDropOnCard(p, a));
     }
 
     [Fact]
     public void Only_another_content_section_accepts_a_drop()
     {
         var vm = Wall();
-        var (a, p) = (Named(vm, "A"), Named(vm, "P"));
+        var a = Named(vm, "A");
 
         Assert.False(vm.CanDropOnSection(a, MenuSection.Scenery));
         Assert.True(vm.CanDropOnSection(a, MenuSection.Aircraft));
         Assert.True(vm.CanDropOnSection(a, MenuSection.Other));
         Assert.False(vm.CanDropOnSection(a, MenuSection.Settings));
-        Assert.False(vm.CanDropOnSection(p, MenuSection.Aircraft));
     }
 
     [Fact]

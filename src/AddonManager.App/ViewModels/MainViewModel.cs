@@ -168,11 +168,11 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>A card takes a drop of another stored card; the wall shows one section and tab, so both are always there.</summary>
     public bool CanDropOnCard(CardViewModel dragged, CardViewModel target)
-        => dragged.CanDrag && target.CanDrag && dragged.Ref.Id != target.Ref.Id;
+        => dragged.Ref.Id != target.Ref.Id;
 
     /// <summary>Scenery, Aircraft and Other take a drop of a stored card from another section; Settings never does.</summary>
     public bool CanDropOnSection(CardViewModel dragged, MenuSection section)
-        => dragged.CanDrag && CategoryOf(section) is { } category && category != dragged.Section;
+        => CategoryOf(section) is { } category && category != dragged.Section;
 
     /// <summary>Merges the dragged card into the target after a confirmation.</summary>
     public Task DropOnCardAsync(CardViewModel dragged, CardViewModel target)
@@ -315,7 +315,7 @@ public sealed partial class MainViewModel : ObservableObject
         var cards = lastBoard.On(section.Value, tab).ToList();
         var subtitles = CardTitles.Subtitles(cards);
         var showGsx = tab == CardTab.Airports;
-        var wanted = cards.Select(CardViewModel.KeyOf).ToHashSet(StringComparer.Ordinal);
+        var wanted = cards.Select(c => c.Id).ToHashSet();
 
         for (var i = Cards.Count - 1; i >= 0; i--)
         {
@@ -323,10 +323,10 @@ public sealed partial class MainViewModel : ObservableObject
                 Cards.RemoveAt(i);
         }
 
-        var kept = Cards.ToDictionary(c => c.Key, StringComparer.Ordinal);
+        var kept = Cards.ToDictionary(c => c.Key);
         for (var i = 0; i < cards.Count; i++)
         {
-            var key = CardViewModel.KeyOf(cards[i]);
+            var key = cards[i].Id;
             if (kept.TryGetValue(key, out var vm))
             {
                 var oldPath = vm.ImagePath;

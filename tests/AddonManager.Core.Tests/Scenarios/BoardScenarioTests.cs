@@ -83,7 +83,6 @@ public sealed class BoardScenarioTests
     {
         var card = CardOf("sal1800-cessna-170b-backcountry");
 
-        Assert.NotNull(card.Id);
         Assert.Equal(card.Id, CardOf("sal1800-cessna-super-170b-OPTIONAL").Id);
         Assert.Equal(Category.Aircraft, card.Section);
         Assert.Equal(["C170"], card.TypeDesignators);

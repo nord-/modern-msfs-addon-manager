@@ -66,7 +66,7 @@ public sealed class SettlementTests
     }
 
     [Fact]
-    public void A_package_with_a_read_error_stays_provisional()
+    public void A_package_with_a_read_error_gets_no_card()
     {
         var w = NewWorld();
         w.Add(Scenery("a"));
@@ -80,7 +80,7 @@ public sealed class SettlementTests
         Assert.Empty(w.State.Cards);
         Assert.All(["a", "b"], n => Assert.Null(w.State.Packages.GetValueOrDefault(Name(n))?.Memo));
         var board = BoardBuilder.Build(w.State, input);
-        Assert.Equal(2, board.Cards.Count(c => c.ProvisionalPackage is not null));
+        Assert.Empty(board.Cards);
     }
 
     [Fact]

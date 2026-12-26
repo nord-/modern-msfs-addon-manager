@@ -195,15 +195,4 @@ public sealed class CardViewModelTests
     public void The_title_drops_the_code_the_card_already_shows(string? code, string name, string title)
         => Assert.Equal(title, CardViewModel.TitleOf(code, name));
 
-    [Fact]
-    public void Only_stored_cards_can_be_dragged_and_they_carry_their_section()
-    {
-        var stored = new CardViewModel(Card(1, "Arlanda", codes: ["ESSA"]), null, true);
-        var provisional = new CardViewModel(Card(null, "pkg", Category.Aircraft, CardTab.Aircraft), null, false);
-
-        Assert.True(stored.CanDrag);
-        Assert.Equal(Category.Scenery, stored.Section);
-        Assert.False(provisional.CanDrag);
-        Assert.Equal(Category.Aircraft, provisional.Section);
-    }
 }

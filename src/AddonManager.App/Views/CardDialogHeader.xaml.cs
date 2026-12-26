@@ -57,7 +57,7 @@ public partial class CardDialogHeader : UserControl
                 e.Handled = true;
                 break;
             case Key.Enter:
-                // Execute does not check CanExecute; a provisional card adds nothing.
+                // Execute does not check CanExecute.
                 if (dialog.AddCodeCommand.CanExecute(null))
                     dialog.AddCodeCommand.Execute(null);
                 e.Handled = true;

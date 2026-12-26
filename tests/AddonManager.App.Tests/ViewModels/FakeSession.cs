@@ -227,7 +227,7 @@ internal static class Boards
         null, [], [], true, true, null, false);
 
     public static Card Card(
-        long? id,
+        long id,
         string name,
         Category section = Category.Scenery,
         CardTab tab = CardTab.Airports,
@@ -240,7 +240,6 @@ internal static class Boards
         IReadOnlyList<CardWarning>? warnings = null)
         => new(
             id,
-            id is null ? new PackageKey(PackageKind.Folder, new PackageName(name)) : null,
             section,
             tab,
             name,

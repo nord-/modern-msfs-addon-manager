@@ -1,15 +1,12 @@
 using AddonManager.Core.Cards;
-using AddonManager.Core.Packages;
 
 namespace AddonManager.App.Session;
 
-/// <summary>
-/// Names a card across the boards a card change publishes: a stored card by its id, a provisional card by its Package.
-/// </summary>
-public sealed record CardRef(long? Id, PackageKey? Package)
+/// <summary>Names a card across the boards a card change publishes, by its id.</summary>
+public sealed record CardRef(long Id)
 {
-    public static CardRef Of(Card card) => new(card.Id, card.ProvisionalPackage);
+    public static CardRef Of(Card card) => new(card.Id);
 
     /// <summary>The card on <paramref name="board"/> this reference names, or <c>null</c> when the card is gone.</summary>
-    public Card? In(Board board) => Id is { } id ? board.Find(id) : Package is { } package ? board.CardOf(package) : null;
+    public Card? In(Board board) => board.Find(Id);
 }

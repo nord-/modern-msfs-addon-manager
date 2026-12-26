@@ -19,7 +19,7 @@ public sealed class CardDialogViewModelTests
 
     private static CardPackage Profile(string name) => Package(name) with { Kind = PackageKind.GsxProfile, Lock = LockReason.GsxProfile };
 
-    private static Card CardOf(long? id, string name, params CardPackage[] packages)
+    private static Card CardOf(long id, string name, params CardPackage[] packages)
         => Card(id, name, codes: ["EHAM"]) with { Packages = packages };
 
     private static Board BoardOf(Card card) => Board(card);
@@ -146,7 +146,7 @@ public sealed class CardDialogViewModelTests
         Assert.Equal("Could not change a: locked", vm.Message);
         Assert.True(vm.CanToggle);
         Assert.Null(vm.SwitchReason);
-        Assert.Equal([new CardRef(1, null)], session.Switched);
+        Assert.Equal([new CardRef(1)], session.Switched);
     }
 
     [Theory]
@@ -175,19 +175,6 @@ public sealed class CardDialogViewModelTests
         await vm.ToggleCommand.ExecuteAsync(null);
 
         Assert.True(raised >= 1);
-    }
-
-    [Fact]
-    public void The_dialog_follows_a_provisional_card_into_its_stored_card()
-    {
-        var provisional = Card(null, "pkg-a", packages: ["pkg-a"]);
-        var vm = Dialog(new FakeSession(), provisional);
-
-        var stored = Card(7, "Stored name", packages: ["pkg-a"]);
-        Assert.True(vm.Update(BoardOf(stored)));
-
-        Assert.Equal("Stored name", vm.NameText);
-        Assert.True(vm.CanEdit);
     }
 
     [Fact]
@@ -297,7 +284,7 @@ public sealed class CardDialogViewModelTests
         vm.NameText = "";
         Assert.Null(await vm.CommitNameAsync());
 
-        Assert.Equal([(new CardRef(1, null), "Home"), (new CardRef(1, null), (string?)null)], session.Renamed);
+        Assert.Equal([(new CardRef(1), "Home"), (new CardRef(1), (string?)null)], session.Renamed);
     }
 
     [Fact]
@@ -404,14 +391,14 @@ public sealed class CardDialogViewModelTests
 
         await vm.ShowCardCommand.ExecuteAsync(CardRef.Of(b));
 
-        Assert.Equal([(new CardRef(1, null), (string?)"Home")], session.Renamed);
+        Assert.Equal([(new CardRef(1), (string?)"Home")], session.Renamed);
         Assert.Equal("B", vm.NameText);
         Assert.Equal(["b1", "b2"], vm.Rows.Select(r => r.FolderName));
         Assert.Null(await vm.CommitNameAsync());
         Assert.Single(session.Renamed);
 
         await vm.ToggleCommand.ExecuteAsync(null);
-        Assert.Equal([new CardRef(2, null)], session.Switched);
+        Assert.Equal([new CardRef(2)], session.Switched);
     }
 
     [Fact]
@@ -612,22 +599,6 @@ public sealed class CardDialogViewModelTests
     }
 
     [Fact]
-    public void Provisional_cards_are_read_only()
-    {
-        var provisional = Card(null, "pkg-a", packages: ["pkg-a", "pkg-b"]);
-        var vm = Dialog(new FakeSession(), provisional);
-
-        Assert.False(vm.AddCodeCommand.CanExecute(null));
-        Assert.False(vm.PickSuggestionCommand.CanExecute(null));
-        Assert.False(vm.RemoveCodeCommand.CanExecute(Code("EHAM")));
-        Assert.False(vm.CanEdit);
-        Assert.False(vm.CanSplit);
-        Assert.False(vm.SetImageCommand.CanExecute(null));
-        Assert.False(vm.ChooseImageCommand.CanExecute(null));
-        Assert.False(vm.SplitCommand.CanExecute(vm.Rows[0]));
-    }
-
-    [Fact]
     public void Profiles_are_not_package_rows_and_split_needs_two_other_packages()
     {
         var one = Dialog(new FakeSession(), CardOf(1, "A", With("a"), Profile("EHAM-xyz")));
@@ -649,7 +620,7 @@ public sealed class CardDialogViewModelTests
 
         await vm.SplitCommand.ExecuteAsync(vm.Rows[1]);
 
-        Assert.Equal([(new CardRef(1, null), PackageKey.Folder(new PackageName("b")))], session.Splits);
+        Assert.Equal([(new CardRef(1), PackageKey.Folder(new PackageName("b")))], session.Splits);
         Assert.Equal(Locked, vm.Message);
     }
 
@@ -686,7 +657,7 @@ public sealed class CardDialogViewModelTests
         await vm.SetImageCommand.ExecuteAsync(choice.Path);
         await vm.SetImageCommand.ExecuteAsync(null);
 
-        Assert.Equal([(new CardRef(1, null), (string?)@"C:\Lib\a\thumb.jpg"), (new CardRef(1, null), null)], session.ImagesSet);
+        Assert.Equal([(new CardRef(1), (string?)@"C:\Lib\a\thumb.jpg"), (new CardRef(1), null)], session.ImagesSet);
     }
 
     [Fact]
@@ -701,7 +672,7 @@ public sealed class CardDialogViewModelTests
 
         picked = @"D:\Pictures\eham.png";
         await vm.ChooseImageCommand.ExecuteAsync(null);
-        Assert.Equal([(new CardRef(1, null), (string?)@"D:\Pictures\eham.png")], session.ImagesSet);
+        Assert.Equal([(new CardRef(1), (string?)@"D:\Pictures\eham.png")], session.ImagesSet);
     }
 
     [Fact]

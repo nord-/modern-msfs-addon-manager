@@ -368,22 +368,6 @@ public sealed class GsxProfileTests
     }
 
     [Fact]
-    public void An_unplaced_profile_and_a_folder_package_of_one_name_are_two_provisional_cards()
-    {
-        var w = NewWorld();
-        w.Add(Scenery("lpma", ["LPMA"]));
-        w.Profile("lpma", "LPMA");
-
-        var board = Wall(w, place: false);
-
-        Assert.Equal(2, board.Cards.Count);
-        Assert.Equal([Folder("lpma"), Profile("lpma")], board.Cards.Select(c => c.ProvisionalPackage!.Value).OrderBy(k => k.Kind));
-        var profileCard = board.Cards.Single(c => c.ProvisionalPackage == Profile("lpma"));
-        Assert.Equal((Category.Scenery, CardTab.Landscapes, "LPMA"), (profileCard.Section, profileCard.Tab, profileCard.Name));
-        Assert.Empty(w.State.Cards);
-    }
-
-    [Fact]
     public void Forgetting_a_profile_touches_only_the_profiles()
     {
         var state = new UserState();

@@ -10,14 +10,6 @@
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
         <!-- Feeds the package thumbnails into the image menu next to its fixed items. -->
         <CollectionViewSource x:Key="ImageChoices" Source="{Binding ImageChoices}" />
-        <!-- A provisional card's header is read-only (spec 6.5). -->
-        <Style x:Key="EditableBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding CanEdit}" Value="False">
-                    <Setter Property="IsReadOnly" Value="True" />
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
     </UserControl.Resources>
     <Grid>
         <Grid.ColumnDefinitions>
@@ -40,7 +32,7 @@
         </Border>
 
         <ui:Button x:Name="ImageButton" Grid.Column="0" Grid.Row="1" Content="Image &#x25BE;" Margin="0,8,0,0" HorizontalAlignment="Stretch"
-                   VerticalAlignment="Top" IsEnabled="{Binding CanEdit}" Click="OnImageClick">
+                   VerticalAlignment="Top" Click="OnImageClick">
             <ui:Button.ContextMenu>
                 <ContextMenu>
                     <ContextMenu.Resources>
@@ -69,7 +61,7 @@
         </ui:Button>
 
         <StackPanel Grid.Column="1" Grid.Row="0" Margin="12,0,12,0">
-            <TextBox x:Name="NameBox" Style="{StaticResource EditableBox}" Text="{Binding NameText, UpdateSourceTrigger=PropertyChanged}" FontSize="18"
+            <TextBox x:Name="NameBox" Text="{Binding NameText, UpdateSourceTrigger=PropertyChanged}" FontSize="18"
                      KeyDown="OnNameKeyDown" GotKeyboardFocus="OnNameGotFocus" LostKeyboardFocus="OnNameLostFocus" />
 
             <!-- ICAO codes as chips, then a box that suggests known Airports. Scenery cards only. -->
@@ -89,7 +81,7 @@
                                     <Border Background="{StaticResource CardBorderBrush}" CornerRadius="{StaticResource ItemCornerRadius}" Padding="8,2,2,2" Margin="0,0,6,4" VerticalAlignment="Center">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="{Binding Value}" VerticalAlignment="Center" />
-                                            <ui:Button Content="&#x00D7;" Padding="6,0" Visibility="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisibility}}" Margin="4,0,0,0" ToolTip="Remove"
+                                            <ui:Button Content="&#x00D7;" Padding="6,0" Margin="4,0,0,0" ToolTip="Remove"
                                                        Appearance="Transparent" BorderThickness="0"
                                                        Command="{Binding DataContext.RemoveCodeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                        CommandParameter="{Binding}" />
@@ -98,7 +90,7 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <TextBox x:Name="CodeBox" Style="{StaticResource EditableBox}" Visibility="{Binding CanEdit, Converter={StaticResource BoolToVisibility}}" Width="120" Margin="0,0,0,4" Text="{Binding CodeText, UpdateSourceTrigger=PropertyChanged}"
+                        <TextBox x:Name="CodeBox" Width="120" Margin="0,0,0,4" Text="{Binding CodeText, UpdateSourceTrigger=PropertyChanged}"
                                  PreviewKeyDown="OnCodePreviewKeyDown" LostKeyboardFocus="OnCodeLostFocus" />
                     </WrapPanel>
                 </DockPanel>

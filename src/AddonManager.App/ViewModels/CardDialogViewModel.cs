@@ -50,11 +50,11 @@ public sealed partial class CardDialogViewModel : ObservableObject
         ToggleCommand = new AsyncRelayCommand(ToggleAsync, () => CanToggle);
         RemoveCommand = new AsyncRelayCommand<IRemovableRow>(RemoveAsync, row => row is { CanRemove: true } && !simRefused);
         SplitCommand = new AsyncRelayCommand<PackageRowViewModel>(SplitAsync, row => row is not null && CanSplit);
-        SetImageCommand = new AsyncRelayCommand<string?>(SetImageAsync, _ => CanEdit);
-        ChooseImageCommand = new AsyncRelayCommand(ChooseImageAsync, () => CanEdit);
-        AddCodeCommand = new AsyncRelayCommand(AddSelectedOrTypedAsync, () => CanEdit);
-        PickSuggestionCommand = new AsyncRelayCommand<Airport>(PickSuggestionAsync, _ => CanEdit);
-        RemoveCodeCommand = new AsyncRelayCommand<AirportCode>(RemoveCodeAsync, _ => CanEdit);
+        SetImageCommand = new AsyncRelayCommand<string?>(SetImageAsync);
+        ChooseImageCommand = new AsyncRelayCommand(ChooseImageAsync);
+        AddCodeCommand = new AsyncRelayCommand(AddSelectedOrTypedAsync);
+        PickSuggestionCommand = new AsyncRelayCommand<Airport>(PickSuggestionAsync);
+        RemoveCodeCommand = new AsyncRelayCommand<AirportCode>(RemoveCodeAsync);
         ShowCardCommand = new AsyncRelayCommand<CardRef>(ShowCardAsync);
         SearchCommand = new RelayCommand(Search);
         if (!Update(board))
@@ -64,11 +64,8 @@ public sealed partial class CardDialogViewModel : ObservableObject
     /// <summary>The card's Packages other than GSX profiles, which the GSX part lists.</summary>
     public ObservableCollection<PackageRowViewModel> Rows { get; } = [];
 
-    /// <summary>A provisional card is read-only (spec 6.5).</summary>
-    public bool CanEdit => card.Id is not null;
-
-    /// <summary>Split needs a stored card with at least two Packages that are not GSX profiles.</summary>
-    public bool CanSplit => CanEdit && Rows.Count >= 2;
+    /// <summary>Split needs at least two Packages that are not GSX profiles.</summary>
+    public bool CanSplit => Rows.Count >= 2;
 
     public bool SwitchOn => CardSwitch.IsOn(card);
 
@@ -186,7 +183,6 @@ public sealed partial class CardDialogViewModel : ObservableObject
         OnPropertyChanged(nameof(HasSwitch));
         OnPropertyChanged(nameof(SwitchReason));
         OnPropertyChanged(nameof(CanToggle));
-        OnPropertyChanged(nameof(CanEdit));
         OnPropertyChanged(nameof(CanSplit));
         OnPropertyChanged(nameof(ShowCodes));
         OnPropertyChanged(nameof(CodeChips));

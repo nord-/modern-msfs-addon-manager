@@ -14,12 +14,12 @@ internal sealed record CardLayout(
     string Name,
     string? ImagePath)
 {
-    /// <summary>The layout of a card; <paramref name="packages"/> must be sorted by name and not empty. <paramref name="card"/> is null for a provisional card, which sits in <paramref name="provisionalSection"/>.</summary>
-    public static CardLayout Compute(CardRecord? card, IReadOnlyList<PackageSummary> packages, ContentAnalysis analysis, Category provisionalSection)
+    /// <summary>The layout of a card; <paramref name="packages"/> must be sorted by name and not empty.</summary>
+    public static CardLayout Compute(CardRecord card, IReadOnlyList<PackageSummary> packages, ContentAnalysis analysis)
     {
-        var section = card?.Section ?? provisionalSection;
+        var section = card.Section;
         // Codes are kept on a card moved out of Scenery but used only there, so nothing downstream checks the section.
-        IReadOnlyList<AirportCode> codes = card is null || section != Category.Scenery ? [] : [.. card.Codes];
+        IReadOnlyList<AirportCode> codes = section != Category.Scenery ? [] : [.. card.Codes];
         var tab = CardTabs.For(section, codes.Count);
 
         // The analysis knows only present content; a Package that is now Not found still carries the names it was last seen with.
@@ -33,11 +33,11 @@ internal sealed record CardLayout(
         // GSX profiles never name a card or give it an image (spec 6.5).
         var sources = packages.Where(p => p.Kind != PackageKind.GsxProfile).ToList();
 
-        var name = card?.Name
+        var name = card.Name
             ?? SceneryName(section, codes, airportName)
             ?? AircraftName(section, sources, analysis)
             ?? (sources.Count > 0 ? sources[0].DisplayName : ProfileName(codes, packages));
-        var image = card?.ImagePath ?? sources.FirstOrDefault(p => p.ThumbnailPath is not null)?.ThumbnailPath;
+        var image = card.ImagePath ?? sources.FirstOrDefault(p => p.ThumbnailPath is not null)?.ThumbnailPath;
         return new CardLayout(section, tab, codes, airportName, name, image);
     }
 
@@ -47,7 +47,7 @@ internal sealed record CardLayout(
 
     /// <summary>
     /// The name of a card of GSX profiles only that the one-ICAO rule did not name (spec 6.5): its ICAO codes, else, for a card with none (moved out
-    /// of Scenery, or provisional), the distinct ICAO codes of its profiles, sorted; never empty.
+    /// of Scenery), the distinct ICAO codes of its profiles, sorted; never empty.
     /// </summary>
     private static string ProfileName(IReadOnlyList<AirportCode> codes, IReadOnlyList<PackageSummary> profiles)
     {

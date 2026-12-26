@@ -114,45 +114,6 @@ public sealed class SqliteUserStateStoreTests : IDisposable
     }
 
     [Fact]
-    public void A_pre_rework_file_with_snapshot_rows_and_is_on_loads_and_saves()
-    {
-        var state = new UserState { NextCardId = 2 };
-        state.Cards.Add(Card(1));
-        state.Packages[new("foo")] = new PackageState { CardId = 1, Memo = Memo() };
-        store.Save(state);
-        Raw("INSERT INTO snapshot_entry(name, kind, target, target_was_package) VALUES ('a', 'Junction', 'C:\\x', 1)");
-        Raw("INSERT INTO setting(key, value) VALUES ('snapshot_accepted', '1')");
-        Raw("UPDATE package SET is_on = 1, section = 'Aircraft', active_copy = 'D:\\Lib\\foo'");
-
-        var loaded = store.Load();
-        store.Save(loaded);
-        var again = store.Load();
-
-        Assert.Equal(1, again.Packages[new("foo")].CardId);
-        Assert.True(Memo().SameAs(again.Packages[new("foo")].Memo));
-        Assert.Equal([1L], again.Cards.Select(c => c.Id));
-    }
-
-    [Fact]
-    public void Save_writes_is_on_zero_and_no_section_or_copy()
-    {
-        var state = new UserState();
-        state.Packages[new("foo")] = new PackageState { Memo = Memo() };
-        store.Save(state);
-
-        var row = db.Read(c =>
-        {
-            using var cmd = c.CreateCommand();
-            cmd.CommandText = "SELECT is_on, section, active_copy FROM package";
-            using var reader = cmd.ExecuteReader();
-            Assert.True(reader.Read());
-            return (On: reader.GetInt64(0), Section: reader.IsDBNull(1), Copy: reader.IsDBNull(2));
-        });
-
-        Assert.Equal((0L, true, true), row);
-    }
-
-    [Fact]
     public void Card_references_hold_after_a_merge_and_save()
     {
         var state = new UserState();
@@ -219,7 +180,7 @@ public sealed class SqliteUserStateStoreTests : IDisposable
     }
 
     [Fact]
-    public void A_new_cache_version_leaves_the_user_tables_untouched()
+    public void A_new_schema_version_leaves_the_user_tables_untouched()
     {
         var state = new UserState { Libraries = [new LibraryRoot(@"C:\L")] };
         state.Packages[new("p")] = new PackageState { Memo = Memo() };
@@ -229,7 +190,7 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         {
             raw.Open();
             using var cmd = raw.CreateCommand();
-            cmd.CommandText = "UPDATE meta SET value = '0' WHERE key = 'cache_version'";
+            cmd.CommandText = "PRAGMA user_version = 1";
             cmd.ExecuteNonQuery();
         }
 
@@ -252,29 +213,17 @@ public sealed class SqliteUserStateStoreTests : IDisposable
     }
 
     [Theory]
-    [InlineData("INSERT INTO card(id, section, tab, created) VALUES (1, 'Bogus', 'Airports', '2026-10-01T12:00:00.0000000+00:00')")]
-    [InlineData("INSERT INTO package(kind, name_key, name, is_on, memo) VALUES ('Folder', 'P', 'p', 1, '{ broken')")]
-    [InlineData("INSERT INTO package(kind, name_key, name, is_on) VALUES ('Weird', 'P', 'p', 1)")]
+    [InlineData("INSERT INTO card(id, section, created) VALUES (1, 'Bogus', '2026-10-01T12:00:00.0000000+00:00')")]
+    [InlineData("INSERT INTO package(kind, name_key, name, memo) VALUES ('Folder', 'P', 'p', '{ broken')")]
+    [InlineData("INSERT INTO package(kind, name_key, name) VALUES ('Weird', 'P', 'p')")]
     public void A_user_row_that_cannot_be_read_stops_the_load_naming_the_file(string sql)
     {
         Raw(sql);
 
-        var ex = Assert.Throws<UserDataDamagedException>(() => store.Load());
+        var ex = Assert.Throws<UserDataException>(() => store.Load());
 
         Assert.Equal(Path.GetFullPath(DbFile), ex.FilePath);
-        Assert.Empty(ex.Copies);
-        Assert.DoesNotContain("Copies", ex.Message);
-    }
-
-    [Fact]
-    public void The_damaged_message_names_copies_only_when_there_are_some()
-    {
-        var with = new UserDataDamagedException(@"C:.db", [@"C:.db.bak1", @"C:.db.bak2"], "Why.");
-        var without = new UserDataDamagedException(@"C:.db", [], "Why.");
-
-        Assert.Equal(@"'C:.db' is damaged. Copies: C:.db.bak1, C:.db.bak2 Why.", with.Message);
-        Assert.Equal(@"'C:.db' is damaged. Why.", without.Message);
-        Assert.Equal(@"'C:.db' is damaged.", new UserDataDamagedException(@"C:.db", []).Message);
+        Assert.True(ex.IsDamaged);
     }
 
     private string StoredMemo()
@@ -309,7 +258,7 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         Assert.Contains(from, memo);
         Raw($"UPDATE package SET memo = '{memo.Replace(from, to)}'");
 
-        Assert.Throws<UserDataDamagedException>(() => store.Load());
+        Assert.True(Assert.Throws<UserDataException>(() => store.Load()).IsDamaged);
     }
 
     [Fact]
@@ -317,9 +266,10 @@ public sealed class SqliteUserStateStoreTests : IDisposable
     {
         Raw("DROP TABLE package");
 
-        var ex = Assert.Throws<UserDataDamagedException>(() => store.Load());
+        var ex = Assert.Throws<UserDataException>(() => store.Load());
 
         Assert.Equal(Path.GetFullPath(DbFile), ex.FilePath);
+        Assert.Contains("cannot be used", ex.Message);
     }
 
     [Fact]
@@ -331,36 +281,15 @@ public sealed class SqliteUserStateStoreTests : IDisposable
     }
 
     [Fact]
-    public void A_library_row_from_before_plan_3_loads_as_one_library()
-    {
-        Raw(@"INSERT INTO library(position, path, sections) VALUES (0, 'D:\Lib', 'Aircraft,Scenery')");
-
-        Assert.Equal(new LibraryRoot(@"D:\Lib"), Assert.Single(store.Load().Libraries));
-    }
-
-    [Fact]
     public void Invalid_ICAO_codes_are_dropped_on_load()
     {
-        Raw("INSERT INTO card(id, section, tab, created) VALUES (1, 'Scenery', 'Airports', '2026-10-01T12:00:00.0000000+00:00')");
-        Raw("INSERT INTO card_code(card_id, code, removed) VALUES (1, 'ESGG', 0), (1, '??', 0), (1, '', 1), (1, 'ESGP', 1)");
-        Raw("INSERT INTO package(kind, name_key, name, card_id, is_on) VALUES ('Folder', 'P', 'p', 1, 0)");
+        Raw("INSERT INTO card(id, section, created) VALUES (1, 'Scenery', '2026-10-01T12:00:00.0000000+00:00')");
+        Raw("INSERT INTO card_code(card_id, code) VALUES (1, 'ESGG'), (1, '??')");
+        Raw("INSERT INTO package(kind, name_key, name, card_id) VALUES ('Folder', 'P', 'p', 1)");
 
         var card = store.Load().FindCard(1)!;
 
         Assert.Equal(["ESGG"], card.Codes.Select(c => c.Value));
-    }
-
-    [Fact]
-    public void An_older_file_with_removed_codes_and_an_old_tab_loads()
-    {
-        Raw("INSERT INTO card(id, section, tab, created) VALUES (1, 'Aircraft', 'Instruments', '2026-10-01T12:00:00.0000000+00:00'), (2, 'Scenery', 'Airports', '2026-10-01T12:00:00.0000000+00:00')");
-        Raw("INSERT INTO card_code(card_id, code, removed) VALUES (2, 'ESGG', 0), (2, 'ESGP', 1)");
-        Raw("INSERT INTO package(kind, name_key, name, card_id, is_on) VALUES ('Folder', 'A', 'a', 1, 0), ('Folder', 'B', 'b', 2, 0)");
-
-        var loaded = store.Load();
-
-        Assert.Equal(Category.Aircraft, loaded.FindCard(1)!.Section);
-        Assert.Equal(["ESGG"], loaded.FindCard(2)!.Codes.Select(c => c.Value));
     }
 
     [Fact]
@@ -378,24 +307,11 @@ public sealed class SqliteUserStateStoreTests : IDisposable
     }
 
     [Fact]
-    public void An_older_memo_with_a_role_loads()
-    {
-        Raw("""
-            INSERT INTO package(kind, name_key, name, is_on, memo) VALUES ('Folder', 'A', 'a', 0, '{"Path":"C:\\Lib\\a","Source":"Library","DisplayName":"A","ContentType":"AIRCRAFT","Version":null,"ThumbnailPath":null,"Codes":[],"Containers":["Asobo_C152"],"Role":"Mod","Airports":[]}')
-            """);
-
-        var memo = store.Load().Packages[new("a")].Memo!;
-
-        Assert.Equal("A", memo.DisplayName);
-        Assert.Null(memo.Aircraft);
-    }
-
-    [Fact]
     public void Card_invariants_are_restored_on_load()
     {
-        Raw("INSERT INTO card(id, section, tab, created) VALUES (1, 'Scenery', 'Airports', '2026-10-01T12:00:00.0000000+00:00'), (7, 'Aircraft', 'Other', '2026-10-01T12:00:00.0000000+00:00'), (8, 'Scenery', 'Landscapes', '2026-10-01T12:00:00.0000000+00:00')");
-        Raw("INSERT INTO card_code(card_id, code, removed) VALUES (1, 'ESGP', 0), (1, 'ESGG', 0), (1, 'esgp', 1), (7, 'EGLL', 0)");
-        Raw("INSERT INTO package(kind, name_key, name, card_id, is_on) VALUES ('Folder', 'A', 'a', 1, 0), ('Folder', 'B', 'b', 7, 0)");
+        Raw("INSERT INTO card(id, section, created) VALUES (1, 'Scenery', '2026-10-01T12:00:00.0000000+00:00'), (7, 'Aircraft', '2026-10-01T12:00:00.0000000+00:00'), (8, 'Scenery', '2026-10-01T12:00:00.0000000+00:00')");
+        Raw("INSERT INTO card_code(card_id, code) VALUES (1, 'ESGP'), (1, 'ESGG'), (7, 'EGLL')");
+        Raw("INSERT INTO package(kind, name_key, name, card_id) VALUES ('Folder', 'A', 'a', 1), ('Folder', 'B', 'b', 7)");
         Raw("INSERT INTO setting(key, value) VALUES ('next_card_id', '3')");
 
         var loaded = store.Load();
@@ -410,8 +326,8 @@ public sealed class SqliteUserStateStoreTests : IDisposable
     [Fact]
     public void A_missing_next_card_id_is_set_above_every_card_id_ever_stored()
     {
-        Raw("INSERT INTO card(id, section, tab, created) VALUES (5, 'Scenery', 'Airports', '2026-10-01T12:00:00.0000000+00:00')");
-        Raw("INSERT INTO package(kind, name_key, name, card_id, is_on) VALUES ('Folder', 'A', 'a', 5, 0)");
+        Raw("INSERT INTO card(id, section, created) VALUES (5, 'Scenery', '2026-10-01T12:00:00.0000000+00:00')");
+        Raw("INSERT INTO package(kind, name_key, name, card_id) VALUES ('Folder', 'A', 'a', 5)");
 
         Assert.Equal(6, store.Load().NextCardId);
     }

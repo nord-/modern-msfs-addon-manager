@@ -65,7 +65,7 @@ public static class BoardBuilder
             p.Source,
             p.Presence,
             p.Lock,
-            p.Role,
+            p.Aircraft,
             p.Copies,
             p.Codes,
             facts.IsOn(p),
@@ -125,12 +125,13 @@ public static class BoardBuilder
         => new(!input.GsxFolderFound && state.Profiles.Any(p => p.Value.CardId is not null));
 
     /// <summary>
-    /// Attaches Sim-managed content to the cards (spec 6.4): an official Airport to every Scenery card with its ICAO code; an aircraft
-    /// base, livery or add-on to every Aircraft card whose Packages provide or repaint its container. No card is ever created for them.
+    /// Attaches Sim-managed content to the cards: an official Airport to every Scenery card with its ICAO code; a built-in aircraft
+    /// to every Aircraft card holding one of its liveries. No card is ever created for them.
     /// </summary>
     private static List<Card> WithBuiltIns(List<Card> cards, Banner banner, Facts facts)
     {
         var parts = cards.Select(_ => new List<BuiltInPart>()).ToList();
+        var designators = cards.Select(c => c.TypeDesignators.ToList()).ToList();
         var board = new Board(cards, banner);
 
         var airports = facts.SimManagedLinks().GroupBy(l => (l.Package.Path.ToUpperInvariant(), l.Code)).Select(g => g.First());
@@ -138,43 +139,41 @@ public static class BoardBuilder
         {
             foreach (var target in board.CardsAt(link.Code))
             {
-                parts[cards.FindIndex(c => ReferenceEquals(c, target))].Add(Part(link.Package, link.Code, null, AircraftRole.None));
+                parts[cards.FindIndex(c => ReferenceEquals(c, target))].Add(Part(link.Package, link.Code));
             }
         }
 
-        foreach (var group in facts.Input.Analysis.Aircraft.Groups.Values)
+        for (var i = 0; i < cards.Count; i++)
         {
-            var holders = cards.Select((c, i) => (Card: c, Index: i))
-                .Where(h => h.Card.Section == Category.Aircraft && h.Card.Packages.Any(p => ProvidesOrRepaints(p, group.Container, facts)));
-            foreach (var holder in holders)
+            if (cards[i].Section != Category.Aircraft)
             {
-                parts[holder.Index].AddRange(Members(group, group.LockedBases, AircraftRole.LockedBase));
-                parts[holder.Index].AddRange(Members(group, group.Liveries, AircraftRole.Livery));
-                parts[holder.Index].AddRange(Members(group, group.Attached, AircraftRole.Attached));
+                continue;
+            }
+
+            foreach (var package in cards[i].Packages)
+            {
+                if (package.Aircraft is { Kind: AircraftPlaceKind.BuiltIn } place && facts.Input.Analysis.Aircraft.BuiltIn(place.Name) is { } aircraft)
+                {
+                    parts[i].Add(Part(aircraft, null));
+                    designators[i].AddRange(aircraft.AircraftConfigs.Select(c => c.TypeDesignator).OfType<string>());
+                }
             }
         }
 
         return [.. cards.Select((c, i) => c with
         {
-            BuiltIns = [.. parts[i].DistinctBy(p => (p.Name, p.Code, p.Container?.ToUpperInvariant()))
-                .OrderBy(p => p.Name.Value, Names).ThenBy(p => p.Container ?? "", Names).ThenBy(p => p.Code?.Value ?? "", StringComparer.Ordinal)],
+            TypeDesignators = [.. designators[i].Distinct(Names).Order(Names)],
+            BuiltIns = [.. parts[i].DistinctBy(p => (p.Name, p.Code))
+                .OrderBy(p => p.Name.Value, Names).ThenBy(p => p.Code?.Value ?? "", StringComparer.Ordinal)],
         })];
 
-        static IEnumerable<BuiltInPart> Members(ContainerGroup group, IEnumerable<PackageContent> contents, AircraftRole role)
-            => contents.Where(c => c.Source == PackageSource.SimManaged).Select(c => Part(c, null, group.Container, role));
-
-        static BuiltInPart Part(PackageContent content, AirportCode? code, string? container, AircraftRole role)
-            => new(content.Name, CardLayout.TitleOrName(content), code, container, role)
+        static BuiltInPart Part(PackageContent content, AirportCode? code)
+            => new(content.Name, CardLayout.TitleOrName(content), code)
             {
                 Creator = content.Manifest.Creator,
                 Version = content.Manifest.PackageVersion,
             };
     }
-
-    /// <summary>A Package makes a built-in aircraft visible as a Provider, Mod, locked base, Livery or attached Package (spec 6.4).</summary>
-    private static bool ProvidesOrRepaints(CardPackage package, string container, Facts facts)
-        => package.Role is AircraftRole.Provider or AircraftRole.Mod or AircraftRole.LockedBase or AircraftRole.Livery or AircraftRole.Attached
-           && facts.ContainersOf(package).Contains(container, Names);
 
     /// <summary>Section, tab, then the stored cards, then the provisional ones by Package name, then name; on Airports the cards with ICAO codes come first, by first ICAO code. Ties go by card id, then Package name, never by input order.</summary>
     private static List<Card> Ordered(IEnumerable<Card> cards)
@@ -207,9 +206,6 @@ public static class BoardBuilder
 
         /// <summary>A Package is on when a link in Community points to one of its copies, whichever tool made the link (spec 5); a locked Package is never on.</summary>
         public bool IsOn(PackageSummary p) => p.Lock == LockReason.None && CommunityLinks.IsOn(Input.Community, p.Name);
-
-        /// <summary>The Containers of a card's Package, from its summary (the memo's for a Not found Package).</summary>
-        public IReadOnlyList<string> ContainersOf(CardPackage p) => p.Kind == PackageKind.Folder && summaries.TryGetValue(p.Name, out var s) ? s.Containers : [];
 
         public IEnumerable<AirportLink> SimManagedLinks()
             => AirportCatalog.RealLinks(Input.Analysis.AirportLinks).SelectMany(g => g).Where(l => l.Package.Source == PackageSource.SimManaged);

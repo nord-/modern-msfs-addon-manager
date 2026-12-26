@@ -90,19 +90,13 @@ public sealed class BoardScenarioTests
     }
 
     [Fact]
-    public void The_crj_is_one_card_for_four_containers()
+    public void A_livery_for_an_add_on_aircraft_is_on_a_card_of_its_own()
     {
-        var (_, _, board, catalog) = Wall();
-        var crj = catalog[new PackageName("aerosoft-crj")];
-        var card = Assert.IsType<Card>(board.CardOf(PackageKey.Folder(crj.Name)));
+        var card = CardOf("AS_CRJ_900_SAS_New_EIGEH");
 
-        Assert.NotNull(card.Id);
         Assert.Equal(Category.Aircraft, card.Section);
-        Assert.Contains(card.Packages, p => p.Name == new PackageName("AS_CRJ_900_SAS_New_EIGEH"));
-        Assert.Equal(4, crj.Containers.Count);
-        Assert.All(
-            catalog.Values.Where(s => s.Containers.Any(c => crj.Containers.Contains(c, StringComparer.OrdinalIgnoreCase))),
-            s => Assert.Equal(card.Id, board.CardOf(PackageKey.Folder(s.Name))?.Id));
+        Assert.Single(card.Packages);
+        Assert.Empty(card.BuiltIns);
     }
 
     [Fact]
@@ -171,13 +165,15 @@ public sealed class BoardScenarioTests
     }
 
     [Fact]
-    public void Mge_c152_is_a_mod_card_with_the_built_in_c152_as_its_base()
-    {
-        var card = CardOf("mge-asobo-aircraft-c152");
+    public void A_mod_of_a_built_in_aircraft_has_no_built_in_part()
+        => Assert.Empty(CardOf("mge-asobo-aircraft-c152").BuiltIns);
 
-        Assert.Equal(AircraftRole.Mod, PackageOf("mge-asobo-aircraft-c152").Role);
-        Assert.Contains(card.BuiltIns, b => b.Name == new PackageName("asobo-aircraft-c152") && b.Role == AircraftRole.LockedBase);
-    }
+    [Theory]
+    [InlineData("pms50-instrument-gtn750-pro")]
+    [InlineData("sky4sim-os")]
+    [InlineData("fsltl-traffic-base")]
+    public void Instruments_and_air_traffic_have_cards_of_their_own(string name)
+        => Assert.Single(CardOf(name).Packages);
 
     [Fact]
     public void Air_traffic_follows_its_content_type_into_aircraft()
@@ -186,10 +182,4 @@ public sealed class BoardScenarioTests
 
         Assert.Equal((Category.Aircraft, CardTab.Aircraft), (card.Section, card.Tab));
     }
-
-    [Fact]
-    public void No_card_comes_from_sim_managed_liveries_alone()
-        => Assert.DoesNotContain(
-            Shared.Cards,
-            c => c.Packages.All(p => p.Source == PackageSource.SimManaged && p.Role == AircraftRole.Livery));
 }

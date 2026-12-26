@@ -26,7 +26,7 @@ public sealed class CardPlacerTests
             .Where(s => s.HasContent && s.Presence == Presence.Found && s.Source != PackageSource.SimManaged && w.State.CardOf(Key(s.Name.Value)) is null)
             .Select(s => s.Name)
             .ToHashSet();
-        return CardPlacer.Place(w.State, summaries, candidates, input.Analysis, World.Now);
+        return CardPlacer.Place(w.State, summaries, candidates, World.Now);
     }
 
     [Fact]
@@ -117,7 +117,7 @@ public sealed class CardPlacerTests
         var input = w.Input();
         var summaries = PackageCatalog.Build(w.State, input);
 
-        var changed = CardPlacer.Place(w.State, summaries, new HashSet<PackageName> { new("b"), new("unknown") }, input.Analysis, World.Now);
+        var changed = CardPlacer.Place(w.State, summaries, new HashSet<PackageName> { new("b"), new("unknown") }, World.Now);
 
         Assert.True(changed);
         Assert.Null(w.State.CardOf(Key("a")));
@@ -328,104 +328,73 @@ public sealed class CardPlacerTests
         Assert.NotEqual(card.Id, w.State.CardOf(Key("eham"))!.Id);
     }
 
-    // ---- Aircraft cards by Container ----
+    // ---- Aircraft cards ----
 
     private static CardRecord AircraftCard(World w, params string[] names) => w.Group(Category.Aircraft, names);
 
+    private static void C152(World w)
+        => w.SimManaged(Aircraft("Asobo_C152", [("C152", null)], source: PackageSource.SimManaged));
+
     [Fact]
-    public void Packages_that_provide_one_container_share_one_card()
+    public void Two_packages_with_one_container_share_a_card()
     {
         var w = NewWorld();
         w.Add(Aircraft("sal1800-170b", [("Cessna-170B-Backcountry", null)]));
-        w.Add(Aircraft("super-170b", [("Cessna-170B-Backcountry", null)]));
+        w.Add(Aircraft("super-170b", [("cessna-170b-backcountry", null)]));
 
         Place(w);
 
-        var card = Assert.Single(w.State.Cards);
-        Assert.Equal(2, w.State.PackagesOn(card.Id).Count);
+        Assert.Equal(2, w.State.PackagesOn(Assert.Single(w.State.Cards).Id).Count);
     }
 
     [Fact]
-    public void Liveries_join_the_card_of_the_aircraft_they_repaint()
+    public void Two_liveries_of_one_built_in_aircraft_share_a_card()
+    {
+        var w = NewWorld();
+        C152(w);
+        w.Add(Aircraft("c152-red", [("C152_Red", "C152")]));
+        w.Add(Aircraft("c152-blue", [("C152_Blue", "C152")]));
+        Place(w);
+        w.Add(Aircraft("c152-green", [("C152_Green", "C152")]));
+
+        Place(w);
+
+        Assert.Equal(3, w.State.PackagesOn(Assert.Single(w.State.Cards).Id).Count);
+    }
+
+    [Fact]
+    public void A_livery_pack_for_an_add_on_gets_its_own_card()
     {
         var w = NewWorld();
         w.Add(Aircraft("plane", [("P", null)]));
         w.Add(Aircraft("livery-red", [("P_Red", "P")]));
-        w.Add(Aircraft("livery-blue", [("P_Blue", "P")]));
-
-        Place(w);
-
-        var card = Assert.Single(w.State.Cards);
-        Assert.Equal(3, w.State.PackagesOn(card.Id).Count);
-    }
-
-    [Fact]
-    public void A_package_providing_several_containers_gives_one_card()
-    {
-        var w = NewWorld();
-        w.Add(Aircraft("aerosoft-crj", [("CRJ_550", null), ("CRJ_700", null), ("CRJ_900", null), ("CRJ_1000", null)]));
-        w.Add(Aircraft("crj-livery", [("CRJ_900_Red", "CRJ_900")]));
-
-        Place(w);
-
-        var card = Assert.Single(w.State.Cards);
-        Assert.Equal(2, w.State.PackagesOn(card.Id).Count);
-    }
-
-    [Fact]
-    public void A_livery_covering_two_aircraft_joins_the_first_by_name_and_never_merges_them()
-    {
-        var w = NewWorld();
-        w.Add(Aircraft("b-plane", [("Beta", null)]));
-        w.Add(Aircraft("a-plane", [("Alpha", null)]));
-        w.Add(Aircraft("both-livery", [("L_Beta", "Beta"), ("L_Alpha", "Alpha")]));
 
         Place(w);
 
         Assert.Equal(2, w.State.Cards.Count);
-        Assert.Equal(w.State.CardOf(Key("a-plane"))!.Id, w.State.CardOf(Key("both-livery"))!.Id);
-        Assert.NotEqual(w.State.CardOf(Key("a-plane"))!.Id, w.State.CardOf(Key("b-plane"))!.Id);
     }
 
     [Fact]
-    public void A_later_package_joins_the_oldest_card_providing_or_repainting_its_container()
+    public void Joins_the_oldest_aircraft_card_with_its_place_and_not_a_card_moved_elsewhere()
     {
         var w = NewWorld();
+        w.Add(Aircraft("p0", [("X", null)]));
         w.Add(Aircraft("p1", [("X", null)]));
         w.Add(Aircraft("p2", [("X", null)]));
+        w.Group(Category.Other, "p0");
         var first = AircraftCard(w, "p1");
         AircraftCard(w, "p2");
-        w.Add(Aircraft("later", [("X_Red", "x")]));
+        w.Add(Aircraft("later", [("x", null)]));
         w.State.Cards.Reverse();
 
         Place(w);
 
         Assert.Equal(first.Id, w.State.CardOf(Key("later"))!.Id);
-        Assert.Equal(2, w.State.Cards.Count);
+        Assert.Equal(3, w.State.Cards.Count);
     }
 
     [Fact]
-    public void A_card_that_provides_a_container_wins_over_an_older_card_that_only_repaints_it()
-    {
-        var w = NewWorld();
-        w.Add(Aircraft("a-plane", [("Alpha", null)]));
-        w.Add(Aircraft("both-livery", [("L_Alpha", "Alpha"), ("L_Beta", "Beta")]));
-        w.Add(Aircraft("b-plane", [("Beta", null)]));
-        var older = AircraftCard(w, "a-plane", "both-livery");
-        var provider = AircraftCard(w, "b-plane");
-        w.Add(Aircraft("beta-livery", [("L_Beta2", "Beta")]));
-        w.Add(Aircraft("b-plane-update", [("Beta", null)]));
-
-        Place(w);
-
-        Assert.NotEqual(older.Id, provider.Id);
-        Assert.Equal(provider.Id, w.State.CardOf(Key("beta-livery"))!.Id);
-        Assert.Equal(provider.Id, w.State.CardOf(Key("b-plane-update"))!.Id);
-        Assert.Equal(2, w.State.Cards.Count);
-    }
-
-    [Fact]
-    public void A_not_found_package_keeps_its_containers_for_matching()
+    public void A_not_found_package_keeps_its_place_for_matching()
     {
         var w = NewWorld();
         w.Add(Aircraft("crj-1-0", [("CRJ_700", null)]));
@@ -436,7 +405,6 @@ public sealed class CardPlacerTests
         Place(w);
 
         Assert.Single(w.State.Cards);
-        Assert.Equal(w.State.CardOf(Key("crj-1-0"))!.Id, w.State.CardOf(Key("crj-1-1"))!.Id);
     }
 
     [Fact]
@@ -451,44 +419,7 @@ public sealed class CardPlacerTests
         Assert.Equal(2, w.State.Cards.Count);
     }
 
-    [Fact]
-    public void A_livery_for_a_built_in_aircraft_gets_a_card_that_later_liveries_join()
-    {
-        var w = NewWorld();
-        w.SimManaged(Aircraft("Asobo_C152", [("C152", null)], source: PackageSource.SimManaged));
-        w.Add(Aircraft("c152-red", [("C152_Red", "C152")]));
-        Place(w);
-        w.Add(Aircraft("c152-blue", [("C152_Blue", "C152")]));
-
-        Place(w);
-
-        var card = Assert.Single(w.State.Cards);
-        Assert.Equal(2, w.State.PackagesOn(card.Id).Count);
-    }
-
-    [Fact]
-    public void A_livery_whose_aircraft_nothing_provides_gets_its_own_card()
-    {
-        var w = NewWorld();
-        w.Add(Aircraft("lonely-livery", [("L_Red", "Nowhere")]));
-
-        Place(w);
-
-        var card = Assert.Single(w.State.Cards);
-    }
-
     // ---- initial tab ----
-
-    [Fact]
-    public void A_livery_of_a_built_in_aircraft_starts_on_aircraft_because_the_base_is_locked()
-    {
-        var w = NewWorld();
-        w.SimManaged(Aircraft("Asobo_C152", [("C152", null)], source: PackageSource.SimManaged));
-        w.Add(Aircraft("c152-livery", [("C152_Red", "C152")]));
-
-        Place(w);
-
-    }
 
     [Fact]
     public void Scenery_without_icao_codes_starts_on_landscapes()

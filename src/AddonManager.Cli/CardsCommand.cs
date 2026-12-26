@@ -104,7 +104,7 @@ internal static class CardsCommand
             {
                 var library = p.Library is null ? "no Library" : p.Library.Path;
                 var locked = p.Lock == LockReason.None ? "" : $", locked: {p.Lock}";
-                o.WriteLine($"      {p.DisplayName} ({p.Name}) {library}, {p.Presence}, {p.Role}{locked}");
+                o.WriteLine($"      {p.DisplayName} ({p.Name}) {library}, {p.Presence}{(p.Aircraft is { } a ? $", {a.Kind} {a.Name}" : "")}{locked}");
             }
 
             foreach (var airport in card.GsxAirports)

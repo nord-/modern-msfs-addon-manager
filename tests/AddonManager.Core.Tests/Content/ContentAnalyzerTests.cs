@@ -59,7 +59,7 @@ public class ContentAnalyzerTests
 
         Assert.True(a.Airports[Code("EHAM")].HasRealScenery);
         Assert.Contains(a.AirportLinks, l => l.Package == scenery && l.Code == Code("EHAM"));
-        Assert.Equal(AircraftRole.Provider, a.Aircraft.RoleOf(aircraft));
+        Assert.Equal(new AircraftPlace(AircraftPlaceKind.Container, "c172"), a.Aircraft.PlaceOf(aircraft));
         Assert.Empty(a.Excluded);
     }
 

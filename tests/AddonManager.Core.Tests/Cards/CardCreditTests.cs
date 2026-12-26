@@ -31,7 +31,7 @@ public sealed class CardCreditTests
     [Fact]
     public void Falls_back_to_the_first_built_in_part()
     {
-        var part = new BuiltInPart(new PackageName("ensb"), "ENSB", null, null, AircraftRole.None) { Creator = "Microsoft", Version = "1.2.3" };
+        var part = new BuiltInPart(new PackageName("ensb"), "ENSB", null) { Creator = "Microsoft", Version = "1.2.3" };
         var card = CardRecords.Card(Profile("ENSB-LukSid")) with { BuiltIns = [part] };
 
         Assert.Equal(new CardCredit("Microsoft", "1.2.3"), CardCredit.Of(card));

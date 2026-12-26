@@ -146,7 +146,6 @@ public sealed class CardStatusTests
         Assert.Equal(Name("asobo-airport-eham"), part.Name);
         Assert.Equal("Schiphol (built-in)", part.DisplayName);
         Assert.Equal(Code("EHAM"), part.Code);
-        Assert.Null(part.Container);
     }
 
     [Fact]
@@ -193,21 +192,7 @@ public sealed class CardStatusTests
     }
 
     [Fact]
-    public void A_card_of_only_an_attached_package_shows_and_is_named_after_the_built_in_aircraft()
-    {
-        var w = NewWorld();
-        w.SimManaged(Titled(Aircraft("Asobo_C152", [("C152", null)], source: PackageSource.SimManaged), "Asobo C152"));
-        w.Add(Aircraft("simflight-C152-interior-navtablet", airplaneFolders: ["C152"]));
-
-        var card = Assert.Single(Wall(w).Cards);
-
-        Assert.Equal(AircraftRole.Attached, card.Packages.Single().Role);
-        Assert.Equal("Asobo C152", card.Name);
-        Assert.Equal([Name("Asobo_C152")], card.BuiltIns.Select(b => b.Name));
-    }
-
-    [Fact]
-    public void A_built_in_aircraft_part_attaches_to_every_aircraft_card_whose_packages_provide_or_repaint_its_container()
+    public void A_built_in_aircraft_part_attaches_only_to_aircraft_cards_with_its_liveries()
     {
         var w = NewWorld();
         w.SimManaged(Aircraft("Asobo_C152", [("C152", null)], source: PackageSource.SimManaged));
@@ -221,7 +206,7 @@ public sealed class CardStatusTests
         var board = Wall(w);
 
         Assert.Equal([Name("Asobo_C152")], CardOf(board, "c152-livery").BuiltIns.Select(b => b.Name));
-        Assert.Equal([Name("Asobo_C152")], CardOf(board, "c152-mod").BuiltIns.Select(b => b.Name));
+        Assert.Empty(CardOf(board, "c152-mod").BuiltIns);
         Assert.Empty(CardOf(board, "c152-other").BuiltIns);
     }
 
@@ -237,7 +222,7 @@ public sealed class CardStatusTests
     }
 
     [Fact]
-    public void A_sim_managed_base_and_its_liveries_attach_to_the_aircraft_card()
+    public void Sim_managed_liveries_are_no_built_in_part()
     {
         var w = NewWorld();
         w.SimManaged(Titled(Aircraft("Asobo_C152", [("C152", null)], source: PackageSource.SimManaged), "Asobo C152"));
@@ -246,10 +231,8 @@ public sealed class CardStatusTests
 
         var card = Assert.Single(Wall(w).Cards);
 
-        Assert.Equal(
-            [(Name("Asobo_C152"), AircraftRole.LockedBase, "C152"), (Name("Asobo_C152_Liv"), AircraftRole.Livery, "C152")],
-            card.BuiltIns.Select(b => (b.Name, b.Role, b.Container)));
-        Assert.All(card.BuiltIns, b => Assert.Null(b.Code));
+        var part = Assert.Single(card.BuiltIns);
+        Assert.Equal((Name("Asobo_C152"), "Asobo C152", null), (part.Name, part.DisplayName, part.Code));
     }
 
     [Fact]

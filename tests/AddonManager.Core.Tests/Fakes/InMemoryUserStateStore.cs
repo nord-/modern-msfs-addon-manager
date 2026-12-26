@@ -81,6 +81,6 @@ internal sealed class InMemoryUserStateStore : IUserStateStore
     };
 
     private static PackageMemo? CopyMemo(PackageMemo? memo) => memo is { } m
-        ? m with { Codes = [.. m.Codes], Containers = [.. m.Containers], Airports = [.. m.Airports], TypeDesignators = [.. m.TypeDesignators] }
+        ? m with { Codes = [.. m.Codes], Airports = [.. m.Airports], TypeDesignators = [.. m.TypeDesignators] }
         : null;
 }

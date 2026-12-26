@@ -67,7 +67,7 @@ public class CardTitlesTests
             PackageSource.Library,
             Presence.Found,
             LockReason.None,
-            AircraftRole.None,
+            null,
             [],
             airports,
             false,

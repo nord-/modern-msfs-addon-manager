@@ -60,10 +60,7 @@ internal sealed record CardLayout(
     private static string? SceneryName(Category section, IReadOnlyList<AirportCode> codes, string? airportName)
         => section == Category.Scenery && codes.Count == 1 && airportName is not null ? $"{codes[0].Value} {airportName}" : null;
 
-    /// <summary>
-    /// An Aircraft card: its first Provider or Mod Package by name, else its first locked base, else the first Sim-managed locked base of
-    /// its Containers, else its first Container by name.
-    /// </summary>
+    /// <summary>An Aircraft card: its first add-on aircraft Package by name, else the built-in aircraft of its first livery.</summary>
     private static string? AircraftName(Category section, IReadOnlyList<PackageSummary> packages, ContentAnalysis analysis)
     {
         if (section != Category.Aircraft)
@@ -71,20 +68,13 @@ internal sealed record CardLayout(
             return null;
         }
 
-        var provider = packages.FirstOrDefault(p => p.Role is AircraftRole.Provider or AircraftRole.Mod);
-        var lockedBase = packages.FirstOrDefault(p => p.Role == AircraftRole.LockedBase);
-        var containers = packages.SelectMany(p => p.Containers).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
-        // The built-in base with the smallest name across all of the card's Containers.
-        var builtInBase = containers
-            .SelectMany(c => analysis.Aircraft.Groups.TryGetValue(c, out var group) ? group.LockedBases : [])
-            .Where(b => b.Source == PackageSource.SimManaged)
-            .OrderBy(b => b.Name.Value, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(b => b.Path, StringComparer.OrdinalIgnoreCase)
-            .FirstOrDefault();
+        var addOn = packages.FirstOrDefault(p => p.Aircraft?.Kind == AircraftPlaceKind.Container);
+        if (addOn is not null)
+        {
+            return addOn.DisplayName;
+        }
 
-        return provider?.DisplayName
-            ?? lockedBase?.DisplayName
-            ?? (builtInBase is null ? null : TitleOrName(builtInBase))
-            ?? containers.FirstOrDefault();
+        var livery = packages.FirstOrDefault(p => p.Aircraft?.Kind == AircraftPlaceKind.BuiltIn);
+        return livery is not null && analysis.Aircraft.BuiltIn(livery.Aircraft!.Name) is { } aircraft ? TitleOrName(aircraft) : null;
     }
 }

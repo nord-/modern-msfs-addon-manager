@@ -72,7 +72,7 @@ public sealed record CardPackage(
     PackageSource Source,
     Presence Presence,
     LockReason Lock,
-    AircraftRole Role,
+    AircraftPlace? Aircraft,
     IReadOnlyList<string> Copies,
     IReadOnlyList<AirportCode> Codes,
     bool On,

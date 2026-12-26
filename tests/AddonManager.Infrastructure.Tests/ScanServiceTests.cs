@@ -149,7 +149,7 @@ public sealed class ScanServiceTests : IDisposable
     }
 
     private static PackageMemo MemoAt(string path)
-        => new(path, PackageSource.Library, "x", null, null, null, [], [], AircraftRole.None, []);
+        => new(path, PackageSource.Library, "x", null, null, null, [], []);
 
     [Fact]
     public async Task A_call_after_the_run_finished_starts_a_new_run()

@@ -489,6 +489,18 @@ En mapp som rymmer eller ligger i Community eller Official föreslås inte helle
 
 Kolumnen `library.sections` står kvar till plan 5 och skrivs tom. Rickards manuella kontroll på sim-datorn är gjord (2026-12-26).
 
+### Plan 4 är implementerad (2026-12-26)
+
+Plan 4 (#41, kort, vägg och dialog) är implementerad; Rickards manuella kontroll återstår. Väggen har sökning, Scenery har flikarna Airports och Landscapes / Other, Aircraft har ett kort per Container och per inbyggt flygplan, dubbletter använder högsta versionen och kan bytas med "Use this copy", och dialogen visar GSX-profilernas skapare, version och scenario. Alla vägran går till bannern.
+
+Rickards svar 2026-12-26: "Use this copy" visas **bara när paketet är på**, eftersom inget val sparas. Ett draget kort som hålls över en flik **byter till den fliken**, annars kan ett kort utan kod inte slås ihop med ett flygplatskort.
+
+Följer av specen: nya paket placeras ett i taget (mappaket före GSX-profiler, färre koder först); ett kort som flyttas till Scenery slås ihop med kortet som har dess koder, utan fråga; ett delat (Split) kort har inga koder; ett flygplanskort med ett add-on-flygplan får dess namn även om en livery till ett inbyggt flygplan dragits dit; ett kort där alla paket är Not found men som har en GSX-profil behåller pillen och får ingen Remove på väggen; söktexten ligger kvar vid byte av flik och sektion.
+
+Efter slutgranskningen: ett draget kort måste hållas **500 ms** över en flik innan den byts (Rickard 2026-12-26). Inbyggda rader i dialogen har varken hänglås eller nedtoning, bara MARKETPLACE-pillen. En GSX-profil vars kod kortet saknar listas sist under GSX, så att den aldrig göms. Vägran på en ICAO-kod visas fortfarande under kodfältet.
+
+Databasschemat är oförändrat (plan 5 byter det), men en version från före plan 4 kan inte läsa en `userdata.db` som sparats efteråt.
+
 ## Komponenter och bedömd svårighet
 
 | Del | Svårighet | Anteckning |

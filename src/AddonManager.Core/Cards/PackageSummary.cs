@@ -33,8 +33,7 @@ public sealed record PackageSummary(
     string? ThumbnailPath,
     IReadOnlyList<AirportCode> Codes,
     IReadOnlyList<AirportCode> OwnCodes,
-    IReadOnlyList<string> Containers,
-    AircraftRole Role,
+    AircraftPlace? Aircraft,
     LibraryRoot? Library,
     IReadOnlyList<string> Copies,
     IReadOnlyList<AirportRecord> Airports,
@@ -62,10 +61,11 @@ public sealed record PackageMemo(
     string? Version,
     string? ThumbnailPath,
     List<AirportCode> Codes,
-    List<string> Containers,
-    AircraftRole Role,
     List<AirportRecord> Airports)
 {
+    /// <summary>What an Aircraft Package is grouped by; null for one with a card of its own, and in a memo from before plan 4.</summary>
+    public AircraftPlace? Aircraft { get; init; }
+
     /// <summary>The ICAO type designators from its <c>aircraft.cfg</c> files, sorted.</summary>
     public List<string> TypeDesignators { get; init; } = [];
 
@@ -79,8 +79,7 @@ public sealed record PackageMemo(
            && Version == other.Version
            && ThumbnailPath == other.ThumbnailPath
            && Codes.SequenceEqual(other.Codes)
-           && Containers.SequenceEqual(other.Containers)
-           && Role == other.Role
+           && Aircraft == other.Aircraft
            && Airports.SequenceEqual(other.Airports)
            && TypeDesignators.SequenceEqual(other.TypeDesignators);
 }

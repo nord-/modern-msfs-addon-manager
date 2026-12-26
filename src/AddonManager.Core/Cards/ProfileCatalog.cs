@@ -46,7 +46,7 @@ public static class ProfileCatalog
 
     /// <summary>The facts <see cref="CardPlacer.Place"/> stores for a Found profile.</summary>
     internal static PackageMemo MemoOf(PackageSummary profile)
-        => new(profile.Path, PackageSource.GsxFolder, profile.DisplayName, null, null, null, [.. profile.OwnCodes], [], AircraftRole.None, []);
+        => new(profile.Path, PackageSource.GsxFolder, profile.DisplayName, null, null, null, [.. profile.OwnCodes], []);
 
     /// <summary>A profile already on a card stays a Package even when its 3-character ICAO code is no longer known.</summary>
     private static bool IsKept(GsxProfile profile, UserState state, BoardInput input)
@@ -72,8 +72,7 @@ public static class ProfileCatalog
             null,
             codes,
             codes,
-            [],
-            AircraftRole.None,
+            null,
             null,
             [],
             [],

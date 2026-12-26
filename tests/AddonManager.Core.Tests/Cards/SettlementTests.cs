@@ -25,7 +25,7 @@ public sealed class SettlementTests
         => new(paths.Select(p => PathNormalizer.Normalize(p)), StringComparer.OrdinalIgnoreCase);
 
     private static PackageMemo MemoAt(string path)
-        => new(path, PackageSource.Library, "Gone", "SCENERY", null, null, [], [], AircraftRole.None, []);
+        => new(path, PackageSource.Library, "Gone", "SCENERY", null, null, [], []);
 
     [Fact]
     public void Settling_refuses_an_unfinished_scan()

@@ -38,9 +38,10 @@ public static class PackageCatalog
                 continue;
             }
 
-            var memo = new PackageMemo(s.Path, s.Source, s.DisplayName, s.ContentType, s.Version, s.ThumbnailPath, [.. s.OwnCodes], [.. s.Containers], s.Role, [.. s.Airports])
+            var memo = new PackageMemo(s.Path, s.Source, s.DisplayName, s.ContentType, s.Version, s.ThumbnailPath, [.. s.OwnCodes], [.. s.Airports])
             {
                 TypeDesignators = [.. s.TypeDesignators],
+                Aircraft = s.Aircraft,
             };
             var current = state.Packages.GetValueOrDefault(name);
             if (current is null || !memo.SameAs(current.Memo))
@@ -166,8 +167,7 @@ public static class PackageCatalog
                 content is not null ? content.ThumbnailPath : remembered?.ThumbnailPath,
                 codes,
                 ownCodes,
-                content is not null ? input.Analysis.Aircraft.ContainersOf(content) : remembered?.Containers ?? [],
-                content is not null ? input.Analysis.Aircraft.RoleOf(content) : remembered?.Role ?? AircraftRole.None,
+                content is not null ? input.Analysis.Aircraft.PlaceOf(content) : remembered?.Aircraft,
                 onLibrary ? input.Index.LibraryOf(path) : null,
                 copyPaths,
                 content is not null ? RecordsOf([.. codes.Union(ownCodes).OrderBy(c => c.Value, StringComparer.Ordinal)]) : remembered?.Airports ?? [],

@@ -7,7 +7,7 @@ namespace AddonManager.Core.Cards;
 /// <summary>
 /// Gives Packages that are on no card a card of their own (spec 6.5). Placement only adds cards: it never moves, merges or edits
 /// an existing one. New Scenery Packages are placed one at a time, fewest ICAO codes first, and may join a card made in the same call.
-/// New aircraft Packages are grouped by Container and join the oldest Aircraft card that provides one of them, else the oldest that only repaints it.
+/// A new aircraft Package joins the oldest Aircraft card holding a Package with the same place (Container or built-in aircraft).
 /// </summary>
 public static class CardPlacer
 {
@@ -23,7 +23,6 @@ public static class CardPlacer
         UserState state,
         IReadOnlyDictionary<PackageName, PackageSummary> packages,
         IReadOnlySet<PackageName> candidates,
-        ContentAnalysis analysis,
         DateTimeOffset now,
         IReadOnlyList<PackageSummary>? profiles = null)
     {
@@ -41,9 +40,6 @@ public static class CardPlacer
             .ThenBy(s => s.Path, Names)
             .ToList();
 
-        var aircraftCards = ExistingAircraftCards(state, packages);
-        var aircraftGroups = AircraftGroups(unplaced.Where(s => s.Section == Category.Aircraft && IsAircraft(s)).ToList(), analysis.Aircraft);
-        var aircraftDone = new HashSet<PackageName>();
 
         foreach (var summary in unplaced)
         {
@@ -55,20 +51,14 @@ public static class CardPlacer
                 continue;
             }
 
-            if (aircraftGroups.TryGetValue(summary.Name, out var group))
+            if (summary.Section == Category.Aircraft && summary.Aircraft is { } place)
             {
-                if (aircraftDone.Add(group.Members[0].Name))
-                {
-                    var card = JoinableAircraftCard(aircraftCards, group.Containers)
-                        ?? state.NewCard(Category.Aircraft, [], now);
-                    foreach (var member in group.Members)
-                    {
-                        state.SetCard(PackageKey.Folder(member.Name), card.Id);
-                    }
-
-                    placed = true;
-                }
-
+                var card = state.Cards
+                    .Where(c => c.Section == Category.Aircraft && state.PackagesOn(c.Id)
+                        .Any(k => k.Kind == PackageKind.Folder && place.SameAs(packages.GetValueOrDefault(k.Name)?.Aircraft)))
+                    .MinBy(c => c.Id) ?? state.NewCard(Category.Aircraft, [], now);
+                state.SetCard(summary.Key, card.Id);
+                placed = true;
                 continue;
             }
 
@@ -106,111 +96,5 @@ public static class CardPlacer
         var scenery = state.Cards.Where(c => c.Section == Category.Scenery).ToList();
         return scenery.Where(c => c.Codes.ToHashSet().SetEquals(set)).MinBy(c => c.Id)
             ?? scenery.Where(c => set.All(c.Codes.Contains)).MinBy(c => c.Id);
-    }
-
-    private static bool IsAircraft(PackageSummary s)
-        => s.Containers.Count > 0 && s.Role is not (AircraftRole.None or AircraftRole.AirTraffic) && !CategoryRules.IsInstruments(s.ContentType);
-
-    private sealed record AircraftCard(CardRecord Card, HashSet<string> Provided, HashSet<string> Repainted);
-
-    private static bool IsProvider(PackageSummary s) => s.Role is AircraftRole.Provider or AircraftRole.Mod or AircraftRole.LockedBase;
-
-    /// <summary>
-    /// Every existing Aircraft card with the Containers its Packages provide and the ones they only repaint or attach to, from the summaries
-    /// (the memo's for a Not found Package), taken before any card is made.
-    /// </summary>
-    private static List<AircraftCard> ExistingAircraftCards(UserState state, IReadOnlyDictionary<PackageName, PackageSummary> packages)
-    {
-        var cards = new List<AircraftCard>();
-        foreach (var card in state.Cards.Where(c => c.Section == Category.Aircraft))
-        {
-            var members = state.PackagesOn(card.Id).Where(k => k.Kind == PackageKind.Folder && packages.ContainsKey(k.Name)).Select(k => packages[k.Name]).ToList();
-            cards.Add(new AircraftCard(
-                card,
-                members.Where(IsProvider).SelectMany(m => m.Containers).ToHashSet(Names),
-                members.Where(m => !IsProvider(m)).SelectMany(m => m.Containers).ToHashSet(Names)));
-        }
-
-        return cards;
-    }
-
-    /// <summary>
-    /// The oldest existing card that provides one of the Containers; failing that the oldest that only repaints or attaches to one, so a
-    /// Livery that covers several aircraft never pulls a Package into the wrong card (spec 6.6).
-    /// </summary>
-    private static CardRecord? JoinableAircraftCard(IReadOnlyList<AircraftCard> cards, HashSet<string> containers)
-        => cards.Where(c => c.Provided.Overlaps(containers)).Select(c => c.Card).MinBy(c => c.Id)
-           ?? cards.Where(c => c.Repainted.Overlaps(containers)).Select(c => c.Card).MinBy(c => c.Id);
-
-    private sealed record AircraftGroup(List<PackageSummary> Members, HashSet<string> Containers);
-
-    /// <summary>
-    /// Groups new aircraft Packages among themselves, each Package name mapping to its group. Providers (Provider, Mod, LockedBase) are
-    /// united by shared Containers. A Livery or Attached Package joins the group of its first Container by name that has a provider or a
-    /// locked base, any source; with none it stands alone with its own Containers. A group's Containers are its providers' and the
-    /// Container a Livery or Attached Package chose, so a Livery for two aircraft never merges them.
-    /// </summary>
-    private static Dictionary<PackageName, AircraftGroup> AircraftGroups(List<PackageSummary> aircraft, AircraftIndex index)
-    {
-        var parent = new Dictionary<string, string>(Names);
-
-        string Find(string c)
-        {
-            parent.TryAdd(c, c);
-            while (!Names.Equals(parent[c], c))
-            {
-                parent[c] = parent[parent[c]];
-                c = parent[c];
-            }
-
-            return c;
-        }
-
-        void Union(string a, string b)
-        {
-            var (ra, rb) = (Find(a), Find(b));
-            if (!Names.Equals(ra, rb))
-            {
-                parent[rb] = ra;
-            }
-        }
-
-        bool Provided(string c) => index.Groups.FirstOrDefault(g => Names.Equals(g.Key, c)).Value is { } g && (g.Providers.Count > 0 || g.LockedBases.Count > 0);
-
-        foreach (var p in aircraft.Where(IsProvider))
-        {
-            var list = p.Containers.Order(Names).ToList();
-            list.ForEach(c => Union(list[0], c));
-        }
-
-        var groups = new Dictionary<string, AircraftGroup>(Names);
-        var result = new Dictionary<PackageName, AircraftGroup>();
-        foreach (var p in aircraft)
-        {
-            // A non-provider chooses its first Container by name that is provided; null when it stands alone.
-            var chosen = IsProvider(p) ? p.Containers.Order(Names).First() : p.Containers.Order(Names).FirstOrDefault(Provided);
-            AircraftGroup group;
-            if (chosen is null)
-            {
-                group = new AircraftGroup([], [.. p.Containers]);
-            }
-            else
-            {
-                var root = Find(chosen);
-                if (!groups.TryGetValue(root, out var known))
-                {
-                    groups[root] = known = new AircraftGroup([], new HashSet<string>(Names));
-                }
-
-                group = known;
-                group.Containers.UnionWith(IsProvider(p) ? p.Containers : [chosen]);
-            }
-
-            group.Members.Add(p);
-
-            result[p.Name] = group;
-        }
-
-        return result;
     }
 }

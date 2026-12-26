@@ -36,9 +36,10 @@ public sealed class SqliteUserStateStoreTests : IDisposable
 
     private static PackageMemo Memo() => new(
         @"C:\Sim\Addons\acme-esgg", PackageSource.Library, "Gothenburg", "SCENERY", "1.2", @"ContentInfo\t.jpg",
-        [Code("ESGG")], ["Cessna"], AircraftRole.Provider, [new AirportRecord(Code("ESGG"), "Landvetter", new GeoPoint(57.66, 12.28))])
+        [Code("ESGG")], [new AirportRecord(Code("ESGG"), "Landvetter", new GeoPoint(57.66, 12.28))])
     {
         TypeDesignators = ["C152"],
+        Aircraft = new(AircraftPlaceKind.Container, "Cessna"),
     };
 
     private void Raw(string sql)
@@ -295,7 +296,7 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         var memo = StoredMemo();
 
         Assert.Contains("\"Library\"", memo);
-        Assert.Contains("\"Provider\"", memo);
+        Assert.Contains("\"Container\"", memo);
     }
 
     [Theory]
@@ -374,6 +375,19 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         store.Save(state);
 
         Assert.Equal(["EHAM"], store.Load().FindCard(5)!.Codes.Select(c => c.Value));
+    }
+
+    [Fact]
+    public void An_older_memo_with_a_role_loads()
+    {
+        Raw("""
+            INSERT INTO package(kind, name_key, name, is_on, memo) VALUES ('Folder', 'A', 'a', 0, '{"Path":"C:\\Lib\\a","Source":"Library","DisplayName":"A","ContentType":"AIRCRAFT","Version":null,"ThumbnailPath":null,"Codes":[],"Containers":["Asobo_C152"],"Role":"Mod","Airports":[]}')
+            """);
+
+        var memo = store.Load().Packages[new("a")].Memo!;
+
+        Assert.Equal("A", memo.DisplayName);
+        Assert.Null(memo.Aircraft);
     }
 
     [Fact]

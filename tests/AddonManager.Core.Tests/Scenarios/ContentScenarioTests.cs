@@ -34,7 +34,7 @@ public class ContentScenarioTests
 
     private static Category Cat(string name) => A.Categories[Copies(name)[0].Path];
 
-    private static AircraftRole Role(string name) => A.Aircraft.RoleOf(Copies(name)[0]);
+    private static AircraftPlace? Place(string name) => A.Aircraft.PlaceOf(Copies(name)[0]);
 
     [Fact]
     public void Eham_has_its_three_library_packages()
@@ -97,19 +97,15 @@ public class ContentScenarioTests
     public void Air_traffic_follows_its_content_type() => Assert.Equal(Category.Aircraft, Cat("fsltl-traffic-base"));
 
     [Fact]
-    public void Sal1800_packages_share_one_group()
-        => Assert.Equal(2, A.Aircraft.Groups["Cessna-170B-Backcountry"].Providers.Select(p => p.Name).Distinct().Count());
+    public void Sal1800_packages_share_one_place()
+        => Assert.True(Place("sal1800-cessna-170b-backcountry")!.SameAs(Place("sal1800-cessna-super-170b-OPTIONAL")));
 
     [Fact]
-    public void Mge_c152_is_a_mod_of_the_official_c152()
-        => Assert.Equal(AircraftRole.Mod, Role("mge-asobo-aircraft-c152"));
+    public void Mge_c152_goes_by_the_container_it_provides()
+        => Assert.Equal(AircraftPlaceKind.Container, Place("mge-asobo-aircraft-c152")!.Kind);
 
-    [Fact]
-    public void Packages_without_cfg_attach_to_their_aircraft()
-    {
-        Assert.Equal(AircraftRole.Attached, Role("flybywire_A320Neo_Cabin"));
-        Assert.Equal(AircraftRole.Attached, Role("simflight-C152-interior-navtablet"));
-    }
+    [Theory, InlineData("flybywire_A320Neo_Cabin"), InlineData("simflight-C152-interior-navtablet")]
+    public void Packages_without_cfg_have_no_place(string name) => Assert.Null(Place(name));
 
     [Fact]
     public void Sayintentions_template_airport_at_0_0_is_not_an_airport()
@@ -119,11 +115,4 @@ public class ContentScenarioTests
         Assert.Empty(LinksOf("sayintentions-fly-in-library"));
     }
 
-    [Fact]
-    public void A_library_aircraft_and_its_external_copy_are_not_mods_of_each_other()
-    {
-        var copies = Copies("bagolu-c152-neoflybannertow");
-        Assert.Equal(2, copies.Count);
-        Assert.All(copies, c => Assert.Equal(AircraftRole.Provider, A.Aircraft.RoleOf(c)));
-    }
 }

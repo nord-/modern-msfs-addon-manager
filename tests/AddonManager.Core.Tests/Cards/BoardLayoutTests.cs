@@ -313,24 +313,6 @@ public sealed class BoardLayoutTests
     }
 
     [Fact]
-    public void An_aircraft_card_takes_its_provider_then_base_then_built_in_base_then_container()
-    {
-        var provider = NewWorld();
-        provider.Add(Titled(Aircraft("zz-prov", [("Cessna", null)]), "Zulu Cessna"));
-        provider.Add(Titled(Aircraft("aa-liv", [("Cessna_Red", "Cessna")]), "Alpha Livery"));
-        Assert.Equal("Zulu Cessna", NameOfAircraftCard(provider, "zz-prov", "aa-liv"));
-
-        var builtIn = NewWorld();
-        builtIn.SimManaged(Titled(Aircraft("Asobo_C152", [("C152", null)], source: PackageSource.SimManaged), "Asobo C152"));
-        builtIn.Add(Titled(Aircraft("c152-livery", [("C152_Blue", "C152")]), "Blue Livery"));
-        Assert.Equal("Asobo C152", NameOfAircraftCard(builtIn, "c152-livery"));
-
-        var container = NewWorld();
-        container.Add(Titled(Aircraft("liv-x", [("L_Red", "Elsewhere")]), "Red Livery"));
-        Assert.Equal("Elsewhere", NameOfAircraftCard(container, "liv-x"));
-    }
-
-    [Fact]
     public void The_users_name_and_image_always_win()
     {
         var w = NewWorld();
@@ -574,5 +556,46 @@ public sealed class BoardLayoutTests
         card.RemoveCode(Code("EHAM"));
 
         Assert.Empty(Assert.Single(Wall(w).Cards).BuiltIns);
+    }
+
+    private static World LiveryWorld()
+    {
+        var w = NewWorld();
+        w.SimManaged(Aircraft("asobo-aircraft-c152", airplaneFolders: ["Asobo_C152"], source: PackageSource.SimManaged) with
+        {
+            Manifest = new Manifest("Cessna 152", "Asobo Studio", "AIRCRAFT", "1.2.3", []),
+            AircraftConfigs = [new AircraftConfig("Asobo_C152", null, "C152")],
+        });
+        w.Add(Aircraft("a-red", [("C152_Red", "Asobo_C152")]) with { ThumbnailPath = @"C:\red.png" });
+        w.Add(Aircraft("b-blue", [("C152_Blue", "Asobo_C152")]) with { ThumbnailPath = @"C:\blue.png" });
+        return w;
+    }
+
+    [Fact]
+    public void A_livery_card_takes_title_and_credit_from_the_built_in_aircraft_and_its_image_from_a_livery()
+    {
+        var w = LiveryWorld();
+
+        var card = Assert.Single(Wall(w).Cards);
+
+        Assert.Equal("Cessna 152", card.Name);
+        Assert.Equal(new CardCredit("Asobo Studio", "1.2.3"), CardCredit.Of(card));
+        Assert.Equal(@"C:\red.png", card.ImagePath);
+        Assert.Equal(["C152"], card.TypeDesignators);
+        Assert.Equal("asobo-aircraft-c152", Assert.Single(card.BuiltIns).Name.Value);
+        Assert.Equal(["a-red", "b-blue"], CardSwitch.All(card, true).Choices.Keys.Select(n => n.Value).Order());
+    }
+
+    [Fact]
+    public void An_add_on_aircraft_names_the_card_it_shares_with_a_built_in_livery()
+    {
+        var w = LiveryWorld();
+        w.Add(Titled(Aircraft("z-addon", [("Addon", null)]), "Zulu Addon"));
+        w.Group(Category.Aircraft, "a-red", "z-addon");
+
+        var card = CardOf(Wall(w), "z-addon");
+
+        Assert.Equal("Zulu Addon", card.Name);
+        Assert.NotEqual("Asobo Studio", CardCredit.Of(card).Creator);
     }
 }

@@ -227,7 +227,7 @@ public sealed class CardDialogViewModelTests
     [Fact]
     public void Built_in_rows_follow_the_package_rows()
     {
-        BuiltInPart builtIn = new(new PackageName("microsoft-airport-essa"), "Kiruna", Code("ESNQ"), null, AircraftRole.None) { Creator = "Microsoft", Version = "1.2.3" };
+        BuiltInPart builtIn = new(new PackageName("microsoft-airport-essa"), "Kiruna", Code("ESNQ")) { Creator = "Microsoft", Version = "1.2.3" };
         var vm = Dialog(new FakeSession(), Card(1, "Kiruna", builtIns: [builtIn]));
 
         Assert.Equal(new BuiltInRow("Kiruna", "microsoft-airport-essa", new CreditLine("Microsoft", " · v1.2.3")), Assert.Single(vm.BuiltIns));

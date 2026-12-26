@@ -12,7 +12,7 @@ public enum WarningKind { DuplicateCopy, NotFound }
 public sealed record CardWarning(WarningKind Kind, PackageName Package);
 
 /// <summary>Sim-managed content that belongs to a card but is never a Package of it: an official Airport, or an aircraft base, livery or add-on (spec 6.4, rule A6).</summary>
-public sealed record BuiltInPart(PackageName Name, string DisplayName, AirportCode? Code, string? Container, AircraftRole Role)
+public sealed record BuiltInPart(PackageName Name, string DisplayName, AirportCode? Code)
 {
     /// <summary>The manifest's creator.</summary>
     public string? Creator { get; init; }

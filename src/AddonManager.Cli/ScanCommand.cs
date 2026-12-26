@@ -212,26 +212,18 @@ internal static class ScanCommand
             o.WriteLine($"  {c.Name}  {c.UsableAirports().Select(a => a.Code).Distinct().Count()} codes");
         o.WriteLine();
 
-        var groups = analysis.Aircraft.Groups.Values.OrderBy(g => g.Container, comparer).ToList();
-        o.WriteLine($"Aircraft groups: {groups.Count}");
-        o.WriteLine("  Mods:");
-        foreach (var g in groups.Where(g => g.LockedBases.Count > 0))
-            o.WriteLine($"    {g.Container}  providers {g.Providers.Count}, locked bases {g.LockedBases.Count}");
-        o.WriteLine("  Liveries without provider:");
-        foreach (var g in groups.Where(g => g.Providers.Count == 0 && g.LockedBases.Count == 0 && g.Liveries.Count > 0))
-            o.WriteLine($"    {g.Container}  liveries {g.Liveries.Count}");
-        o.WriteLine("  Attached Packages:");
-        foreach (var g in groups.Where(g => g.Attached.Count > 0))
-            o.WriteLine($"    {g.Container}  {string.Join(", ", g.Attached.Select(p => p.Name.Value))}");
+        var aircraft = contents
+            .Where(c => c.Source != PackageSource.SimManaged && CategoryRules.IsAircraftType(c.Manifest.ContentType))
+            .OrderBy(c => c.Name.Value, comparer).ThenBy(c => c.Path, comparer)
+            .Select(c => (c.Name, Place: analysis.Aircraft.PlaceOf(c))).ToList();
+        o.WriteLine($"Aircraft places: {aircraft.Count(a => a.Place is not null)}");
+        foreach (var (name, place) in aircraft.Where(a => a.Place is not null))
+            o.WriteLine($"  {name}  {place!.Kind} {place.Name}");
         o.WriteLine();
 
-        // Aircraft-type Packages only; every scenery Package has role None too.
-        var noRole = contents
-            .Where(c => CategoryRules.IsAircraftType(c.Manifest.ContentType) && analysis.Aircraft.RoleOf(c) == AircraftRole.None)
-            .OrderBy(c => c.Name.Value, comparer).ThenBy(c => c.Path, comparer).ToList();
-        o.WriteLine($"Aircraft-type Packages with role None: {noRole.Count}");
-        foreach (var c in noRole)
-            o.WriteLine($"  {c.Name}");
+        o.WriteLine($"Aircraft-type Packages without a place: {aircraft.Count(a => a.Place is null)}");
+        foreach (var (name, _) in aircraft.Where(a => a.Place is null))
+            o.WriteLine($"  {name}");
         o.WriteLine();
 
         var linkedPaths = analysis.AirportLinks.Select(l => l.Package.Path).ToHashSet(comparer);

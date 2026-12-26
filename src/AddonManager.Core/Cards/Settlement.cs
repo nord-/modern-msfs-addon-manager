@@ -38,7 +38,7 @@ public static class Settlement
             .ToHashSet();
         var profiles = ProfileCatalog.Build(state, input);
         changed |= ForgetProfiles(state, input, profiles);
-        changed |= CardPlacer.Place(state, summaries, candidates, input.Analysis, now, profiles);
+        changed |= CardPlacer.Place(state, summaries, candidates, now, profiles);
         return changed;
     }
 

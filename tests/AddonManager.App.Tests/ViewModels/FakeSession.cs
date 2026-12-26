@@ -224,7 +224,7 @@ internal static class Boards
 
     public static CardPackage Package(string name) => new(
         PackageKind.Folder, new PackageName(name), name, @"C:\Lib\" + name, null, null, PackageSource.Library, Presence.Found, LockReason.None,
-        AircraftRole.None, [], [], true, true, null, false);
+        null, [], [], true, true, null, false);
 
     public static Card Card(
         long? id,

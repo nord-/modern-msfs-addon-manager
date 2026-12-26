@@ -176,8 +176,7 @@ public sealed class PackageCatalogTests
 
         var aircraft = Of(packages, "ac-x");
         Assert.Equal(Category.Aircraft, aircraft.Section);
-        Assert.Equal(["a320"], aircraft.Containers);
-        Assert.Equal(AircraftRole.Provider, aircraft.Role);
+        Assert.Equal(new AircraftPlace(AircraftPlaceKind.Container, "a320"), aircraft.Aircraft);
     }
 
     [Fact]
@@ -235,7 +234,7 @@ public sealed class PackageCatalogTests
     }
 
     private static PackageMemo MemoAt(string path)
-        => new(path, PackageSource.Library, "Gone", "SCENERY", null, null, [Code("EHAM")], [], AircraftRole.None, []);
+        => new(path, PackageSource.Library, "Gone", "SCENERY", null, null, [Code("EHAM")], []);
 
     [Fact]
     public void A_carded_package_that_is_gone_is_not_found()

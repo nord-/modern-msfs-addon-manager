@@ -12,7 +12,7 @@ public class UserStateTests
 
     private static PackageKey Key(string name) => PackageKey.Folder(new PackageName(name));
 
-    private static readonly PackageMemo Memo = new(@"C:\Lib\b", PackageSource.Library, "B", null, null, null, [], [], AircraftRole.None, []);
+    private static readonly PackageMemo Memo = new(@"C:\Lib\b", PackageSource.Library, "B", null, null, null, [], []);
 
     [Fact]
     public void Forget_removes_a_card_left_without_packages()

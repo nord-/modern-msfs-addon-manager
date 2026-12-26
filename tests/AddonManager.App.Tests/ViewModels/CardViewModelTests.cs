@@ -44,7 +44,7 @@ public sealed class CardViewModelTests
 
     private static CardPackage Profile(string name) => Package(name) with { Kind = PackageKind.GsxProfile };
 
-    private static BuiltInPart BuiltIn() => new(new PackageName("official"), "Official", null, null, AircraftRole.None);
+    private static BuiltInPart BuiltIn() => new(new PackageName("official"), "Official", null);
 
     [Fact]
     public void Shows_the_creator_and_the_version_on_the_credit_line()

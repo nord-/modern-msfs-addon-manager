@@ -1156,4 +1156,134 @@ public sealed class AppSessionTests : SessionHarness
         Assert.Equal(FolderGone, message);
         Assert.Equal(before, machine.ListCommunity());
     }
+
+    private void WriteJunkDatabase() => File.WriteAllBytes(machine.DatabaseFile, Enumerable.Repeat((byte)0x5A, 4096).ToArray());
+
+    private sealed class DamagedCache(string file) : IScanCache
+    {
+        public IReadOnlyList<PackageContent> LoadAll() => throw new UserDataException("damaged page", file, isDamaged: true);
+
+        public void Upsert(IReadOnlyList<PackageContent> contents)
+        {
+        }
+
+        public void Remove(IReadOnlyCollection<string> paths)
+        {
+        }
+    }
+
+    /// <summary>A stored Library, then a session whose first scan meets damage; only its first services are damaged.</summary>
+    private async Task<AppSession> DamagedByTheFirstScanAsync()
+    {
+        var lib = machine.AddLibrary();
+        machine.AddPackage("a");
+        machine.Link("a");
+        (await StartedAsync(lib)).Dispose();
+        var opened = 0;
+        var session = new AppSession(() =>
+        {
+            var services = AppServices.Open(machine.DatabaseFile);
+            services.Sim = new StoppedSim();
+            if (opened++ == 0)
+                services.WrapCache = _ => new DamagedCache(machine.DatabaseFile);
+            return services;
+        }, () => machine.Paths, machine.Gsx);
+        sessions.Add(session);
+        await Bounded(session.StartAsync());
+        return session;
+    }
+
+    [Fact]
+    public async Task A_damaged_file_at_start_offers_its_path()
+    {
+        WriteJunkDatabase();
+        var session = NewSession();
+
+        await Bounded(session.StartAsync());
+
+        Assert.Equal(SessionPhase.Failed, session.Current.Phase);
+        Assert.Equal(machine.DatabaseFile, session.Current.DamagedFile);
+    }
+
+    [Fact]
+    public async Task Damage_met_by_the_first_scan_offers_its_path()
+    {
+        var session = await DamagedByTheFirstScanAsync();
+
+        Assert.Equal(SessionPhase.Failed, session.Current.Phase);
+        Assert.Equal(machine.DatabaseFile, session.Current.DamagedFile);
+    }
+
+    [Fact]
+    public async Task A_locked_file_offers_nothing()
+    {
+        UserDataDatabase.Open(machine.DatabaseFile).Dispose();
+        using var holder = new SqliteConnection($"Data Source={machine.DatabaseFile};Pooling=False");
+        holder.Open();
+        using var begin = holder.CreateCommand();
+        begin.CommandText = "BEGIN IMMEDIATE";
+        begin.ExecuteNonQuery();
+        var session = NewSession();
+
+        await Bounded(session.StartAsync());
+
+        Assert.Equal(SessionPhase.Failed, session.Current.Phase);
+        Assert.Null(session.Current.DamagedFile);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Deleting_the_damaged_file_goes_to_first_run(bool metByTheScan)
+    {
+        AppSession session;
+        if (metByTheScan)
+        {
+            session = await DamagedByTheFirstScanAsync();
+        }
+        else
+        {
+            machine.AddLibrary();
+            machine.AddPackage("a");
+            machine.Link("a");
+            WriteJunkDatabase();
+            session = NewSession();
+            await Bounded(session.StartAsync());
+        }
+
+        await Bounded(session.DeleteDamagedFileAsync());
+
+        Assert.Equal(SessionPhase.FirstRun, session.Current.Phase);
+        Assert.Null(session.Current.DamagedFile);
+        Assert.Empty(session.Current.Libraries);
+        Assert.Empty(Reload().Libraries);
+        AssertLinkedTo("a", "Lib");
+    }
+
+    [Fact]
+    public async Task A_file_that_cannot_be_deleted_shows_the_error_and_keeps_the_offer()
+    {
+        WriteJunkDatabase();
+        var session = NewSession();
+        await Bounded(session.StartAsync());
+
+        using (new FileStream(machine.DatabaseFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            await Bounded(session.DeleteDamagedFileAsync());
+
+        Assert.Equal(SessionPhase.Failed, session.Current.Phase);
+        Assert.Contains("cannot be used", session.Current.Error);
+        Assert.Equal(machine.DatabaseFile, session.Current.DamagedFile);
+    }
+
+    [Fact]
+    public async Task Delete_does_nothing_without_a_damaged_file()
+    {
+        var session = await StartedAsync(machine.AddLibrary());
+        var before = session.Current;
+
+        await Bounded(session.DeleteDamagedFileAsync());
+
+        Assert.Same(before, session.Current);
+        Assert.Single(Reload().Libraries);
+    }
 }

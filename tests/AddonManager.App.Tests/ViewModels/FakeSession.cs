@@ -41,6 +41,15 @@ internal sealed class FakeSession : IAppSession
 
     public List<bool> Rescans { get; } = [];
 
+    /// <summary>How many times <c>DeleteDamagedFileAsync</c> was called.</summary>
+    public int Deletes { get; private set; }
+
+    public Task DeleteDamagedFileAsync()
+    {
+        Deletes++;
+        return Task.CompletedTask;
+    }
+
     public bool TryUsePackagesRoot(string root, out string? refusal)
     {
         refusal = null;

@@ -112,6 +112,39 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
 
     public Task RescanAsync(bool full) => Task.Run(() => RunAsync(full));
 
+    public Task DeleteDamagedFileAsync() => Task.Run(async () =>
+    {
+        SessionView? raise;
+        AppServices? damagedServices;
+        string file;
+        lock (gate)
+        {
+            if (disposed || view is not { Phase: SessionPhase.Failed, DamagedFile: { } damaged })
+                return;
+
+            file = damaged;
+            damagedServices = services;
+            services = null;
+            pickedRoot = null;
+            // A second click finds no Failed view and does nothing.
+            raise = Publish(new SessionView(SessionPhase.Starting, null, null, null));
+        }
+
+        Raise(raise);
+        try
+        {
+            damagedServices?.Dispose();
+            UserDataDatabase.Delete(file);
+        }
+        catch (UserDataException e)
+        {
+            FailStart(e.Message, file);
+            return;
+        }
+
+        await StartCoreAsync().ConfigureAwait(false);
+    });
+
     public bool IsSimRunning => services?.Links?.Sim.IsRunning ?? false;
 
     public void Dispose()
@@ -185,7 +218,7 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
         }
         catch (Exception e)
         {
-            FailStart(e is UserDataException ? e.Message : $"Startup failed: {e.Message}");
+            FailStart(e is UserDataException ? e.Message : $"Startup failed: {e.Message}", DamagedFileOf(e));
         }
     }
 
@@ -198,14 +231,16 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
             : $"The MSFS 2020 install points to {paths.PackagesPath}, but {paths.CommunityPath} does not exist.";
     }
 
-    private void FailStart(string message)
+    private static string? DamagedFileOf(Exception e) => e is UserDataException { IsDamaged: true } damaged ? damaged.FilePath : null;
+
+    private void FailStart(string message, string? damagedFile)
     {
         SessionView? raise;
         lock (gate)
         {
             if (disposed)
                 return;
-            raise = Publish(new SessionView(SessionPhase.Failed, null, null, message));
+            raise = Publish(new SessionView(SessionPhase.Failed, null, null, message, DamagedFile: damagedFile));
         }
 
         Raise(raise);
@@ -234,7 +269,7 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
             if (disposed || services?.Scans is not { } scans || !CanRun)
                 return Task.CompletedTask;
 
-            raise = Publish(view with { Phase = SessionPhase.Scanning, Progress = null, Error = null, CanRetry = false });
+            raise = Publish(view with { Phase = SessionPhase.Scanning, Progress = null, Error = null, CanRetry = false, DamagedFile = null });
             Task<ScanOutcome> scan;
             try
             {
@@ -322,7 +357,7 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
             run = null;
             var error = e is UserDataException ? e.Message : $"The scan failed: {e.Message}";
             raise = Publish(view.Board is null
-                ? new SessionView(SessionPhase.Failed, null, null, error, CanRetry: true)
+                ? new SessionView(SessionPhase.Failed, null, null, error, CanRetry: true, DamagedFile: DamagedFileOf(e))
                 : new SessionView(SessionPhase.Ready, view.Board, null, error));
         }
 

@@ -161,6 +161,8 @@
                         <TextBlock Text="{Binding ErrorText}" TextWrapping="Wrap" FontSize="16" Foreground="{StaticResource StatusRedBrush}" />
                         <TextBlock Text="{Binding RetryHint}" TextWrapping="Wrap" Margin="0,12,0,0" Opacity="0.8"
                                    Visibility="{Binding ShowRetryHint, Converter={StaticResource BoolToVisibility}}" />
+                        <ui:Button Content="Delete the app's database and start over" Margin="0,16,0,0" Command="{Binding DeleteFileCommand}"
+                                   Visibility="{Binding ShowDeleteFile, Converter={StaticResource BoolToVisibility}}" />
                         <ui:Button Content="Close" Margin="0,16,0,0" Click="OnCloseClick" />
                     </StackPanel>
 

@@ -47,7 +47,7 @@ public sealed record GsxSectionViewModel(IReadOnlyList<object> Rows, string? Sea
             var gsx = card.GsxAirports.FirstOrDefault(a => a.Code == code);
             var group = profiles.Where(p => p.Codes.Contains(code)).Select(OwnRow).ToList();
 
-            foreach (var name in gsx?.Active ?? [])
+            foreach (var name in gsx?.Profiles.Select(p => p.Name) ?? [])
             {
                 if (board.CardOf(new PackageKey(PackageKind.GsxProfile, name)) is { } other && CardRef.Of(other) != self)
                 {
@@ -56,7 +56,7 @@ public sealed record GsxSectionViewModel(IReadOnlyList<object> Rows, string? Sea
                 }
             }
 
-            if (gsx is { Active.Count: 0 })
+            if (gsx is { Profiles.Count: 0 })
                 rows.Add(new GsxNoProfileRow(code));
             rows.AddRange(group);
         }

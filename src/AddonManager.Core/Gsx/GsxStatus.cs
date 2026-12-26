@@ -8,7 +8,7 @@ namespace AddonManager.Core.Gsx;
 public enum GsxMark { None, Installed, Missing, TwoProfiles }
 
 /// <summary>The GSX facts of one Airport code.</summary>
-public sealed record GsxAirport(AirportCode Code, GsxMark Status, IReadOnlyList<PackageName> Active, string SearchLink);
+public sealed record GsxAirport(AirportCode Code, GsxMark Status, IReadOnlyList<PackageSummary> Profiles, string SearchLink);
 
 /// <summary>The status per Airport (spec 8). Pure.</summary>
 public static class GsxStatus
@@ -19,21 +19,20 @@ public static class GsxStatus
 
     public static string SearchLink(AirportCode code) => SearchTemplate.Replace("{code}", code.Value.ToLowerInvariant());
 
-    /// <summary>Active profiles are the Found profile Packages at the code, whatever their card. No active profile is Missing, one is Installed, more are Two profiles.</summary>
+    /// <summary>The Found profile Packages at the code, whatever their card. None is Missing, one is Installed, more are Two profiles.</summary>
     public static GsxAirport For(AirportCode code, IReadOnlyList<PackageSummary> profiles)
     {
-        var active = profiles
+        var found = profiles
             .Where(p => p.Presence == Presence.Found && p.Codes.Contains(code))
-            .Select(p => p.Name)
-            .OrderBy(n => n.Value, Names)
+            .OrderBy(p => p.Name.Value, Names)
             .ToList();
-        var status = active.Count switch
+        var status = found.Count switch
         {
             0 => GsxMark.Missing,
             1 => GsxMark.Installed,
             _ => GsxMark.TwoProfiles,
         };
 
-        return new GsxAirport(code, status, active, SearchLink(code));
+        return new GsxAirport(code, status, found, SearchLink(code));
     }
 }

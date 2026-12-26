@@ -69,9 +69,6 @@ internal static class CardsCommand
             }
         }
 
-        var banner = board.Banner;
-        if (banner.GsxFolderMissing)
-            output.WriteLine($"GSX folder missing: {ExportContentCommand.ReplaceProfile(AppPaths.GsxProfileFolder, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile))}");
         return 0;
     }
 
@@ -126,8 +123,8 @@ internal static class CardsCommand
     private static string GsxLine(GsxAirport airport)
     {
         var parts = new List<string>();
-        if (airport.Active.Count > 0)
-            parts.Add($"active: {string.Join(", ", airport.Active)}");
+        if (airport.Profiles.Count > 0)
+            parts.Add($"active: {string.Join(", ", airport.Profiles.Select(p => p.Name))}");
         if (airport.Status == GsxMark.Missing)
             parts.Add($"search: {airport.SearchLink}");
         var detail = parts.Count == 0 ? "" : " - " + string.Join("; ", parts);

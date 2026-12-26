@@ -15,6 +15,3 @@ public sealed record BuiltInPart(PackageName Name, string DisplayName, AirportCo
     /// <summary>The manifest's package version.</summary>
     public string? Version { get; init; }
 }
-
-/// <summary>What the banner above the wall shows from the board (spec 10). <c>GsxFolderMissing</c>: the GSX folder does not exist while a profile is stored on a card (spec 8).</summary>
-public sealed record Banner(bool GsxFolderMissing);

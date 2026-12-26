@@ -1,8 +1,5 @@
 using AddonManager.Core.Cards;
-using AddonManager.Core.Content;
 using AddonManager.Core.Gsx;
-using AddonManager.Core.Packages;
-using AddonManager.Core.State;
 
 namespace AddonManager.Infrastructure.Tests;
 
@@ -30,12 +27,8 @@ public sealed class GsxFolderReaderTests : IDisposable
             File.WriteAllText(Path.Combine(_temp.Root, name), "");
 
         var content = GsxFolderReader.Read(_temp.Root);
-        var input = BoardInput.WithoutContent(new PackageIndex([], []), []).WithGsx(content);
-        var profiles = ProfileCatalog.Build(new UserState(), input);
 
         Assert.Equal(Path.Combine(_temp.Root, "essa-x.ini"), Assert.Single(content.Profiles).Path);
-        AirportCode.TryParse("ESSA", out var essa);
-        Assert.Equal(GsxMark.Installed, GsxStatus.For(essa, profiles).Status);
     }
 
     [Fact]
@@ -99,6 +92,34 @@ public sealed class GsxFolderReaderTests : IDisposable
         var profile = Assert.Single(content.Profiles);
 
         Assert.True(content.Found);
-        Assert.Null(profile.Creator);
+        Assert.Equal((null, null, null), (profile.Creator, profile.Version, profile.Scenario));
+    }
+
+    [Fact]
+    public void Reads_creator_version_and_scenario()
+    {
+        var profile = ReadProfile("LPMA.ini", "[other]\r\nversion=9\r\n[General]\r\n Creator = Kjell \r\nVERSION=1.2\r\nscenario = Orbx ESSA\r\n[x]\r\nscenario=no\r\n");
+
+        Assert.Equal(("Kjell", "1.2", "Orbx ESSA"), (profile.Creator, profile.Version, profile.Scenario));
+    }
+
+    [Fact]
+    public void A_blank_or_missing_key_is_null()
+    {
+        var profile = ReadProfile("LPMA.ini", "[general]\r\nversion=  ");
+
+        Assert.Equal((null, null), (profile.Version, profile.Scenario));
+    }
+
+    [Theory]
+    [InlineData(1252)]
+    [InlineData(65001)]
+    public void Non_ascii_text_is_read_from_ansi_and_utf8_files(int codePage)
+    {
+        var path = Path.Combine(_temp.Root, "essa-x.ini");
+        var encoding = System.Text.CodePagesEncodingProvider.Instance.GetEncoding(codePage) ?? System.Text.Encoding.GetEncoding(codePage);
+        File.WriteAllBytes(path, encoding.GetBytes("[general]\r\ncreator=Åke Öberg – Šárka’s\r\n"));
+
+        Assert.Equal("Åke Öberg – Šárka’s", GsxFolderReader.ReadGeneral(path).Creator);
     }
 }

@@ -385,7 +385,9 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         AddPackage("b");
         machine.Link("a");
         machine.WriteGsx("EHAM-Test.ini");
-        var session = await ReadyAsync(NewSession(), Section(lib));
+        // The profile gets a card only while its Airport is known.
+        var reader = new AppSessionTests.AirportReader(machine.Paths.OfficialPath, ("a", "EHAM", "Schiphol"));
+        var session = await ReadyAsync(NewSession(reader: reader), Section(lib));
 
         Assert.Null(await RunAfterAsync(session, () => session.RemoveLibraryAsync(lib)));
 

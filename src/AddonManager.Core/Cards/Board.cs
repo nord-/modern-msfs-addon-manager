@@ -7,7 +7,7 @@ namespace AddonManager.Core.Cards;
 /// <summary>
 /// The derived card wall (spec 6.4, 10). <c>Cards</c> are every stored card with a Package that can be seen.
 /// </summary>
-public sealed record Board(IReadOnlyList<Card> Cards, Banner Banner)
+public sealed record Board(IReadOnlyList<Card> Cards)
 {
     private static readonly StringComparer Names = StringComparer.OrdinalIgnoreCase;
 

@@ -305,7 +305,6 @@ public sealed class AppSessionTests : SessionHarness
         machine.AddPackage("pkg");
         var reader = new BreakableReader(machine.Paths.OfficialPath);
         var session = await StartedAsync(NewSession(reader: reader), lib);
-        var banner = session.Current.Board!.Banner;
         machine.AddPackage("fresh");
         reader.Broken = true;
         await Bounded(session.RescanAsync(true));
@@ -316,7 +315,6 @@ public sealed class AppSessionTests : SessionHarness
         var board = session.Current.Board!;
         Assert.Equal(CardState.On, CardOf(session.Current, "pkg").State);
         Assert.Null(board.CardOf(PackageKey.Folder(new PackageName("fresh"))));
-        Assert.Equal(banner, board.Banner);
     }
 
     [Fact]
@@ -530,7 +528,7 @@ public sealed class AppSessionTests : SessionHarness
 
         AssertLinkedTo("a", "Lib");
         Assert.Null(session.Current.Error);
-        Assert.Empty(BannerText.Lines(session.Current.Board!.Banner, null, session.Current.Error, machine.Gsx));
+        Assert.Empty(BannerText.Lines(null, session.Current.Error));
 
         sim.Running = false;
         await Bounded(session.RescanAsync(false));
@@ -850,7 +848,7 @@ public sealed class AppSessionTests : SessionHarness
     }
 
     /// <summary>The real reader, except that the named Packages read as Scenery with a BGL file holding one airport record each.</summary>
-    private sealed class AirportReader(string? officialPath, params (string Package, string Code, string Name)[] airports) : IPackageContentReader
+    internal sealed class AirportReader(string? officialPath, params (string Package, string Code, string Name)[] airports) : IPackageContentReader
     {
         private readonly PackageContentReader inner = new(new AirportNames(officialPath));
 

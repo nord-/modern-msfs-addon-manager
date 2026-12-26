@@ -45,6 +45,9 @@ public sealed record PackageSummary(
     /// <summary>The manifest's creator; null for a Package whose content is not read.</summary>
     public string? Creator { get; init; }
 
+    /// <summary>The scenery a GSX profile says it is made for; null for other Packages.</summary>
+    public string? Scenario { get; init; }
+
     /// <summary>The Package's identity across kinds.</summary>
     public PackageKey Key => new(Kind, Name);
 

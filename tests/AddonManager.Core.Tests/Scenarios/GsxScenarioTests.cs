@@ -35,7 +35,7 @@ public sealed class GsxScenarioTests
         var card = Assert.Single(Wall.CardsAt(Code(code)));
 
         Assert.Equal(GsxMark.TwoProfiles, card.Gsx);
-        Assert.Equal(2, Airport(code).Active.Count);
+        Assert.Equal(2, Airport(code).Profiles.Count);
     }
 
     [Fact]
@@ -57,8 +57,4 @@ public sealed class GsxScenarioTests
         Assert.Equal(GsxMark.None, card.Gsx);
         Assert.Empty(card.GsxAirports);
     }
-
-    [Fact]
-    public void The_gsx_folder_is_found()
-        => Assert.False(Wall.Banner.GsxFolderMissing);
 }

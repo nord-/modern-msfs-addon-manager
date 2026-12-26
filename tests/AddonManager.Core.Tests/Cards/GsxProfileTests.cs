@@ -166,7 +166,7 @@ public sealed class GsxProfileTests
     }
 
     [Fact]
-    public void A_missing_gsx_folder_changes_nothing_and_is_in_the_banner()
+    public void A_missing_gsx_folder_changes_nothing()
     {
         var w = NewWorld();
         w.Profile("lpma", "LPMA");
@@ -178,18 +178,8 @@ public sealed class GsxProfileTests
         var board = BoardBuilder.Build(w.State, w.Input());
 
         Assert.False(changed);
-        Assert.True(board.Banner.GsxFolderMissing);
         Assert.Single(w.State.Cards);
         Assert.Single(w.State.Profiles);
-    }
-
-    [Fact]
-    public void A_found_gsx_folder_is_not_in_the_banner()
-    {
-        var w = NewWorld();
-        w.Profile("lpma", "LPMA");
-
-        Assert.False(Wall(w).Banner.GsxFolderMissing);
     }
 
     [Fact]
@@ -384,15 +374,6 @@ public sealed class GsxProfileTests
     }
 
     [Fact]
-    public void No_banner_when_gsx_is_not_installed()
-    {
-        var w = NewWorld();
-        w.GsxFolderFound = false;
-
-        Assert.False(Wall(w).Banner.GsxFolderMissing);
-    }
-
-    [Fact]
     public void A_profile_keeps_its_card_when_the_code_is_removed_from_it()
     {
         var w = NewWorld();
@@ -406,5 +387,20 @@ public sealed class GsxProfileTests
         Assert.Equal(card.Id, board.CardOf(Profile("lpma"))!.Id);
         Assert.Empty(board.CardsAt(Code("LPMA")));
         Assert.Empty(CardLinks.Overrides(w.State).Manual);
+    }
+
+    [Fact]
+    public void A_profile_whose_airport_is_unknown_gets_no_card()
+    {
+        var w = NewWorld();
+        w.Profile("zzzz", "ZZZZ", knownAirport: false);
+
+        Assert.Empty(Wall(w).Cards);
+        Assert.Empty(w.State.Profiles);
+
+        w.Add(Scenery("zzzz-x", ["ZZZZ"]));
+        var card = Assert.Single(Wall(w).Cards);
+
+        Assert.Equal([Profile("zzzz"), Folder("zzzz-x")], w.State.PackagesOn(card.Id));
     }
 }

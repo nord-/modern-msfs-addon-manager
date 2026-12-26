@@ -21,7 +21,7 @@ public sealed class MainViewModelTests
     public MainViewModelTests() => loader = _ => Task.FromResult<ImageSource?>(null);
 
     private MainViewModel Create(Action<Action>? post = null)
-        => new(session, post ?? (a => a()), @"C:\GSX", new DialogServices((caption, text) =>
+        => new(session, post ?? (a => a()), new DialogServices((caption, text) =>
         {
             prompts.Add((caption, text));
             return Task.FromResult(answer);

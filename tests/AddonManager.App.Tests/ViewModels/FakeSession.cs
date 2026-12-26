@@ -252,11 +252,7 @@ internal static class Boards
             state,
             builtIns ?? []);
 
-    public static Banner EmptyBanner { get; } = new(false);
-
-    public static Board Board(params Card[] cards) => new(cards, EmptyBanner);
-
-    public static Board Board(Banner banner, params Card[] cards) => new(cards, banner);
+    public static Board Board(params Card[] cards) => new(cards);
 
     public static SessionView Ready(Board board, ScanProgress? progress = null, string? error = null) => new(SessionPhase.Ready, board, progress, error);
 }

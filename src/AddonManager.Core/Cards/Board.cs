@@ -53,6 +53,17 @@ public sealed record Card(
     /// <summary>More than one ICAO code: the card shows as "(several)".</summary>
     public bool Several => Codes.Count > 1;
 
+    /// <summary>What the card sorts by: its first ICAO code, or an Aircraft card's first type designator; null when it has neither.</summary>
+    public string? SortCode => Section switch
+    {
+        Category.Scenery => Codes.Count > 0 ? Codes[0].Value : null,
+        Category.Aircraft => TypeDesignators.Count > 0 ? TypeDesignators[0] : null,
+        _ => null,
+    };
+
+    /// <summary>The code shown before the title: "(several)" for several ICAO codes, else <see cref="SortCode"/>.</summary>
+    public string? TitleCode => Several ? "(several)" : SortCode;
+
     /// <summary>The GSX status of the card's first ICAO code (spec 8); <c>None</c> for a card without ICAO codes. The wall shows it on Airports only.</summary>
     public GsxMark Gsx { get; init; }
 

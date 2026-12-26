@@ -37,6 +37,13 @@ public sealed partial class CardViewModel : ObservableObject
     private GsxMark? gsxPill;
 
     [ObservableProperty]
+    private bool hasDuplicates;
+
+    /// <summary>Every Package of the card is gone: the card shows "Not found" and Remove instead of a switch.</summary>
+    [ObservableProperty]
+    private bool isNotFound;
+
+    [ObservableProperty]
     private bool hasSwitch;
 
     [ObservableProperty]
@@ -55,15 +62,19 @@ public sealed partial class CardViewModel : ObservableObject
     [ObservableProperty]
     private ImageSource? image;
 
-    public CardViewModel(Card card, string? subtitle, bool showGsx, Func<CardViewModel, Task>? toggle = null)
+    public CardViewModel(Card card, string? subtitle, bool showGsx, Func<CardViewModel, Task>? toggle = null, Func<CardViewModel, Task>? remove = null)
     {
         ToggleCommand = new AsyncRelayCommand(() => toggle is null ? Task.CompletedTask : toggle(this));
+        RemoveCommand = new AsyncRelayCommand(() => remove is null ? Task.CompletedTask : remove(this));
         Key = card.Id;
         Update(card, subtitle, showGsx);
     }
 
     /// <summary>Hands the card to its owner to switch; does nothing without an owner.</summary>
     public IAsyncRelayCommand ToggleCommand { get; }
+
+    /// <summary>Hands a Not found card to its owner to remove; does nothing without an owner.</summary>
+    public IAsyncRelayCommand RemoveCommand { get; }
 
     /// <summary>Raises <see cref="SwitchOn"/> even when the value is unchanged, so a switch the user flipped snaps back.</summary>
     public void RefreshSwitch() => OnPropertyChanged(nameof(SwitchOn));
@@ -80,7 +91,7 @@ public sealed partial class CardViewModel : ObservableObject
     public void Update(Card card, string? subtitle, bool showGsx)
     {
         Ref = CardRef.Of(card);
-        Code = card.Several ? "(several)" : card.Codes.Count == 1 ? card.Codes[0].Value : null;
+        Code = card.TitleCode;
         Name = card.Name;
         Title = TitleOf(Code, card.Name);
         Subtitle = subtitle;
@@ -90,6 +101,8 @@ public sealed partial class CardViewModel : ObservableObject
         GsxPill = showGsx && card.Gsx != GsxMark.None ? card.Gsx : null;
         HasSwitch = CardSwitch.HasSwitchable(card);
         SwitchOn = CardSwitch.IsOn(card);
+        HasDuplicates = card.HasDuplicates;
+        IsNotFound = card.Packages.All(p => p.Presence == Presence.NotFound);
         ImagePath = card.ImagePath;
         Tab = card.Tab;
         Section = card.Section;

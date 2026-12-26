@@ -28,7 +28,7 @@ public static class BoardBuilder
             }
         }
 
-        return new Board(WithBuiltIns(Ordered(cards), facts));
+        return new Board(Ordered(WithBuiltIns(cards, facts)));
     }
 
     private static List<PackageSummary> PackagesOf(IEnumerable<PackageKey> keys, IReadOnlyDictionary<PackageName, PackageSummary> summaries, IReadOnlyList<PackageSummary> profiles)
@@ -153,13 +153,13 @@ public static class BoardBuilder
             };
     }
 
-    /// <summary>Section, tab, then name; on Airports the cards with ICAO codes come first, by first ICAO code. Ties go by card id, never by input order.</summary>
+    /// <summary>Section, tab, then the cards with a code by that code, then the rest by name. Ties go by name, then card id, never by input order.</summary>
     private static List<Card> Ordered(IEnumerable<Card> cards)
         => [.. cards
             .OrderBy(c => c.Section)
             .ThenBy(c => c.Tab)
-            .ThenBy(c => c.Tab == CardTab.Airports && c.Codes.Count > 0 ? 0 : 1)
-            .ThenBy(c => c.Tab == CardTab.Airports && c.Codes.Count > 0 ? c.Codes[0].Value : "", StringComparer.Ordinal)
+            .ThenBy(c => c.SortCode is null ? 1 : 0)
+            .ThenBy(c => c.SortCode, Names)
             .ThenBy(c => c.Name, Names)
             .ThenBy(c => c.Id)];
 

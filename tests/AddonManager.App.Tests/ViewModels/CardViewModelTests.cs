@@ -195,4 +195,30 @@ public sealed class CardViewModelTests
     public void The_title_drops_the_code_the_card_already_shows(string? code, string name, string title)
         => Assert.Equal(title, CardViewModel.TitleOf(code, name));
 
+    [Fact]
+    public void An_aircraft_card_shows_its_first_designator_as_its_code()
+    {
+        var card = Card(1, "Cessna", Category.Aircraft, CardTab.Aircraft, designators: ["C152", "C172"]);
+
+        Assert.Equal("C152", new CardViewModel(card, null, false).Code);
+    }
+
+    [Fact]
+    public void A_card_with_two_copies_of_a_package_has_duplicates()
+    {
+        var copy = new PackageCopy(new PackageName("a"), @"C:\Lib\a", new LibraryRoot(@"C:\Lib"), new Manifest(null, null, null, null, []));
+        var card = Card(1, "a") with { Packages = [Package("a") with { Copies = [copy, copy with { Path = @"D:\Lib\a" }] }] };
+
+        Assert.True(new CardViewModel(card, null, false).HasDuplicates);
+        Assert.False(new CardViewModel(Card(1, "a"), null, false).HasDuplicates);
+    }
+
+    [Fact]
+    public void A_card_is_not_found_only_when_every_package_is()
+    {
+        var gone = Package("a") with { Presence = Presence.NotFound, CanSwitch = false };
+
+        Assert.True(new CardViewModel(Card(1, "a") with { Packages = [gone] }, null, false).IsNotFound);
+        Assert.False(new CardViewModel(Card(1, "a") with { Packages = [gone, Package("b")] }, null, false).IsNotFound);
+    }
 }

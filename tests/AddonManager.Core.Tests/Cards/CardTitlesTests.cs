@@ -43,6 +43,18 @@ public class CardTitlesTests
     }
 
     [Fact]
+    public void Two_several_cards_with_one_name_clash_whatever_their_codes()
+    {
+        Card[] cards =
+        [
+            MakeCard("Demo", "Demo-A", "EHAM", "EHRD"),
+            MakeCard("Demo", "Demo-B", "ESSA", "ESSB"),
+        ];
+
+        Assert.Equal(["Demo-A", "Demo-B"], CardTitles.Subtitles(cards));
+    }
+
+    [Fact]
     public void Name_case_does_not_matter()
     {
         Card[] cards =

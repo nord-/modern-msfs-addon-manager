@@ -40,6 +40,10 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private IReadOnlyList<string> bannerLines = [];
 
+    /// <summary>Filters the cards of the current tab by code, name and creator; kept when the tab or section changes.</summary>
+    [ObservableProperty]
+    private string searchText = "";
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowWall), nameof(ShowScanning), nameof(ShowFirstRun), nameof(ShowError), nameof(ShowMenu), nameof(ShowSettings), nameof(ShowRetryHint))]
     [NotifyCanExecuteChangedFor(nameof(RescanCommand))]
@@ -144,6 +148,25 @@ public sealed partial class MainViewModel : ObservableObject
         card.RefreshSwitch();
     }
 
+    /// <summary>The Remove of a Not found wall card: removes its Packages one by one, stopping at the first refusal.</summary>
+    public async Task RemoveCardAsync(CardViewModel card)
+    {
+        ClearNotice();
+        if (lastBoard is null || card.Ref.In(lastBoard) is not { } found)
+            return;
+
+        foreach (var package in found.Packages)
+        {
+            var refused = await session.RemoveAsync(card.Ref, new PackageKey(package.Kind, package.Name));
+            Apply(session.Current);
+            if (refused is not null)
+            {
+                ShowNotice(refused);
+                return;
+            }
+        }
+    }
+
     /// <summary>
     /// Shows a refused user change as the last banner line, until the next user change starts or a new board is shown. Applies
     /// <c>session.Current</c> first, so it can rebuild the wall and update or close the open card dialog.
@@ -195,6 +218,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     [RelayCommand(CanExecute = nameof(CanRescan))]
     private Task Rescan() => session.RescanAsync(full: true);
+
+    partial void OnSearchTextChanged(string value) => RebuildCards();
 
     partial void OnSelectedMenuChanged(MenuSection value)
     {
@@ -264,7 +289,8 @@ public sealed partial class MainViewModel : ObservableObject
     private void ApplySelection()
     {
         var section = CategoryOf(SelectedMenu);
-        var tabs = section is { } s && SelectedMenu != MenuSection.Other ? CardTabs.Of(s) : [];
+        // Only Scenery has tabs (rework spec section 4).
+        var tabs = SelectedMenu == MenuSection.Scenery ? CardTabs.Of(Category.Scenery) : [];
 
         applying = true;
         try
@@ -277,7 +303,7 @@ public sealed partial class MainViewModel : ObservableObject
             }
 
             foreach (var tab in Tabs)
-                tab.Header = $"{tab.Tab} ({lastBoard?.On(section!.Value, tab.Tab).Count() ?? 0})";
+                tab.Header = $"{(tab.Tab == CardTab.Landscapes ? "Landscapes / Other" : "Airports")} ({lastBoard?.On(section!.Value, tab.Tab).Count() ?? 0})";
 
             TabViewModel? selected = null;
             if (tabs.Count > 0)
@@ -309,9 +335,13 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
 
-        var tab = SelectedMenu == MenuSection.Other ? CardTab.Other : SelectedTab?.Tab ?? CardTab.Other;
-        var cards = lastBoard.On(section.Value, tab).ToList();
-        var subtitles = CardTitles.Subtitles(cards);
+        // Aircraft and Other have one tab, which they never show.
+        var tab = SelectedTab?.Tab ?? CardTabs.Of(section.Value)[0];
+        var all = lastBoard.On(section.Value, tab).ToList();
+        // Subtitles come from the whole tab, so a search never changes them.
+        var shown = all.Zip(CardTitles.Subtitles(all)).Where(c => Matches(c.First, SearchText.Trim())).ToList();
+        var cards = shown.Select(c => c.First).ToList();
+        var subtitles = shown.Select(c => c.Second).ToList();
         var showGsx = tab == CardTab.Airports;
         var wanted = cards.Select(c => c.Id).ToHashSet();
 
@@ -337,7 +367,7 @@ public sealed partial class MainViewModel : ObservableObject
             }
             else
             {
-                vm = new CardViewModel(cards[i], subtitles[i], showGsx, ToggleCardAsync);
+                vm = new CardViewModel(cards[i], subtitles[i], showGsx, ToggleCardAsync, RemoveCardAsync);
                 Cards.Insert(i, vm);
                 kept[key] = vm;
             }
@@ -346,6 +376,14 @@ public sealed partial class MainViewModel : ObservableObject
             if (vm.ImagePath is { } path)
                 _ = LoadImageAsync(vm, path);
         }
+    }
+
+    /// <summary>Whether a card answers the search: any of its codes, its name, or the creator it shows. An empty search takes every card.</summary>
+    private static bool Matches(Card card, string term)
+    {
+        bool Has(string? value) => value?.Contains(term, StringComparison.OrdinalIgnoreCase) == true;
+        return term.Length == 0 || Has(card.Name) || Has(CardCredit.Of(card).Creator)
+            || card.Codes.Any(c => Has(c.Value)) || card.TypeDesignators.Any(Has);
     }
 
     private async Task LoadImageAsync(CardViewModel vm, string path)

@@ -501,6 +501,10 @@ Efter slutgranskningen: ett draget kort måste hållas **500 ms** över en flik 
 
 Databasschemat är oförändrat (plan 5 byter det), men en version från före plan 4 kan inte läsa en `userdata.db` som sparats efteråt.
 
+### Appen får skriva i GSX-mappen (2026-12-26)
+
+Rickard, 2026-12-26: "ja, den får skriva i GSX-mappen". Det gäller två kommande funktioner: kopiera in en GSX-profil med dra och släpp (#49) och slå på och av en enskild profil (#53). Hur en profil stängs av, vad som händer vid namnkrock och hur det ser ut är inte beslutat; frågorna står i #53. Tills funktionerna är byggda läser appen bara mappen.
+
 ## Komponenter och bedömd svårighet
 
 | Del | Svårighet | Anteckning |

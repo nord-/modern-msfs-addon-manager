@@ -162,6 +162,7 @@ One card per Package.
 - A profile's code is the leading 3–4 letters or digits of its file name, followed by `-`, `_`, `.` or the end of the name, case-insensitive [R CLAUDE.md].
 - A profile is a Package and goes to the card of its airport, creating one when needed [R rule 91]. A profile whose code is no known airport (in no scanned or built-in Package) gives no card [rule 89, simpler]. Profiles cannot be switched and do not count for the card's switch [derived, rule 90].
 - In the `[general]` section, `creator`, `version` and `scenario` are read; keys case-insensitive, values trimmed; a missing or blank key is not shown. `notes` is not read [R 2026-12-08, K ok].
+- The app may write in the GSX folder, for drag and drop of a profile (#49) and for turning a single profile on and off (#53) [R 2026-12-26]. Neither is part of the rework; until they are specified the app only reads the folder.
 - No GSX folder: no GSX pills; nothing else changes [rule 85, simpler].
 - The pill: see 2.4. The dialog: see 2.5.
 

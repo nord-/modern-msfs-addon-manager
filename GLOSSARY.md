@@ -9,14 +9,14 @@ A folder with a `manifest.json`, or a GSX profile file. A folder Package is the 
 _Avoid_: Addon, Mod
 
 **Card**:
-The app's group of Packages that belong together, such as all Packages for one Airport or one aircraft. A Package belongs to at most one card. On the card wall it shows an image, the ICAO code and Airport name or the card's name, its creator and version, and a switch when anything on it can be switched; its Packages are listed in the card's dialog. Scenery, Aircraft and Other cards are different kinds: only Scenery cards have ICAO codes, and cards are merged only within one menu section. A Package can be split off a card onto a card of its own.
+The app's group of Packages that belong together, such as all Packages for one Airport or one aircraft. A Package belongs to at most one card. On the card wall it shows an image, a title (the ICAO code or Type designator, muted, then the card's name), its creator and version, and a switch when anything on it can be switched; its Packages are listed in the card's dialog. Scenery, Aircraft and Other cards are different kinds: only Scenery cards have ICAO codes and tabs (Airports, and Landscapes / Other), and cards are merged only within one menu section. A Package can be split off a card onto a card of its own.
 _Avoid_: Addon, bundle, group, product, tile
 
 **Not found**:
 A Package with a card whose folder is gone, whose Library folder is not there, or whose Library folder cannot be read. It keeps its card and all its user data, and shows Remove, until the user removes it.
 
 **Built-in part**:
-A part of a card that comes from the sim itself: a built-in Airport, or a Sim-managed aircraft base, livery or attached part of the card's aircraft. It is computed on every analysis, never stored, shown dimmed after the Packages in the dialog and not counted towards the card's state.
+A part of a card that comes from the sim itself: a built-in Airport, or the built-in aircraft that a Livery card repaints. It is computed on every analysis, never stored, listed after the Packages in the dialog and not counted towards the card's state.
 
 **Uses**:
 A relation from one card to another it needs but doesn't contain. Not in the MVP.
@@ -70,23 +70,20 @@ _Avoid_: code (alone), Airport code, ident
 An Airport known only from the sim's generic airport or navigation data, with no Package providing scenery for it.
 
 **Airport scenery**:
-A Scenery card whose Packages belong to an Airport.
+A Scenery card with an ICAO code, on the Airports tab.
 
 **Landscape**:
-A Scenery card that belongs to no Airport, such as mesh, landmarks, regions or photo scenery.
+A Scenery card with no ICAO code, such as mesh, landmarks, regions or photo scenery, on the Landscapes / Other tab.
 _Avoid_: Scenery (as a type), area, regional scenery
 
 **Container**:
-The identity of an aircraft in the sim: the folder name under `SimObjects\Airplanes` that holds its `aircraft.cfg`. Aircraft cards are grouped by Container.
+The identity of an aircraft in the sim: the folder name under `SimObjects\Airplanes` that holds its `aircraft.cfg`. There is one Aircraft card per Container; a Package with several goes by its first by name.
 
 **Type designator**:
 The aircraft's ICAO type from `icao_type_designator` in its `aircraft.cfg`, such as `C152`. It never decides grouping.
 
 **Livery**:
-An Aircraft Package that repaints an aircraft provided by another Package.
-
-**Mod**:
-A Library Package that provides a Container that a Sim-managed package, a real folder or another tool's link in Community also provides.
+An Aircraft Package that repaints an aircraft provided by something else. The Liveries of one built-in aircraft share one card; any other Livery gets a card of its own.
 
 **Duplicate copy**:
-The same Package name present more than once across the Libraries, where at most one copy can be linked into Community.
+The same Package name present more than once across the Libraries. All copies are one row each on one card, which shows "Duplicates", and only the copy in use can be on: the one Community links to, else the one with the highest version, else the first by path.

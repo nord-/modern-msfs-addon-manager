@@ -41,7 +41,7 @@ First run is a start with no Libraries [rule 99, simpler].
 
 - Page heading is the menu section's name. No summary line [R 2026-12-08, rule 113].
 - Search box at the top right: filters the cards of the current tab by code, name and creator [R 2026-12-08].
-- Tabs only in Scenery: "Airports" (cards with an ICAO code) and "Landscapes / Other" (all other cards). Aircraft and Other have no tabs [R 2026-12-08, rule 33].
+- Tabs only in Scenery: "Airports" (cards with an ICAO code) and "Landscapes / Other" (all other cards). Aircraft and Other have no tabs [R 2026-12-08, rule 33]. Holding a dragged card over a tab for half a second switches to it, so the card can be dropped on a card there [R 2026-12-26].
 - Order: cards with a code by their (first) code, then cards without a code by name [K ok, rule 117].
 - A card shows, top to bottom:
   - the image;
@@ -64,7 +64,7 @@ Opened by a click on a card.
   - a Library Package: its name; "creator · vX · <path>"; a Split button when the card has at least two Packages that are not GSX profiles [R 2026-10-28, K ok rule 41];
   - a built-in part: its name; "creator · vX · built in"; the MARKETPLACE pill [K ok];
   - a Not found Package: its name and "· Not found"; its path; Remove, which forgets it at once without a question [R rule 50, K ok rule 40];
-  - copies of one Package: the copy in use reads "In use", every other copy has "Use this copy", and the dialog says "Only one can be on." [R 2026-12-08].
+  - copies of one Package: the copy in use reads "In use", every other copy has "Use this copy", and the dialog says "Only one can be on." [R 2026-12-08]. "Use this copy" is shown only while the Package is on, since no choice is stored [R 2026-12-26].
 - Section "GSX", on every card with an ICAO code:
   - the heading "GSX" with no pill, and a magnifier button (tooltip "Search flightsim.to") that opens `https://flightsim.to/miscellaneous/gsx-pro?q=<first code>` [R #30, R 2026-12-08];
   - one row per profile: its file name, and "by <creator> · v<version> · for <scenario>" on one line, cut with "…" at the row's width, the full line as a tooltip; no path [R 2026-12-08, tooltip K ok];

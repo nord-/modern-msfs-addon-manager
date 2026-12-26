@@ -20,12 +20,6 @@ public sealed record BoardInput(
     /// <summary>Folders discovery could not read, from the index.</summary>
     public IReadOnlyList<string> Inaccessible => Index.Inaccessible;
 
-    /// <summary>
-    /// Normalised paths of Community folders and link targets outside every registered Library that exist on disk, so a Package last seen
-    /// there is not gone. <c>null</c> only for a test input (<c>WithoutContent</c>); every board from a completed run sets it.
-    /// </summary>
-    public IReadOnlySet<string>? PresentOutsideLibraries { get; init; }
-
     /// <summary>The Airport links the Packages' own content gives them: no card overrides, filtered like <see cref="AirportCatalog.RealLinks"/>. What the memo's ICAO codes come from. Empty unless the input was built by <see cref="Reanalyze"/>; settle and build boards only from a re-analysed input.</summary>
     public IReadOnlyList<AirportLink> OwnLinks { get; init; } = [];
 

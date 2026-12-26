@@ -1,20 +1,17 @@
 using System.Collections.ObjectModel;
 using AddonManager.App.Session;
-using AddonManager.Core.Content;
-using AddonManager.Core.FirstRun;
 using AddonManager.Core.Packages;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 namespace AddonManager.App.ViewModels;
 
-/// <summary>The first-run screen: pick the Packages root when it is unknown, add Library folders per section, press Start.</summary>
+/// <summary>The first-run screen: pick the Packages root when it is unknown, add Library folders, press Start.</summary>
 public sealed partial class FirstRunViewModel : ObservableObject
 {
     private readonly IAppSession session;
     private readonly Action<Action> post;
     private readonly Func<string?> pickFolder;
-    private readonly List<(string Path, Category Section)> additions = [];
     private int queued;
     private int pendingAdds;
 
@@ -36,19 +33,13 @@ public sealed partial class FirstRunViewModel : ObservableObject
         this.post = post;
         this.pickFolder = pickFolder;
 
-        Scenery.CollectionChanged += (_, _) => StartCommand.NotifyCanExecuteChanged();
-        Aircraft.CollectionChanged += (_, _) => StartCommand.NotifyCanExecuteChanged();
-        Other.CollectionChanged += (_, _) => StartCommand.NotifyCanExecuteChanged();
+        Libraries.CollectionChanged += (_, _) => StartCommand.NotifyCanExecuteChanged();
 
         session.Changed += OnSessionChanged;
         Apply(session.Current);
     }
 
-    public ObservableCollection<string> Scenery { get; } = [];
-
-    public ObservableCollection<string> Aircraft { get; } = [];
-
-    public ObservableCollection<string> Other { get; } = [];
+    public ObservableCollection<string> Libraries { get; } = [];
 
     [RelayCommand]
     private void PickPackagesRoot()
@@ -60,50 +51,30 @@ public sealed partial class FirstRunViewModel : ObservableObject
         RootRefusal = session.TryUsePackagesRoot(folder, out var refusal) ? null : refusal;
     }
 
-    [RelayCommand(CanExecute = nameof(CanAdd))]
-    private Task AddScenery() => Add(Scenery);
-
-    [RelayCommand(CanExecute = nameof(CanAdd))]
-    private Task AddAircraft() => Add(Aircraft);
-
-    [RelayCommand(CanExecute = nameof(CanAdd))]
-    private Task AddOther() => Add(Other);
-
-    [RelayCommand]
-    private void RemoveScenery(string folder) => Remove(Scenery, folder);
-
-    [RelayCommand]
-    private void RemoveAircraft(string folder) => Remove(Aircraft, folder);
-
-    [RelayCommand]
-    private void RemoveOther(string folder) => Remove(Other, folder);
-
     [RelayCommand(CanExecute = nameof(CanStart))]
-    private Task StartAsync() => session.CompleteFirstRunAsync(Combined());
+    private Task StartAsync() => session.CompleteFirstRunAsync([.. Libraries.Select(p => new LibraryRoot(p))]);
 
     // Not while a readability check runs: a folder whose check is still pending would be missing from the list Start takes.
-    private bool CanStart() => pendingAdds == 0 && Scenery.Count + Aircraft.Count + Other.Count > 0;
+    private bool CanStart() => pendingAdds == 0 && Libraries.Count > 0;
 
-    // One readability check at a time: the checks finish in any order, and the order of additions is the Library priority.
+    // One readability check at a time: the checks finish in any order, and the order of the list is the Library priority.
     private bool CanAdd() => pendingAdds == 0;
 
     private void PendingChanged()
     {
         StartCommand.NotifyCanExecuteChanged();
-        AddSceneryCommand.NotifyCanExecuteChanged();
-        AddAircraftCommand.NotifyCanExecuteChanged();
-        AddOtherCommand.NotifyCanExecuteChanged();
+        AddCommand.NotifyCanExecuteChanged();
     }
 
-    private async Task Add(ObservableCollection<string> section)
+    [RelayCommand(CanExecute = nameof(CanAdd))]
+    private async Task AddAsync()
     {
-        var category = SectionOf(section);
         var folder = pickFolder();
         if (folder is null || session.Paths is null)
             return;
 
-        // A folder already in the section is ignored without a readability check.
-        if (section.Any(f => PathNormalizer.AreEqual(f, folder)))
+        // A folder already listed is ignored without a readability check.
+        if (Libraries.Any(f => PathNormalizer.AreEqual(f, folder)))
             return;
 
         // The readability check can block for tens of seconds on a share that is down: never on the UI thread.
@@ -121,28 +92,16 @@ public sealed partial class FirstRunViewModel : ObservableObject
         }
 
         LibraryRefusal = refusal;
-        if (refusal is not null || section.Any(f => PathNormalizer.AreEqual(f, folder)))
-            return;
-
-        additions.Add((folder, category));
-        section.Add(folder);
+        if (refusal is null && !Libraries.Any(f => PathNormalizer.AreEqual(f, folder)))
+            Libraries.Add(folder);
     }
 
-    private void Remove(ObservableCollection<string> section, string folder)
+    [RelayCommand]
+    private void Remove(string folder)
     {
-        var existing = section.FirstOrDefault(f => PathNormalizer.AreEqual(f, folder));
-        if (existing is null)
-            return;
-
-        var category = SectionOf(section);
-        additions.RemoveAll(a => a.Section == category && PathNormalizer.AreEqual(a.Path, existing));
-        section.Remove(existing);
+        if (Libraries.FirstOrDefault(f => PathNormalizer.AreEqual(f, folder)) is { } existing)
+            Libraries.Remove(existing);
     }
-
-    private Category SectionOf(ObservableCollection<string> section)
-        => ReferenceEquals(section, Scenery) ? Category.Scenery : ReferenceEquals(section, Aircraft) ? Category.Aircraft : Category.Other;
-
-    private IReadOnlyList<LibraryRoot> Combined() => FirstRunLibraries.Combine(additions);
 
     private void OnSessionChanged(SessionView _)
     {

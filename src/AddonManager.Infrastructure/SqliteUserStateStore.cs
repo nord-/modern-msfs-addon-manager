@@ -63,11 +63,8 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
         var state = new UserState();
         var settings = Rows(c, "SELECT key, value FROM setting", r => (Key: r.GetString(0), Value: r.GetString(1))).ToDictionary(s => s.Key, s => s.Value);
 
-        foreach (var row in Rows(c, "SELECT path, sections FROM library ORDER BY position", r => (Path: r.GetString(0), Sections: r.GetString(1))))
-        {
-            var sections = row.Sections.Split(',', StringSplitOptions.TrimEntries).Select(s => ParseEnum<Category>(s, "library")).ToList();
-            state.Libraries.Add(new LibraryRoot(row.Path, sections));
-        }
+        foreach (var path in Rows(c, "SELECT path FROM library ORDER BY position", r => r.GetString(0)))
+            state.Libraries.Add(new LibraryRoot(path));
 
         var cards = ReadCards(c);
         var maxId = cards.Count == 0 ? 0 : cards.Max(card => card.Id);
@@ -154,7 +151,8 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
         {
             Set(cmd, "$position", i);
             Set(cmd, "$path", state.Libraries[i].Path);
-            Set(cmd, "$sections", string.Join(',', state.Libraries[i].Sections));
+            // The column goes with plan 5 (#42); nothing reads it.
+            Set(cmd, "$sections", "");
             cmd.ExecuteNonQuery();
         }
     }

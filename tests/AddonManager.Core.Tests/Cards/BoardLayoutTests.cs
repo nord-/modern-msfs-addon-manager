@@ -8,10 +8,10 @@ namespace AddonManager.Core.Tests.Cards;
 
 public sealed class BoardLayoutTests
 {
-    private static World NewWorld(params Category[] sections)
+    private static World NewWorld()
     {
         var w = new World();
-        w.Library(@"C:\Sim\Addons", sections);
+        w.Library(@"C:\Sim\Addons");
         return w;
     }
 
@@ -50,7 +50,7 @@ public sealed class BoardLayoutTests
     [Fact]
     public void A_stored_card_is_shown_even_when_no_library_is_registered_for_its_section()
     {
-        var w = NewWorld(Category.Scenery);
+        var w = NewWorld();
         w.Add(Scenery("eham-x", ["EHAM"]));
         w.Group(Category.Other, CardTab.Other, "eham-x");
 
@@ -64,8 +64,8 @@ public sealed class BoardLayoutTests
     public void A_scenery_package_is_never_shown_under_other_because_of_an_outer_library()
     {
         var w = new World();
-        w.Library(@"C:\Sim\Addons", Category.Other);
-        var inner = w.Library(@"C:\Sim\Addons\Scenery", Category.Scenery);
+        w.Library(@"C:\Sim\Addons");
+        var inner = w.Library(@"C:\Sim\Addons\Scenery");
         w.Add(Scenery("esgg", ["ESGG"]), library: inner);
 
         var board = Wall(w, place: false);
@@ -77,7 +77,7 @@ public sealed class BoardLayoutTests
     [Fact]
     public void A_not_found_package_keeps_its_card_place_and_name()
     {
-        var w = NewWorld(Category.Scenery);
+        var w = NewWorld();
         w.Add(Scenery("eham-x", fullRecords: [Rec("EHAM", "Schiphol")]) with { ThumbnailPath = @"C:\t.png" });
         var before = Assert.Single(Wall(w).Cards);
 
@@ -96,7 +96,7 @@ public sealed class BoardLayoutTests
     [Fact]
     public void A_card_package_carries_its_thumbnail_and_airport_records_also_when_not_found()
     {
-        var w = NewWorld(Category.Scenery);
+        var w = NewWorld();
         w.Add(Scenery("eham-x", fullRecords: [Rec("EHAM", "Schiphol")]) with { ThumbnailPath = @"C:\t.png" });
         var found = Assert.Single(Assert.Single(Wall(w).Cards).Packages);
 
@@ -107,23 +107,6 @@ public sealed class BoardLayoutTests
         Assert.Equal("Schiphol", Assert.Single(found.Airports).Name);
         Assert.Equal(@"C:\t.png", gone.ThumbnailPath);
         Assert.Equal("Schiphol", Assert.Single(gone.Airports).Name);
-    }
-
-    [Fact]
-    public void A_gone_package_of_an_unregistered_library_stays_on_its_card_as_not_found()
-    {
-        var w = NewWorld(Category.Scenery);
-        w.Add(Scenery("eham-x", ["EHAM"]));
-        Wall(w);
-
-        w.Without("eham-x");
-        w.State.Libraries.Clear();
-        var board = BoardBuilder.Build(w.State, w.Input());
-
-        // Spec 6.1: a Package on a card that no registered Library holds stays there; its folder is gone, so it is Not found (and removable).
-        var package = Assert.Single(Assert.Single(board.Cards).Packages);
-        Assert.Equal(Presence.NotFound, package.Presence);
-        Assert.True(package.Removable);
     }
 
     // ---- tabs ----
@@ -401,7 +384,7 @@ public sealed class BoardLayoutTests
     [Fact]
     public void A_not_found_packages_remembered_airport_still_names_its_card()
     {
-        var w = NewWorld(Category.Scenery);
+        var w = NewWorld();
         w.Add(Scenery("eham-x", fullRecords: [Rec("EHAM", "Schiphol")]));
         Assert.Equal("EHAM Schiphol", Assert.Single(Wall(w).Cards).Name);
 
@@ -535,7 +518,7 @@ public sealed class BoardLayoutTests
     [Fact]
     public void Provisional_cards_follow_the_stored_cards_of_their_tab_by_package_name()
     {
-        var w = NewWorld(Category.Scenery);
+        var w = NewWorld();
         w.Add(Scenery("zz-stored", hasBgl: false));
         w.Add(Scenery("bb-new", hasBgl: false));
         w.Add(Scenery("aa-new", hasBgl: false));
@@ -551,26 +534,13 @@ public sealed class BoardLayoutTests
     public void A_provisional_card_sits_in_its_content_section()
     {
         // The manifest says SCENERY and the BGL files are missing: the section follows the content type alone (spec 3.2).
-        var w = NewWorld(Category.Scenery);
+        var w = NewWorld();
         w.Add(Scenery("sc-x", hasBgl: false));
 
         var board = Wall(w, place: false);
 
         var card = Assert.Single(board.Cards);
         Assert.Equal((Category.Scenery, CardTab.Landscapes), (card.Section, card.Tab));
-    }
-
-    [Fact]
-    public void An_existing_card_is_shown_after_its_library_loses_the_section()
-    {
-        var w = NewWorld(Category.Scenery);
-        w.Add(Scenery("sc-x", ["EHAM"]));
-        w.Place();
-        w.State.Libraries[0] = w.State.Libraries[0] with { Sections = [Category.Other] };
-
-        var board = Wall(w, place: false);
-
-        Assert.Equal("sc-x", Assert.Single(board.Cards).Packages.Single().Name.Value);
     }
 
     [Fact]

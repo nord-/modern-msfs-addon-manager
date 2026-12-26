@@ -42,18 +42,18 @@ internal sealed class FirstRunFakeSession : IAppSession
 
     public bool IsSimRunning => false;
 
-    public Func<string, string?> Refuse { get; set; } = null!;
+    public Func<string, string?>? Refuse { get; set; }
 
     public string? LibraryRefusal(string folder)
-        => (Refuse ??= f => Paths is { } p ? AddonManager.Core.FirstRun.FirstRunLibraries.Refusal(f, p.CommunityPath, p.PackagesPath) : null)(folder);
+        => Refuse?.Invoke(folder);
 
     public string? AddMessage { get; set; }
 
     public string? RemoveLibraryMessage { get; set; }
 
-    public Task<string?> AddLibraryAsync(string path, Category section) => Task.FromResult(AddMessage);
+    public Task<string?> AddLibraryAsync(string path) => Task.FromResult(AddMessage);
 
-    public Task<string?> RemoveLibraryAsync(string path, Category section) => Task.FromResult(RemoveLibraryMessage);
+    public Task<string?> RemoveLibraryAsync(string path) => Task.FromResult(RemoveLibraryMessage);
 
     public Task<string?> SwitchCardAsync(CardRef card) => Task.FromResult<string?>(null);
 

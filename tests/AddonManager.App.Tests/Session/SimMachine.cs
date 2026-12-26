@@ -83,7 +83,7 @@ public sealed class SimMachine : IDisposable
         using var database = UserDataDatabase.Open(DatabaseFile, UserDataAccess.Full);
         var store = new SqliteUserStateStore(database);
         var state = store.Load();
-        state.Libraries.Add(new LibraryRoot(library, LibraryRoot.AllSections));
+        state.Libraries.Add(new LibraryRoot(library));
         store.Save(state);
     }
 

@@ -307,7 +307,7 @@ public sealed class CardStatusTests
     public void A_renamed_update_joins_the_card_and_the_old_package_is_not_found_there()
     {
         var w = new World();
-        w.Library(@"C:\Sim\Addons", Category.Scenery);
+        w.Library(@"C:\Sim\Addons");
         w.Add(Scenery("orbx-eham-1-3", ["EHAM"], title: "OrbX EHAM 1.3"));
         w.Place();
         var record = Assert.Single(w.State.Cards);
@@ -328,74 +328,6 @@ public sealed class CardStatusTests
         Assert.Equal(["orbx-eham-1-3", "orbx-eham-1-5"], card.Packages.Select(p => p.Name.Value));
         Assert.Equal([Presence.NotFound, Presence.Found], card.Packages.Select(p => p.Presence));
         Assert.Equal([Code("EHAM"), Code("EHRD")], card.Packages[0].Codes);
-    }
-
-    [Fact]
-    public void A_package_is_in_no_registered_library_unless_a_run_has_looked_for_it()
-    {
-        var w = NewWorld();
-        var elsewhere = w.Library(@"D:\Elsewhere", Category.Scenery);
-        w.Add(Scenery("ex", ["EHAM"]), library: elsewhere);
-        Manual(w, "ex");
-        Wall(w);
-        w.State.Libraries.Remove(elsewhere);
-        w.Without("ex");
-
-        // Before any run the startup board cannot know whether the folder is gone: it stays off and locked, not Not found.
-        w.OutsideKnown = false;
-        var package = PackageOf(BoardBuilder.Build(w.State, w.Input()), "ex");
-
-        Assert.Equal(Presence.Found, package.Presence);
-        Assert.Equal(LockReason.NotInRegisteredLibrary, package.Lock);
-    }
-
-    [Fact]
-    public void A_package_no_registered_library_holds_is_locked_off_and_removable()
-    {
-        var w = NewWorld();
-        var elsewhere = w.Library(@"D:\Elsewhere", Category.Scenery);
-        var copy = w.Add(Scenery("x", ["EHAM"]), library: elsewhere);
-        w.Linked("x");
-        Manual(w, "x");
-        Wall(w);
-
-        w.State.Libraries.Remove(elsewhere);
-        w.Present(copy.Path);
-        var board = BoardBuilder.Build(w.State, w.Input());
-
-        var package = PackageOf(board, "x");
-        Assert.Equal(Presence.Found, package.Presence);
-        Assert.Equal(LockReason.NotInRegisteredLibrary, package.Lock);
-        Assert.False(package.On);
-        Assert.False(package.CanSwitch);
-        Assert.True(package.Removable);
-        Assert.Equal("Not in a registered Library", package.DisabledReason);
-    }
-
-    [Fact]
-    public void A_linked_package_of_a_folder_removed_from_every_section_says_not_in_a_registered_library()
-    {
-        var w = NewWorld();
-        var copy = w.Add(Scenery("x", ["EHAM"]));
-        w.Linked("x");
-        Manual(w, "x");
-        Wall(w);
-
-        w.State.Libraries.Clear();
-        w.Present(copy.Path);
-        var board = BoardBuilder.Build(w.State, w.Input());
-
-        var package = PackageOf(board, "x");
-        Assert.Equal(LockReason.NotInRegisteredLibrary, package.Lock);
-        Assert.False(package.On);
-        Assert.Equal("Not in a registered Library", package.DisabledReason);
-        Assert.False(package.CanSwitch);
-        Assert.True(package.Removable);
-        Assert.Equal(CardState.Locked, CardOf(board, "x").State);
-
-        // The next completed scan settles the Package again; the message survives it.
-        w.Place();
-        Assert.Equal("Not in a registered Library", PackageOf(BoardBuilder.Build(w.State, w.Input()), "x").DisabledReason);
     }
 
     [Fact]

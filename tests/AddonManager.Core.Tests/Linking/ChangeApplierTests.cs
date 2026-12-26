@@ -11,7 +11,7 @@ public class ChangeApplierTests
 
     private static readonly PackageName Foo = new("foo");
 
-    private readonly PackageCopy foo = Copy("foo", @"D:\Lib\foo", new LibraryRoot(@"D:\Lib", LibraryRoot.AllSections));
+    private readonly PackageCopy foo = Copy("foo", @"D:\Lib\foo", new LibraryRoot(@"D:\Lib"));
     private readonly PackageCopy fooNeofly = Copy("foo", lib: Neofly);
     private readonly PackageCopy bar = Copy("bar"), good = Copy("good");
 

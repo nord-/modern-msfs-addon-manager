@@ -1,12 +1,11 @@
 using AddonManager.Core.Packages;
-using AddonManager.Infrastructure;
 
 namespace AddonManager.Cli;
 
-/// <summary>Extracts the repeatable <c>--library &lt;path&gt;[=&lt;types&gt;]</c> option from a command's arguments.</summary>
+/// <summary>Extracts the repeatable <c>--library &lt;path&gt;</c> option from a command's arguments.</summary>
 internal static class LibraryOptions
 {
-    public const string NoneRegistered = "No Libraries registered; pass --library <path>[=sections].";
+    public const string NoneRegistered = "No Libraries registered; pass --library <path>.";
 
     public static bool TryParse(string[] args, out IReadOnlyList<LibraryRoot> libraries, out string[] rest, out string? error)
     {
@@ -27,13 +26,11 @@ internal static class LibraryOptions
             // An option right after --library is a missing value, not a folder named "--full".
             if (i + 1 >= args.Length || args[i + 1].StartsWith("--", StringComparison.Ordinal))
             {
-                error = "--library needs a value: <path>[=sections].";
+                error = "--library needs a value: <path>.";
                 return false;
             }
 
-            if (!LibraryArgument.TryParse(args[++i], out var library, out error))
-                return false;
-            parsed.Add(library!);
+            parsed.Add(new LibraryRoot(args[++i]));
         }
 
         rest = [.. others];

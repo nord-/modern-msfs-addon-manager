@@ -1,12 +1,11 @@
 using AddonManager.App.Session;
-using AddonManager.Core.Content;
 using AddonManager.Core.Packages;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 namespace AddonManager.App.ViewModels;
 
-/// <summary>Settings: the Libraries per section, added and removed through the session.</summary>
+/// <summary>Settings: the Libraries, added and removed through the session.</summary>
 public sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly IAppSession session;
@@ -16,13 +15,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private int queued;
 
     [ObservableProperty]
-    private IReadOnlyList<string> scenery = [];
-
-    [ObservableProperty]
-    private IReadOnlyList<string> aircraft = [];
-
-    [ObservableProperty]
-    private IReadOnlyList<string> other = [];
+    private IReadOnlyList<string> libraries = [];
 
     /// <summary>The refusal or failed save of the last command; the next command that succeeds clears it.</summary>
     [ObservableProperty]
@@ -45,31 +38,15 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private Task AddScenery() => AddAsync(Category.Scenery);
-
-    [RelayCommand]
-    private Task AddAircraft() => AddAsync(Category.Aircraft);
-
-    [RelayCommand]
-    private Task AddOther() => AddAsync(Category.Other);
-
-    [RelayCommand]
-    private Task RemoveScenery(string folder) => RemoveAsync(folder, Category.Scenery);
-
-    [RelayCommand]
-    private Task RemoveAircraft(string folder) => RemoveAsync(folder, Category.Aircraft);
-
-    [RelayCommand]
-    private Task RemoveOther(string folder) => RemoveAsync(folder, Category.Other);
-
-    private async Task AddAsync(Category section)
+    private async Task AddAsync()
     {
         if (pickFolder() is { } folder)
-            Message = await session.AddLibraryAsync(folder, section);
+            Message = await session.AddLibraryAsync(folder);
     }
 
-    private async Task RemoveAsync(string folder, Category section)
-        => Message = await session.RemoveLibraryAsync(folder, section);
+    [RelayCommand]
+    private async Task RemoveAsync(string folder)
+        => Message = await session.RemoveLibraryAsync(folder);
 
     private void OnSessionChanged(SessionView _)
     {
@@ -90,13 +67,8 @@ public sealed partial class SettingsViewModel : ObservableObject
             return;
 
         lastLibraries = view.Libraries;
-        Scenery = Folders(view.Libraries, Category.Scenery);
-        Aircraft = Folders(view.Libraries, Category.Aircraft);
-        Other = Folders(view.Libraries, Category.Other);
+        Libraries = [.. view.Libraries.Select(l => l.Path)];
         PackagesRoot = session.Paths?.PackagesPath;
         DatabaseFile = session.DatabaseFile;
     }
-
-    private static IReadOnlyList<string> Folders(IReadOnlyList<LibraryRoot> libraries, Category section)
-        => [.. libraries.Where(l => l.IsRegisteredFor(section)).Select(l => l.Path)];
 }

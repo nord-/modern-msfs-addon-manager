@@ -17,7 +17,7 @@ internal sealed record ScanRun(ScanOutcome Outcome, UserState State);
 /// <summary>Runs a content scan against the real machine. Writes only the scan cache (and the explicit --token-links file).</summary>
 internal static class ScanCommand
 {
-    public const string Usage = "Usage: AddonManager.Cli scan [--full] [--token-links <file>] [--library <path>[=sections]]";
+    public const string Usage = "Usage: AddonManager.Cli scan [--full] [--token-links <file>] [--library <path>]";
 
     /// <summary>One collapsed Token link: a Package name and code with the source ("name" or "title") that produced it.</summary>
     internal sealed record TokenRow(string Package, AirportCode Code, string Source);
@@ -105,7 +105,7 @@ internal static class ScanCommand
         {
             output.WriteLine("Libraries:");
             foreach (var library in state.Libraries)
-                output.WriteLine($"  {library.Path}  [{string.Join(", ", library.Sections)}]");
+                output.WriteLine($"  {library.Path}");
             output.WriteLine($"Database: {AppPaths.DatabaseFile}");
             output.WriteLine();
         }

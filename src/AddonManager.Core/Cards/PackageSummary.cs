@@ -8,11 +8,8 @@ namespace AddonManager.Core.Cards;
 /// </summary>
 public enum Presence { Found, NotFound }
 
-/// <summary>
-/// <c>NotInRegisteredLibrary</c>: no registered Library holds the Package any more; it is off and locked until a Library holds it again (spec 6.1).
-/// <c>GsxProfile</c>: switching profiles is Later, so a profile is locked and never counted (spec 6.3, 8).
-/// </summary>
-public enum LockReason { None, NotInRegisteredLibrary, GsxProfile }
+/// <summary><c>GsxProfile</c>: switching profiles is Later, so a profile is locked and never counted.</summary>
+public enum LockReason { None, GsxProfile }
 
 /// <summary>Everything the board, placement and editor need to know about one Package (spec 6.1 to 6.4).</summary>
 /// <param name="Path">The active copy, or the last known path.</param>
@@ -22,7 +19,6 @@ public enum LockReason { None, NotInRegisteredLibrary, GsxProfile }
 /// <param name="Airports">The records (name and position) of the Airports among <paramref name="Codes"/>, sorted by ICAO code; an ICAO code with neither is absent.</param>
 /// <param name="Section">The section the manifest's <c>content_type</c> gives, computed at every read and never stored (spec 3.2); the remembered content type for a Not found Package.</param>
 /// <param name="TypeDesignators">The distinct ICAO type designators of the Package's <c>aircraft.cfg</c> files, sorted; the memo's for a Package whose content isn't read.</param>
-/// <param name="LibrarySections">The sections of every Library holding a copy; empty for a Package that is not a Library Package.</param>
 public sealed record PackageSummary(
     PackageName Name,
     string DisplayName,
@@ -40,7 +36,6 @@ public sealed record PackageSummary(
     IReadOnlyList<string> Containers,
     AircraftRole Role,
     LibraryRoot? Library,
-    IReadOnlyList<Category> LibrarySections,
     IReadOnlyList<string> Copies,
     IReadOnlyList<AirportRecord> Airports,
     IReadOnlyList<string> TypeDesignators)
@@ -54,8 +49,8 @@ public sealed record PackageSummary(
     /// <summary>The Package's identity across kinds.</summary>
     public PackageKey Key => new(Kind, Name);
 
-    /// <summary>A GSX profile, or a Package with a copy in a Library registered for <paramref name="section"/> (spec 6.1).</summary>
-    public bool IsEligible(Category section) => Source is PackageSource.GsxFolder || LibrarySections.Contains(section);
+    /// <summary>A Library Package or a GSX profile; only those get a card.</summary>
+    public bool IsEligible => Source is PackageSource.Library or PackageSource.GsxFolder;
 }
 
 /// <summary>The facts last seen for a Package, kept so a Not found Package still shows them (spec 11).</summary>

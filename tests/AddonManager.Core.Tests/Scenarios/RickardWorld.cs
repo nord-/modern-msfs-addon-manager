@@ -18,8 +18,8 @@ internal static class RickardWorld
     public static LibraryRoot[] AllSectionLibraries()
         =>
         [
-            new(@"C:\Sim\Addons", LibraryRoot.AllSections),
-            new(@"C:\Sim\Orbx Library\msfs", LibraryRoot.AllSections),
+            new(@"C:\Sim\Addons"),
+            new(@"C:\Sim\Orbx Library\msfs"),
         ];
 
     /// <summary>

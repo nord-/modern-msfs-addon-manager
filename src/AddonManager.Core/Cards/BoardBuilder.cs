@@ -31,7 +31,7 @@ public static class BoardBuilder
         foreach (var summary in summaries.Values.Where(s => state.CardOf(PackageKey.Folder(s.Name)) is null))
         {
             // Spec 6.4, 6.5: it waits as a provisional card in its section when a Library registered for that section holds it; else it gets nothing.
-            if (summary.IsEligible(summary.Section))
+            if (summary.IsEligible)
             {
                 cards.Add(MakeCard(null, [summary], CardLayout.Compute(null, [summary], input.Analysis, summary.Section), facts));
             }
@@ -71,7 +71,7 @@ public static class BoardBuilder
             facts.IsOn(p),
             p.Presence == Presence.Found && p.Lock == LockReason.None && p.Copies.Count > 0,
             DisabledReason(p),
-            p.Presence == Presence.NotFound || p.Lock == LockReason.NotInRegisteredLibrary) { ThumbnailPath = p.ThumbnailPath, Airports = p.Airports, Creator = p.Creator }).ToList();
+            p.Presence == Presence.NotFound) { ThumbnailPath = p.ThumbnailPath, Airports = p.Airports, Creator = p.Creator }).ToList();
 
         // Type designators are shown on Aircraft cards only (spec 6.4).
         IReadOnlyList<string> designators = layout.Section == Category.Aircraft
@@ -100,7 +100,7 @@ public static class BoardBuilder
     }
 
     /// <summary>
-    /// Only Packages that can be switched count (spec 5): not a Not found Package, not one no registered Library holds, not a GSX profile.
+    /// Only Packages that can be switched count (spec 5): not a Not found Package, not a GSX profile.
     /// A card of none is Locked.
     /// </summary>
     private static CardState StateOf(List<CardPackage> packages)
@@ -117,7 +117,6 @@ public static class BoardBuilder
             ? $"Not found — {p.Path} is gone"
             : p.Lock switch
             {
-                LockReason.NotInRegisteredLibrary => "Not in a registered Library",
                 LockReason.GsxProfile => "Locked — GSX profile",
                 _ => null,
             };

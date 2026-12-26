@@ -19,7 +19,6 @@ internal sealed class World
     private readonly List<CommunityEntryInfo> entries = [];
     private readonly List<LibraryRoot> unreachable = [];
     private readonly List<string> inaccessible = [];
-    private readonly List<string> presentOutside = [];
     private readonly List<GsxProfile> profiles = [];
 
     /// <summary>The time every test card is created at.</summary>
@@ -45,10 +44,10 @@ internal sealed class World
         return card;
     }
 
-    /// <summary>Registers a Library for the given sections; with none, for all three.</summary>
-    public LibraryRoot Library(string path, params Category[] sections)
+    /// <summary>Registers a Library.</summary>
+    public LibraryRoot Library(string path)
     {
-        var library = new LibraryRoot(path, sections.Length == 0 ? LibraryRoot.AllSections : sections);
+        var library = new LibraryRoot(path);
         State.Libraries.Add(library);
         return library;
     }
@@ -97,12 +96,6 @@ internal sealed class World
 
     /// <summary>Discovery could not read the folder: it goes to the index's inaccessible folders.</summary>
     public void Inaccessible(string folder) => inaccessible.Add(folder);
-
-    /// <summary>A folder outside every registered Library still exists on disk, as a completed run found when it looked for the Packages last seen there.</summary>
-    public void Present(string path) => presentOutside.Add(path);
-
-    /// <summary>Whether a run has completed and listed what exists outside the Libraries; false gives the startup board's unknown (<c>null</c>).</summary>
-    public bool OutsideKnown { get; set; } = true;
 
     /// <summary>Whether the GSX folder exists; false gives <c>BoardInput.GsxFolderFound</c> false.</summary>
     public bool GsxFolderFound { get; set; } = true;
@@ -159,12 +152,7 @@ internal sealed class World
         var index = new PackageIndex(copies.Where(c => !Hidden(c.Path) && Registered(c)), State.Libraries, unreachable, inaccessible);
         var community = CommunityClassifier.Classify(entries, index);
 
-        // A completed run lists what exists outside the Libraries: the Community contents and the folders named with Present. Not known before any run.
-        var outside = OutsideKnown && scanComplete
-            ? contents.Where(c => c.Source == PackageSource.Community).Select(c => c.Path).Concat(presentOutside)
-                .Select(p => PathNormalizer.Normalize(p)).ToHashSet(StringComparer.OrdinalIgnoreCase)
-            : null;
-        return new BoardInput(index, community, [.. contents], ContentAnalyzer.Analyze(contents), scanComplete) { PresentOutsideLibraries = outside }
+        return new BoardInput(index, community, [.. contents], ContentAnalyzer.Analyze(contents), scanComplete)
             .WithGsx(Gsx())
             .Reanalyze(State);
     }

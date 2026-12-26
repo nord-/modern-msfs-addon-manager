@@ -10,10 +10,8 @@ namespace AddonManager.App.Tests.Session;
 /// <summary>Add and Remove of Libraries in the session (plan 5d): the list is saved at once, and the run that follows does the rest.</summary>
 public sealed class AppSessionLibrariesTests : SessionHarness
 {
-    private const string Community = "This folder is, holds or lies inside the sim's Community folder.";
-    private const string Official = "This folder is, holds or lies inside the sim's Official folder.";
 
-    private static LibraryRoot Section(string path) => new(path, [Category.Other]);
+    private static LibraryRoot Section(string path) => new(path);
 
     /// <summary>
     /// Creates a Package whose content type maps to Other by default, so it belongs to the Other section these Libraries are registered for:
@@ -82,7 +80,7 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         var before = Fingerprint(Reload());
         gatedCache!.Close();
 
-        Assert.Null(await Bounded(session.AddLibraryAsync(lib2, Category.Other)));
+        Assert.Null(await Bounded(session.AddLibraryAsync(lib2)));
 
         await Until(() => gatedCache.Waiting > 0);
         var saved = Reload();
@@ -107,7 +105,7 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         var session = await ReadyAsync(NewSession(gateCache: true), Section(lib));
         gatedCache!.Close();
 
-        Assert.Null(await Bounded(session.AddLibraryAsync(lib2, Category.Other)));
+        Assert.Null(await Bounded(session.AddLibraryAsync(lib2)));
 
         Assert.Equal(SessionPhase.Scanning, session.Current.Phase);
         gatedCache.Open();
@@ -124,33 +122,15 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         var session = await ReadyAsync(NewSession(gateCache: true), Section(lib));
         gatedCache!.Close();
         var start = Views().Count;
-        Assert.Null(await Bounded(session.AddLibraryAsync(lib2, Category.Other)));
+        Assert.Null(await Bounded(session.AddLibraryAsync(lib2)));
 
-        Assert.Null(await Bounded(session.AddLibraryAsync(lib3, Category.Other)));
-        Assert.Null(await Bounded(session.RemoveLibraryAsync(lib, Category.Other)));
+        Assert.Null(await Bounded(session.AddLibraryAsync(lib3)));
+        Assert.Null(await Bounded(session.RemoveLibraryAsync(lib)));
 
         gatedCache.Open();
         await Until(() => session.Current.Phase == SessionPhase.Ready);
         Assert.True(Holds(Reload().Libraries, lib, lib2));
         Assert.Equal(1, RunsSince(start));
-    }
-
-    [Fact]
-    public async Task Add_of_a_known_folder_to_a_second_section_keeps_its_position_and_gives_the_newly_eligible_packages_cards()
-    {
-        var lib = machine.AddLibrary();
-        AddPackage("s");
-        AddPackage("ac", contentType: "AIRCRAFT");
-        var lib2 = machine.AddLibrary("Lib2");
-        var session = await ReadyAsync(NewSession(), Section(lib), Section(lib2));
-        Assert.Null(session.Current.Board!.CardOf(Pkg("ac")));
-
-        Assert.Null(await RunAfterAsync(session, () => session.AddLibraryAsync(lib, Category.Aircraft)));
-
-        var saved = Reload();
-        Assert.True(Holds(saved.Libraries, lib, lib2));
-        Assert.Equal([Category.Aircraft, Category.Other], saved.Libraries[0].Sections);
-        Assert.NotNull(session.Current.Board!.CardOf(Pkg("ac")));
     }
 
     [Fact]
@@ -161,14 +141,13 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         var session = await ReadyAsync(NewSession(), Section(lib));
         var start = Views().Count;
 
-        Assert.Null(await Bounded(session.AddLibraryAsync(lib.ToUpperInvariant() + @"\", Category.Other)));
+        Assert.Null(await Bounded(session.AddLibraryAsync(lib.ToUpperInvariant() + @"\")));
         Assert.Equal(0, RunsSince(start));
         Assert.Single(session.Current.Libraries);
 
-        Assert.Null(await RunAfterAsync(session, () => session.AddLibraryAsync(lib.ToUpperInvariant() + @"\", Category.Aircraft)));
+        Assert.Null(await RunAfterAsync(session, () => session.AddLibraryAsync(lib.ToUpperInvariant() + @"\")));
 
         var library = Assert.Single(Reload().Libraries);
-        Assert.Equal([Category.Aircraft, Category.Other], library.Sections);
         Assert.Single(session.Current.Libraries);
     }
 
@@ -180,7 +159,7 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         var missing = Path.Combine(machine.Root, "Nope");
         var start = Views().Count;
 
-        var message = await Bounded(session.AddLibraryAsync(missing, Category.Other));
+        var message = await Bounded(session.AddLibraryAsync(missing));
 
         Assert.Equal($"The folder can't be read: {missing}", message);
         Assert.True(Holds(Reload().Libraries, lib));
@@ -197,95 +176,6 @@ public sealed class AppSessionLibrariesTests : SessionHarness
     }
 
     [Fact]
-    public async Task Add_refuses_community_and_official_with_the_first_run_text()
-    {
-        var lib = machine.AddLibrary();
-        var session = await ReadyAsync(NewSession(), Section(lib));
-
-        Assert.Equal(Community, await Bounded(session.AddLibraryAsync(machine.Community, Category.Other)));
-        Assert.Equal(Official, await Bounded(session.AddLibraryAsync(Path.Combine(machine.PackagesRoot, "Official"), Category.Other)));
-        Assert.True(Holds(Reload().Libraries, lib));
-    }
-
-    [Fact]
-    public async Task Remove_from_one_of_two_sections_keeps_the_cards_and_gives_a_new_package_of_that_section_no_card()
-    {
-        var lib = machine.AddLibrary();
-        AddPackage("s");
-        AddPackage("ac", contentType: "AIRCRAFT");
-        var session = await ReadyAsync(NewSession(), new LibraryRoot(lib, [Category.Aircraft, Category.Other]));
-        var cards = Reload().Cards.Count;
-        AddPackage("late", contentType: "AIRCRAFT");
-        await Bounded(session.RescanAsync(false));
-        Assert.NotNull(session.Current.Board!.CardOf(Pkg("late")));
-        AddPackage("later", contentType: "AIRCRAFT");
-
-        Assert.Null(await RunAfterAsync(session, () => session.RemoveLibraryAsync(lib, Category.Aircraft)));
-
-        Assert.Equal([Category.Other], Assert.Single(Reload().Libraries).Sections);
-        Assert.NotNull(session.Current.Board!.CardOf(Pkg("ac")));
-        Assert.NotNull(session.Current.Board.CardOf(Pkg("s")));
-        Assert.Null(session.Current.Board.CardOf(Pkg("later")));
-        Assert.Equal(cards + 1, Reload().Cards.Count);
-    }
-
-    [Fact]
-    public async Task Remove_of_the_last_section_locks_carded_packages_forgets_uncarded_ones_and_gives_a_linked_uncarded_package_no_card()
-    {
-        var lib = machine.AddLibrary();
-        AddPackage("linked");
-        AddPackage("unlinked");
-        AddPackage("gone");
-        AddPackage("plane", contentType: "AIRCRAFT");
-        AddPackage("plane2", contentType: "AIRCRAFT");
-        machine.Link("linked");
-        machine.Link("plane");
-        var session = await ReadyAsync(NewSession(), Section(lib));
-        Assert.Null(session.Current.Board!.CardOf(Pkg("plane2")));
-        Assert.Null(session.Current.Board.CardOf(Pkg("plane")));
-        Assert.Contains(PackageName("plane2"), Reload().Packages.Keys);
-        DeletePackage("gone");
-
-        Assert.Null(await RunAfterAsync(session, () => session.RemoveLibraryAsync(lib, Category.Other)));
-
-        Assert.Empty(Reload().Libraries);
-        var view = session.Current;
-        var linked = Pack(view, "linked");
-        // Linked or not, a carded Package is off and locked from now on; its link is left as it was.
-        Assert.Equal(LockReason.NotInRegisteredLibrary, linked.Lock);
-        Assert.Equal("Not in a registered Library", linked.DisabledReason);
-        AssertLinkedTo("linked", "Lib");
-        var unlinked = Pack(view, "unlinked");
-        Assert.Equal(LockReason.NotInRegisteredLibrary, unlinked.Lock);
-        Assert.False(unlinked.On);
-        Assert.Equal("Not in a registered Library", unlinked.DisabledReason);
-        Assert.Equal(Presence.NotFound, Pack(view, "gone").Presence);
-        Assert.DoesNotContain(PackageName("plane2"), Reload().Packages.Keys);
-        Assert.Null(view.Board!.CardOf(Pkg("plane2")));
-        Assert.Null(view.Board.CardOf(Pkg("plane")));
-        AssertLinkedTo("plane", "Lib");
-    }
-
-    [Fact]
-    public async Task Remove_of_a_library_that_is_not_found_marks_carded_packages_not_found_forgets_the_rest_and_its_links_broken()
-    {
-        var lib = machine.AddLibrary();
-        AddPackage("a");
-        AddPackage("plane", contentType: "AIRCRAFT");
-        machine.Link("a");
-        var session = await ReadyAsync(NewSession(), Section(lib));
-        Assert.Contains(PackageName("plane"), Reload().Packages.Keys);
-        Directory.Move(lib, lib + "_away");
-
-        Assert.Null(await RunAfterAsync(session, () => session.RemoveLibraryAsync(lib, Category.Other)));
-
-        var view = session.Current;
-        Assert.Equal(Presence.NotFound, Pack(view, "a").Presence);
-        Assert.DoesNotContain(PackageName("plane"), Reload().Packages.Keys);
-        AssertLinkedTo("a", "Lib");
-    }
-
-    [Fact]
     public async Task Remove_of_a_not_found_library_repoints_a_link_to_a_copy_in_another_registered_library()
     {
         var lib = machine.AddLibrary();
@@ -297,7 +187,7 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         AssertLinkedTo("d", "Lib");
         Directory.Move(lib, lib + "_away");
 
-        Assert.Null(await RunAfterAsync(session, () => session.RemoveLibraryAsync(lib, Category.Other)));
+        Assert.Null(await RunAfterAsync(session, () => session.RemoveLibraryAsync(lib)));
 
         AssertLinkedTo("d", "Lib2");
         Assert.True(Pack(session.Current, "d").On);
@@ -314,13 +204,13 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         machine.Link("b", "Lib2");
         var session = await ReadyAsync(NewSession(), Section(lib), Section(lib2));
 
-        Assert.Null(await RunAfterAsync(session, () => session.RemoveLibraryAsync(lib, Category.Other)));
+        Assert.Null(await RunAfterAsync(session, () => session.RemoveLibraryAsync(lib)));
 
         var b = Pack(session.Current, "b");
         Assert.Equal(LockReason.None, b.Lock);
         Assert.True(b.On);
         Assert.True(PathNormalizer.AreEqual(Path.Combine(machine.Root, "Lib2"), b.Library?.Path ?? ""));
-        Assert.Equal(LockReason.NotInRegisteredLibrary, Pack(session.Current, "a").Lock);
+        Assert.Null(session.Current.Board!.CardOf(Pkg("a")));
         AssertLinkedTo("a", "Lib");
     }
 
@@ -341,33 +231,12 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         Assert.False(Pack(session.Current, "d1").On);
         Assert.Null(LinkTarget("d1"));
 
-        Assert.Null(await RunAfterAsync(session, () => session.RemoveLibraryAsync(lib2, Category.Other)));
+        Assert.Null(await RunAfterAsync(session, () => session.RemoveLibraryAsync(lib2)));
 
         var d1 = Pack(session.Current, "d1");
         Assert.True(PathNormalizer.IsUnder(d1.Path, lib));
         Assert.Equal(LockReason.None, d1.Lock);
         AssertLinkedTo("d2", "Lib2");
-    }
-
-    [Fact]
-    public async Task Remove_of_an_inner_folder_held_by_an_outer_library_changes_no_card_and_no_lock()
-    {
-        var inner = machine.AddLibrary(@"Outer\Inner");
-        var outer = machine.AddLibrary("Outer");
-        AddPackage("s", @"Outer\Inner", "AIRCRAFT");
-        machine.Link("s", @"Outer\Inner");
-        var session = await ReadyAsync(NewSession(), new LibraryRoot(outer, [Category.Other]), new LibraryRoot(inner, [Category.Aircraft]));
-        AddPackage("late", @"Outer\Inner", "AIRCRAFT");
-        var before = CardIdOf(Reload(), "s");
-
-        Assert.Null(await RunAfterAsync(session, () => session.RemoveLibraryAsync(inner, Category.Aircraft)));
-
-        var s = Pack(session.Current, "s");
-        Assert.Equal(LockReason.None, s.Lock);
-        Assert.True(s.On);
-        Assert.True(Holds(Reload().Libraries, outer));
-        Assert.Null(session.Current.Board!.CardOf(Pkg("late")));
-        Assert.Equal(before, CardIdOf(Reload(), "s"));
     }
 
     [Fact]
@@ -387,8 +256,8 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         Assert.True(PathNormalizer.IsUnder(e, inner));
         var before = Fingerprint(Reload());
 
-        Assert.Null(await RunAfterAsync(session, () => session.AddLibraryAsync(inner, Category.Other)));
-        Assert.Null(await RunAfterAsync(session, () => session.AddLibraryAsync(outer, Category.Other)));
+        Assert.Null(await RunAfterAsync(session, () => session.AddLibraryAsync(inner)));
+        Assert.Null(await RunAfterAsync(session, () => session.AddLibraryAsync(outer)));
 
         Assert.True(Holds(Reload().Libraries, lib, lib2, inner, outer));
         Assert.Equal(e, Pack(session.Current, "e").Path);
@@ -406,17 +275,14 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         machine.WriteGsx("EHAM-Test.ini");
         var session = await ReadyAsync(NewSession(), Section(lib));
 
-        Assert.Null(await RunAfterAsync(session, () => session.RemoveLibraryAsync(lib, Category.Other)));
+        Assert.Null(await RunAfterAsync(session, () => session.RemoveLibraryAsync(lib)));
 
         Assert.Empty(Reload().Libraries);
         var packages = session.Current.Board!.Cards.SelectMany(c => c.Packages).ToList();
         var folders = packages.Where(p => p.Kind == PackageKind.Folder).ToList();
-        Assert.Equal(LockReason.NotInRegisteredLibrary, folders.Single(p => p.Name.Value == "a").Lock);
-        Assert.Equal("Not in a registered Library", folders.Single(p => p.Name.Value == "a").DisabledReason);
         AssertLinkedTo("a", "Lib");
-        Assert.Equal(LockReason.NotInRegisteredLibrary, folders.Single(p => p.Name.Value == "b").Lock);
         Assert.Contains(packages, p => p.Kind == PackageKind.GsxProfile);
-        Assert.Equal(2, folders.Count);
+        Assert.Empty(folders);
     }
 
     [Fact]
@@ -428,8 +294,8 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         var session = await ReadyAsync(NewSession(), Section(lib), Section(lib2));
         var start = Views().Count;
 
-        Assert.Null(await RunAfterAsync(session, () => session.RemoveLibraryAsync(lib, Category.Other)));
-        Assert.Null(await Bounded(session.RemoveLibraryAsync(lib, Category.Other)));
+        Assert.Null(await RunAfterAsync(session, () => session.RemoveLibraryAsync(lib)));
+        Assert.Null(await Bounded(session.RemoveLibraryAsync(lib)));
 
         Assert.True(Holds(Reload().Libraries, lib2));
         Assert.Equal(SessionPhase.Ready, session.Current.Phase);
@@ -448,7 +314,7 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         sim.Running = true;
         machine.MovePackage("a", "Lib", "Lib2");
 
-        Assert.Null(await RunAfterAsync(session, () => session.AddLibraryAsync(lib2, Category.Other)));
+        Assert.Null(await RunAfterAsync(session, () => session.AddLibraryAsync(lib2)));
 
         Assert.True(Holds(Reload().Libraries, lib, lib2));
         Assert.Null(session.Current.Error);
@@ -459,7 +325,7 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         AssertLinkedTo("a", "Lib2");
 
         sim.Running = true;
-        Assert.Null(await RunAfterAsync(session, () => session.RemoveLibraryAsync(lib2, Category.Other)));
+        Assert.Null(await RunAfterAsync(session, () => session.RemoveLibraryAsync(lib2)));
         Assert.True(Holds(Reload().Libraries, lib));
     }
 
@@ -473,7 +339,7 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         var libraries = session.Current.Libraries;
         store!.FailBeginCall = store.BeginCalls + 1;
 
-        var message = await Bounded(session.AddLibraryAsync(lib2, Category.Other));
+        var message = await Bounded(session.AddLibraryAsync(lib2));
 
         Assert.NotNull(message);
         Assert.True(Holds(session.State.Libraries, lib));
@@ -492,7 +358,7 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         var libraries = session.Current.Libraries;
         store!.ArmSaveFailure(new UserDataException("The disk said no.", machine.DatabaseFile));
 
-        var message = await Bounded(session.AddLibraryAsync(lib2, Category.Other));
+        var message = await Bounded(session.AddLibraryAsync(lib2));
 
         Assert.Equal("The disk said no.", message);
         Assert.True(Holds(session.State.Libraries, lib));
@@ -510,9 +376,9 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         Assert.True(Holds(session.Current.Libraries, lib));
         var start = Views().Count;
 
-        await RunAfterAsync(session, () => session.AddLibraryAsync(lib2, Category.Other));
+        await RunAfterAsync(session, () => session.AddLibraryAsync(lib2));
         var added = session.Current.Libraries;
-        await RunAfterAsync(session, () => session.RemoveLibraryAsync(lib, Category.Other));
+        await RunAfterAsync(session, () => session.RemoveLibraryAsync(lib));
 
         Assert.True(Holds(added, lib, lib2));
         Assert.True(Holds(session.Current.Libraries, lib2));
@@ -529,13 +395,13 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         var session = NewSession();
         await Bounded(session.StartAsync());
 
-        Assert.Null(await Bounded(session.AddLibraryAsync(machine.AddLibrary(), Category.Other)));
-        Assert.Null(await Bounded(session.RemoveLibraryAsync(machine.AddLibrary(), Category.Other)));
+        Assert.Null(await Bounded(session.AddLibraryAsync(machine.AddLibrary())));
+        Assert.Null(await Bounded(session.RemoveLibraryAsync(machine.AddLibrary())));
         Assert.Empty(session.State.Libraries);
 
         session.Dispose();
-        Assert.Null(await Bounded(session.AddLibraryAsync(machine.AddLibrary(), Category.Other)));
-        Assert.Null(await Bounded(session.RemoveLibraryAsync(machine.AddLibrary(), Category.Other)));
+        Assert.Null(await Bounded(session.AddLibraryAsync(machine.AddLibrary())));
+        Assert.Null(await Bounded(session.RemoveLibraryAsync(machine.AddLibrary())));
     }
 
     [Fact]
@@ -548,7 +414,7 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         machine.Link("b", "Lib2");
         var session = await ReadyAsync(NewSession(gateCache: true), Section(lib));
         gatedCache!.Close();
-        Assert.Null(await Bounded(session.AddLibraryAsync(lib2, Category.Other)));
+        Assert.Null(await Bounded(session.AddLibraryAsync(lib2)));
         await Until(() => gatedCache.Waiting > 0);
 
         session.Dispose();

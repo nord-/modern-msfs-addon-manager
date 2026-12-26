@@ -1,6 +1,5 @@
 using AddonManager.App.Session;
 using AddonManager.App.ViewModels;
-using AddonManager.Core.Content;
 using AddonManager.Core.Packages;
 using AddonManager.Sim2020;
 using static AddonManager.App.Tests.ViewModels.Boards;
@@ -25,33 +24,27 @@ public sealed class SettingsViewModelTests
     }
 
     [Fact]
-    public void Sections_list_the_folders_registered_for_each_section_from_the_view()
+    public void Libraries_list_the_views_folders_in_order()
     {
         session.Paths = new SimPaths(null, @"D:\Packages", @"D:\Packages\Community", null);
-        session.Current = Ready([new LibraryRoot(@"D:\Both", [Category.Scenery, Category.Aircraft]), new LibraryRoot(@"D:\Scenery", [Category.Scenery])]);
+        session.Current = Ready([new LibraryRoot(@"D:\Both"), new LibraryRoot(@"D:\Scenery")]);
 
         var vm = Create();
 
-        Assert.Equal([@"D:\Both", @"D:\Scenery"], vm.Scenery);
-        Assert.Equal([@"D:\Both"], vm.Aircraft);
-        Assert.Empty(vm.Other);
+        Assert.Equal([@"D:\Both", @"D:\Scenery"], vm.Libraries);
         Assert.Equal(@"D:\Packages", vm.PackagesRoot);
         Assert.Equal(@"C:\Data\userdata.db", vm.DatabaseFile);
     }
 
-    [Theory]
-    [InlineData(Category.Scenery)]
-    [InlineData(Category.Aircraft)]
-    [InlineData(Category.Other)]
-    public async Task Add_passes_the_picked_folder_and_section_to_the_session(Category section)
+    [Fact]
+    public async Task Add_passes_the_picked_folder_to_the_session()
     {
         var vm = Create();
         picked = @"D:\Addons";
 
-        var command = section switch { Category.Scenery => vm.AddSceneryCommand, Category.Aircraft => vm.AddAircraftCommand, _ => vm.AddOtherCommand };
-        await command.ExecuteAsync(null);
+        await vm.AddCommand.ExecuteAsync(null);
 
-        Assert.Equal([(@"D:\Addons", section)], session.LibrariesAdded);
+        Assert.Equal([@"D:\Addons"], session.LibrariesAdded);
     }
 
     [Fact]
@@ -61,15 +54,15 @@ public sealed class SettingsViewModelTests
         picked = @"D:\Addons";
         session.AddMessage = "The folder can't be read: D:\\Addons";
 
-        await vm.AddSceneryCommand.ExecuteAsync(null);
+        await vm.AddCommand.ExecuteAsync(null);
         Assert.Equal(session.AddMessage, vm.Message);
 
         session.RemoveLibraryMessage = "userdata.db is locked";
-        await vm.RemoveAircraftCommand.ExecuteAsync(@"D:\Addons");
+        await vm.RemoveCommand.ExecuteAsync(@"D:\Addons");
         Assert.Equal("userdata.db is locked", vm.Message);
 
         session.AddMessage = null;
-        await vm.AddOtherCommand.ExecuteAsync(null);
+        await vm.AddCommand.ExecuteAsync(null);
         Assert.Null(vm.Message);
     }
 
@@ -79,35 +72,33 @@ public sealed class SettingsViewModelTests
         var vm = Create();
         picked = null;
 
-        await vm.AddSceneryCommand.ExecuteAsync(null);
+        await vm.AddCommand.ExecuteAsync(null);
 
         Assert.Empty(session.LibrariesAdded);
         Assert.Null(vm.Message);
     }
 
     [Fact]
-    public async Task Adding_a_folder_already_in_the_section_shows_no_message()
+    public async Task Adding_a_folder_already_listed_shows_no_message()
     {
-        session.Current = Ready([new LibraryRoot(@"D:\Addons", [Category.Scenery])]);
+        session.Current = Ready([new LibraryRoot(@"D:\Addons")]);
         var vm = Create();
         picked = @"d:\addons\";
 
-        await vm.AddSceneryCommand.ExecuteAsync(null);
+        await vm.AddCommand.ExecuteAsync(null);
 
         Assert.Null(vm.Message);
-        Assert.Equal([(@"d:\addons\", Category.Scenery)], session.LibrariesAdded);
+        Assert.Equal([@"d:\addons\"], session.LibrariesAdded);
     }
 
     [Fact]
-    public async Task Remove_passes_the_folder_and_section()
+    public async Task Remove_passes_the_folder_to_the_session()
     {
         var vm = Create();
 
-        await vm.RemoveSceneryCommand.ExecuteAsync(@"D:\S");
-        await vm.RemoveAircraftCommand.ExecuteAsync(@"D:\A");
-        await vm.RemoveOtherCommand.ExecuteAsync(@"D:\O");
+        await vm.RemoveCommand.ExecuteAsync(@"D:\S");
 
-        Assert.Equal([(@"D:\S", Category.Scenery), (@"D:\A", Category.Aircraft), (@"D:\O", Category.Other)], session.LibrariesRemoved);
+        Assert.Equal([@"D:\S"], session.LibrariesRemoved);
     }
 
     [Fact]
@@ -115,12 +106,12 @@ public sealed class SettingsViewModelTests
     {
         var board = Board();
         var vm = Create();
-        Show(Ready([new LibraryRoot(@"D:\A", [Category.Scenery])], board: board));
-        Assert.Equal([@"D:\A"], vm.Scenery);
+        Show(Ready([new LibraryRoot(@"D:\A")], board: board));
+        Assert.Equal([@"D:\A"], vm.Libraries);
 
-        Show(Ready([new LibraryRoot(@"D:\A", [Category.Scenery]), new LibraryRoot(@"D:\B", [Category.Scenery])], board: board));
+        Show(Ready([new LibraryRoot(@"D:\A"), new LibraryRoot(@"D:\B")], board: board));
 
-        Assert.Equal([@"D:\A", @"D:\B"], vm.Scenery);
+        Assert.Equal([@"D:\A", @"D:\B"], vm.Libraries);
     }
 
     [Fact]
@@ -129,14 +120,14 @@ public sealed class SettingsViewModelTests
         var queue = new Queue<Action>();
         var vm = Create(queue.Enqueue);
 
-        Show(Ready([new LibraryRoot(@"D:\A", [Category.Scenery])]));
-        Show(Ready([new LibraryRoot(@"D:\B", [Category.Scenery])]));
+        Show(Ready([new LibraryRoot(@"D:\A")]));
+        Show(Ready([new LibraryRoot(@"D:\B")]));
 
-        Assert.Empty(vm.Scenery);
+        Assert.Empty(vm.Libraries);
         Assert.Single(queue);
 
         queue.Dequeue()();
 
-        Assert.Equal([@"D:\B"], vm.Scenery);
+        Assert.Equal([@"D:\B"], vm.Libraries);
     }
 }

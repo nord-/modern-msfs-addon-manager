@@ -26,7 +26,7 @@ internal static class FixtureLoader
             .ToList();
 
         var packages = file.Packages
-            .Select(p => new PackageCopy(new PackageName(Path.GetFileName(Expand(p.Path)!)), Expand(p.Path)!, new LibraryRoot(Expand(p.Root)!, LibraryRoot.AllSections),
+            .Select(p => new PackageCopy(new PackageName(Path.GetFileName(Expand(p.Path)!)), Expand(p.Path)!, new LibraryRoot(Expand(p.Root)!),
                 new Manifest(p.Title, p.Creator, p.ContentType, null, [])))
             .ToList();
 

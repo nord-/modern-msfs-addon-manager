@@ -8,7 +8,7 @@ namespace AddonManager.Cli;
 /// <summary>Shows what the engine sees on this machine. Never creates, removes or saves anything.</summary>
 internal static class StatusCommand
 {
-    public const string Usage = "Usage: AddonManager.Cli status [--library <path>[=sections]]";
+    public const string Usage = "Usage: AddonManager.Cli status [--library <path>]";
 
     public static int Run(string[] args, TextWriter output, TextWriter error)
     {
@@ -69,7 +69,7 @@ internal static class StatusCommand
         {
             output.WriteLine("Libraries:");
             foreach (var library in libraries)
-                output.WriteLine($"  {library.Path}  [{string.Join(", ", library.Sections)}]");
+                output.WriteLine($"  {library.Path}");
         }
         output.WriteLine();
 

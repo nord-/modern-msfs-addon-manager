@@ -115,17 +115,6 @@ public sealed class BoardScenarioTests
     }
 
     [Fact]
-    public void With_only_scenery_registered_aircraft_packages_get_no_card()
-    {
-        LibraryRoot[] sceneryOnly = [new(@"C:\Sim\Addons", [Category.Scenery]), new(@"C:\Sim\Orbx Library\msfs", [Category.Scenery])];
-        var (_, _, board, _) = Wall(sceneryOnly);
-
-        Assert.DoesNotContain(board.Cards, c => c.Section == Category.Aircraft && c.Packages.Any(p => p.Library is not null));
-        Assert.Null(board.CardOf(PackageKey.Folder(new PackageName("aerosoft-crj"))));
-        Assert.Null(board.CardOf(PackageKey.Folder(new PackageName("sal1800-cessna-170b-backcountry"))));
-    }
-
-    [Fact]
     public void Settling_twice_changes_nothing()
     {
         var (state, input) = RickardWorld.Build();
@@ -203,16 +192,4 @@ public sealed class BoardScenarioTests
         => Assert.DoesNotContain(
             Shared.Cards,
             c => c.Packages.All(p => p.Source == PackageSource.SimManaged && p.Role == AircraftRole.Livery));
-
-    [Fact]
-    public void With_sections_restricted_the_photo_textures_get_no_card()
-    {
-        LibraryRoot[] restricted = [new(@"C:\Sim\Addons", [Category.Aircraft, Category.Other]), new(@"C:\Sim\Orbx Library\msfs", LibraryRoot.AllSections)];
-        var (_, _, board, _) = Wall(restricted);
-
-        foreach (var hidden in new[] { "yara-cj-aerial", "ywbl-cj-aerial", "yhsm-txt-cj", "yhsm-txt-e-cj", "tsr-windy-things", "tsr-windy-things-AUS" })
-        {
-            Assert.Null(board.CardOf(PackageKey.Folder(new PackageName(hidden))));
-        }
-    }
 }

@@ -37,7 +37,7 @@ public sealed class ScanServiceTests : IDisposable
         Package("lib", "p3");
         simPackage = Package("official", "asobo-sim");
         simFolders.Add(simPackage);
-        state = new UserState { Libraries = [new LibraryRoot(Path.Combine(temp.Root, "lib"), LibraryRoot.AllSections)] };
+        state = new UserState { Libraries = [new LibraryRoot(Path.Combine(temp.Root, "lib"))] };
         service = new ScanService(reader, cache, community, new FakeSimManaged(simFolders));
     }
 
@@ -54,7 +54,7 @@ public sealed class ScanServiceTests : IDisposable
         return path;
     }
 
-    private static UserState StateWith(params string[] libraryPaths) => new() { Libraries = [.. libraryPaths.Select(p => new LibraryRoot(p, LibraryRoot.AllSections))] };
+    private static UserState StateWith(params string[] libraryPaths) => new() { Libraries = [.. libraryPaths.Select(p => new LibraryRoot(p))] };
 
     private string LibPath(string folder) => Path.Combine(temp.Root, folder);
 
@@ -89,7 +89,6 @@ public sealed class ScanServiceTests : IDisposable
 
         Assert.True(input.ScanComplete);
         Assert.Equal("eham", Assert.Single(input.Profiles).Name.Value);
-        Assert.Equal(outcome.Discovery.PresentOutsideLibraries, input.PresentOutsideLibraries);
     }
 
     [Fact]
@@ -147,26 +146,6 @@ public sealed class ScanServiceTests : IDisposable
 
         Assert.Equal(afterFirst, reader.ReadCalls);
         Assert.Equal(TargetCount, second.Content.Reused);
-    }
-
-    [Fact]
-    public async Task A_carded_package_outside_every_library_is_present_while_its_folder_exists()
-    {
-        var outside = Package("elsewhere", "away");
-        var inside = Path.Combine(LibPath("lib"), "p1");
-        state.Packages[new PackageName("away")] = new PackageState { CardId = 1, Memo = MemoAt(outside) };
-        state.Packages[new PackageName("p1")] = new PackageState { CardId = 2, Memo = MemoAt(inside) };
-        state.Packages[new PackageName("no-card")] = new PackageState { Memo = MemoAt(outside) };
-        state.Packages[new PackageName("gone")] = new PackageState { CardId = 3, Memo = MemoAt(Path.Combine(temp.Root, "missing", "gone")) };
-
-        var present = (await Bounded(service.RunAsync(state, false))).Discovery.PresentOutsideLibraries;
-
-        Assert.Equal([Key(outside)], present);
-
-        Directory.Delete(outside, recursive: true);
-        var after = (await Bounded(service.RunAsync(state, false))).Discovery.PresentOutsideLibraries;
-
-        Assert.Empty(after);
     }
 
     private static PackageMemo MemoAt(string path)
@@ -273,7 +252,7 @@ public sealed class ScanServiceTests : IDisposable
 
         var kept = await Bounded(service.RunAsync(both, false));
         Assert.Contains("offline-pkg", Names(kept));
-        Assert.Equal([new LibraryRoot(LibPath("libB"), LibraryRoot.AllSections)], kept.Discovery.Index.Unreachable);
+        Assert.Equal([new LibraryRoot(LibPath("libB"))], kept.Discovery.Index.Unreachable);
 
         // Once the Library is no longer registered its content goes.
         var gone = await Bounded(service.RunAsync(StateWith(LibPath("lib")), false));

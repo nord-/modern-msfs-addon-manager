@@ -491,7 +491,7 @@ Kolumnen `library.sections` står kvar till plan 5 och skrivs tom. Rickards manu
 
 ### Plan 4 är implementerad (2026-12-26)
 
-Plan 4 (#41, kort, vägg och dialog) är implementerad; Rickards manuella kontroll återstår. Väggen har sökning, Scenery har flikarna Airports och Landscapes / Other, Aircraft har ett kort per Container och per inbyggt flygplan, dubbletter använder högsta versionen och kan bytas med "Use this copy", och dialogen visar GSX-profilernas skapare, version och scenario. Alla vägran går till bannern.
+Plan 4 (#41, kort, vägg och dialog) är implementerad, och Rickards manuella kontroll på sim-datorn är gjord (2026-12-26). Väggen har sökning, Scenery har flikarna Airports och Landscapes / Other, Aircraft har ett kort per Container och per inbyggt flygplan, dubbletter använder högsta versionen och kan bytas med "Use this copy", och dialogen visar GSX-profilernas skapare, version och scenario. Alla vägran går till bannern.
 
 Rickards svar 2026-12-26: "Use this copy" visas **bara när paketet är på**, eftersom inget val sparas. Ett draget kort som hålls över en flik **byter till den fliken**, annars kan ett kort utan kod inte slås ihop med ett flygplatskort.
 

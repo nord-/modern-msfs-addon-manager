@@ -39,13 +39,19 @@
                 <TextBlock TextTrimming="CharacterEllipsis" FontSize="16" ToolTip="{Binding Name}">
                     <Run Text="{Binding Code, Mode=OneWay, StringFormat='{}{0} '}" Foreground="{StaticResource DimmedTextBrush}" /><Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" />
                 </TextBlock>
-                <TextBlock TextTrimming="CharacterEllipsis" ToolTip="{Binding Credit.Text}" Visibility="{Binding Credit, Converter={StaticResource Present}}"><Run Text="{Binding Credit.Creator, Mode=OneWay}" /><Run Text="{Binding Credit.VersionPart, Mode=OneWay}" Foreground="{StaticResource DimmedTextBrush}" /></TextBlock>
                 <TextBlock Style="{StaticResource CardText}" Text="{Binding Subtitle, TargetNullValue=''}" />
+                <TextBlock TextTrimming="CharacterEllipsis" ToolTip="{Binding Credit.Text}" Visibility="{Binding Credit, Converter={StaticResource Present}}"><Run Text="{Binding Credit.Creator, Mode=OneWay}" /><Run Text="{Binding Credit.VersionPart, Mode=OneWay}" Foreground="{StaticResource DimmedTextBrush}" /></TextBlock>
+                <TextBlock Text="&#x26A0; Duplicates" Foreground="{StaticResource StatusAmberBrush}"
+                           Visibility="{Binding HasDuplicates, Converter={StaticResource BoolVisibility}}" />
             </StackPanel>
 
             <DockPanel Grid.Row="2" Margin="12,0,12,10" LastChildFill="False">
                 <ui:ToggleSwitch DockPanel.Dock="Left" AutomationProperties.Name="{Binding Title}" IsChecked="{Binding SwitchOn, Mode=OneWay}" Command="{Binding ToggleCommand}"
                                  Style="{StaticResource CardSwitchStyle}" Visibility="{Binding HasSwitch, Converter={StaticResource BoolVisibility}}" />
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Visibility="{Binding IsNotFound, Converter={StaticResource BoolVisibility}}">
+                    <TextBlock Text="Not found" Foreground="{StaticResource StatusAmberBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <ui:Button Content="Remove" Command="{Binding RemoveCommand}" />
+                </StackPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <Border Style="{StaticResource PillStyle}" Background="{StaticResource SourceBlueBrush}" Margin="0,0,6,0"
                             Visibility="{Binding IsMarketplace, Converter={StaticResource BoolVisibility}}">

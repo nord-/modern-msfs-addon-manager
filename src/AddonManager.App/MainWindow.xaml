@@ -87,7 +87,7 @@
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <!-- Page heading with the rescan button, summary, banner, then the tabs. Hidden behind the first-run and error screens. -->
+                <!-- Page heading with the search box, banner, then the tabs. Hidden behind the first-run and error screens. -->
                 <StackPanel Grid.Row="0" Margin="24,16,24,0">
                     <StackPanel.Style>
                         <Style TargetType="StackPanel">
@@ -102,11 +102,9 @@
                         </Style>
                     </StackPanel.Style>
                     <DockPanel Visibility="{Binding ShowMenu, Converter={StaticResource BoolToVisibility}}">
-                        <ui:Button DockPanel.Dock="Right" Command="{Binding RescanCommand}" ToolTip="Rescan (F5)" AutomationProperties.Name="Rescan (F5)"
-                                   VerticalAlignment="Center" Margin="12,0,0,0"
-                                   Visibility="{Binding ShowWall, Converter={StaticResource BoolToVisibility}}">
-                            <ui:SymbolIcon Symbol="ArrowSync24" />
-                        </ui:Button>
+                        <ui:TextBox DockPanel.Dock="Right" Width="240" VerticalAlignment="Center" Margin="12,0,0,0" PlaceholderText="Search"
+                                    AutomationProperties.Name="Search" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                                    Visibility="{Binding ShowWall, Converter={StaticResource BoolToVisibility}}" />
                         <TextBlock Text="{Binding PageTitle}" Style="{StaticResource PageHeadingStyle}" />
                     </DockPanel>
                     <ItemsControl ItemsSource="{Binding BannerLines}" Margin="0,8,0,0">
@@ -128,11 +126,14 @@
                                 <Setter Property="Padding" Value="0" />
                                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                                 <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                                <!-- A card dragged over a header opens that tab, so it can be dropped on a card there. -->
+                                <Setter Property="AllowDrop" Value="True" />
+                                <EventSetter Event="DragOver" Handler="OnTabDragOver" />
                             </Style>
                         </ListBox.ItemContainerStyle>
                         <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <Border Style="{StaticResource DropTarget}" Padding="12,4">
+                                <Border Background="Transparent" Padding="12,4">
                                     <TextBlock Text="{Binding Header}" />
                                 </Border>
                             </DataTemplate>

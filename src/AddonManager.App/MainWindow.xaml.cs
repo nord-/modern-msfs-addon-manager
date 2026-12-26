@@ -63,6 +63,17 @@ public partial class MainWindow : FluentWindow
 
     private MainViewModel Main => (MainViewModel)DataContext;
 
+    private readonly HoverDelay tabHover = new();
+
+    // A card held over a tab header opens the tab; the header itself takes no drop.
+    private void OnTabDragOver(object sender, DragEventArgs e)
+    {
+        if (DropHighlight.Dragged(e) is not null && ((ListBoxItem)sender).DataContext is TabViewModel tab && tabHover.Over(tab, Environment.TickCount64))
+            Main.SelectedTab = tab;
+        e.Effects = DragDropEffects.None;
+        e.Handled = true;
+    }
+
     // A card dropped on a menu item: the item's Tag is its section, and the Border it holds draws the drop border.
     private void OnSectionDragOver(object sender, DragEventArgs e)
     {

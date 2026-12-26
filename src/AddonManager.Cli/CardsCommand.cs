@@ -76,14 +76,14 @@ internal static class CardsCommand
     {
         // States and codes are padded to the longest in the list so the columns line up.
         var stateWidth = cards.Select(c => c.State.ToString().Length).DefaultIfEmpty(0).Max();
-        var codeWidth = cards.Where(c => !c.Several).Select(c => c.Codes.FirstOrDefault().Value.Length).DefaultIfEmpty(0).Max();
+        var codeWidth = cards.Where(c => !c.Several).Select(c => c.SortCode?.Length ?? 0).DefaultIfEmpty(0).Max();
         foreach (var card in cards)
         {
             var state = $"[{card.State.ToString().PadRight(stateWidth)}]";
             var count = $"({card.Packages.Count} package{(card.Packages.Count == 1 ? "" : "s")})";
             var head = card.Several
                 ? $"(several) {card.Name} {count}  {string.Join(", ", card.Codes)}"
-                : $"{card.Codes.FirstOrDefault().Value.PadRight(codeWidth)} {card.Name} {count}";
+                : $"{(card.SortCode ?? "").PadRight(codeWidth)} {card.Name} {count}";
             var line = $"  {state} {head}".TrimEnd();
             if (card.TypeDesignators.Count > 0)
                 line += $"  types: {string.Join(", ", card.TypeDesignators)}";

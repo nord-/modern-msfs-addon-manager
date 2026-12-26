@@ -40,22 +40,23 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
-    public void Selecting_a_section_lists_its_tabs_with_counts()
+    public void Only_scenery_has_tabs()
     {
         var vm = Create();
         Show(Ready(Board(
             Card(1, "A", codes: ["ESSA"]), Card(2, "B", codes: ["ESSB"]), Card(3, "C", tab: CardTab.Landscapes),
             Card(4, "Jet", Category.Aircraft, CardTab.Aircraft))));
 
-        Assert.Equal(["Airports (2)", "Landscapes (1)"], vm.Tabs.Select(t => t.Header));
-        Assert.Equal(["Airports (2)", "Landscapes (1)"], vm.Tabs.Select(t => t.ToString()));
+        Assert.Equal(["Airports (2)", "Landscapes / Other (1)"], vm.Tabs.Select(t => t.Header));
+        Assert.Equal(["Airports (2)", "Landscapes / Other (1)"], vm.Tabs.Select(t => t.ToString()));
         Assert.Equal(CardTab.Airports, vm.SelectedTab?.Tab);
         Assert.True(vm.SelectedTab!.IsSelected);
 
         vm.SelectedMenu = MenuSection.Aircraft;
 
-        Assert.Equal(["Aircraft (1)"], vm.Tabs.Select(t => t.Header));
-        Assert.Equal(CardTab.Aircraft, vm.SelectedTab?.Tab);
+        Assert.Empty(vm.Tabs);
+        Assert.Null(vm.SelectedTab);
+        Assert.Equal(["Jet"], Names(vm));
     }
 
     [Fact]
@@ -401,7 +402,6 @@ public sealed class MainViewModelTests
 
         vm.SelectedTab = vm.Tabs[1];
         vm.SelectedMenu = MenuSection.Aircraft;
-        Assert.Equal(CardTab.Aircraft, vm.SelectedTab?.Tab);
         vm.SelectedMenu = MenuSection.Scenery;
 
         Assert.Equal(CardTab.Landscapes, vm.SelectedTab?.Tab);
@@ -917,5 +917,88 @@ public sealed class MainViewModelTests
         Assert.Empty(session.Switched);
         Assert.Empty(vm.BannerLines);
         Assert.Contains("SwitchOn", raised);
+    }
+
+    private static Card By(long id, string name, string creator, string[] codes)
+    {
+        var card = Card(id, name, codes: codes);
+        return card with { Packages = [card.Packages[0] with { Creator = creator }] };
+    }
+
+    [Theory]
+    [InlineData(" essa ", "Arlanda")]
+    [InlineData("ESSB", "Arlanda")]
+    [InlineData("romm", "Bromma")]
+    [InlineData("orbx", "Bromma")]
+    [InlineData("  ", "Arlanda,Bromma")]
+    [InlineData("nothing", "")]
+    public void Search_filters_by_code_name_and_creator(string text, string expected)
+    {
+        var vm = Create();
+        Show(Ready(Board(
+            By(1, "Arlanda", "Aerosoft", ["ESSA", "ESSB"]), By(2, "Bromma", "Orbx", ["ESSX"]))));
+
+        vm.SearchText = text;
+
+        Assert.Equal(expected.Split(',', StringSplitOptions.RemoveEmptyEntries), Names(vm));
+    }
+
+    [Fact]
+    public void Search_stays_applied_on_a_new_board_and_a_new_tab()
+    {
+        var vm = Create();
+        Show(Ready(Board(Card(1, "Arlanda", codes: ["ESSA"]))));
+        vm.SearchText = "arl";
+
+        Show(Ready(Board(
+            Card(1, "Arlanda", codes: ["ESSA"]), Card(2, "Bromma", codes: ["ESSB"]),
+            Card(3, "Arlanda strip", tab: CardTab.Landscapes), Card(4, "Lake", tab: CardTab.Landscapes))));
+
+        Assert.Equal(["Arlanda"], Names(vm));
+        Assert.Equal(["Airports (2)", "Landscapes / Other (2)"], vm.Tabs.Select(t => t.Header));
+        vm.SelectedTab = vm.Tabs[1];
+        Assert.Equal(["Arlanda strip"], Names(vm));
+    }
+
+    [Fact]
+    public void Search_does_not_change_subtitles()
+    {
+        var vm = Create();
+        Show(Ready(Board(
+            By(1, "Arlanda", "Aerosoft", ["ESSA"]) with { Packages = [Package("pkg-one") with { Creator = "Aerosoft" }] },
+            Card(2, "Arlanda", codes: ["ESSA"], packages: ["pkg-two"]))));
+
+        vm.SearchText = "aerosoft";
+
+        Assert.Equal(["pkg-one"], vm.Cards.Select(c => c.Subtitle));
+    }
+
+    private static Card GoneCard(params string[] packages) => Card(1, "Gone", codes: ["ESSA"]) with
+    {
+        Packages = [.. packages.Select(n => Package(n) with { Presence = Presence.NotFound, CanSwitch = false, Removable = true })],
+    };
+
+    [Fact]
+    public async Task Remove_on_a_not_found_card_removes_every_package()
+    {
+        var vm = Create();
+        Show(Ready(Board(GoneCard("a", "b"))));
+
+        await vm.Cards[0].RemoveCommand.ExecuteAsync(null);
+
+        Assert.Equal(["a", "b"], session.Removed.Select(r => r.Package.Name.Value));
+    }
+
+    [Fact]
+    public async Task Remove_on_a_card_stops_at_a_refusal_and_shows_it()
+    {
+        var vm = Create();
+        Show(Ready(Board(GoneCard("a", "b"))));
+        session.RemoveMessage = "no";
+
+        await vm.Cards[0].RemoveCommand.ExecuteAsync(null);
+
+        Assert.Single(session.Removed);
+        Assert.Equal("no", vm.BannerLines[^1]);
     }
 }

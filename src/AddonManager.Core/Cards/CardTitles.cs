@@ -1,8 +1,8 @@
 namespace AddonManager.Core.Cards;
 
 /// <summary>
-/// The subtitles that tell apart cards with the same title on one tab (spec 6.4, decision D7). Two or more cards with equal ICAO codes
-/// and the same name (case-insensitive) each show the name of their first Package; every other card gets none.
+/// The subtitles that tell apart cards with the same title on one tab (rework spec section 4). Two or more cards with the same shown code
+/// and name (case-insensitive) each show the name of their first Package; every other card gets none.
 /// </summary>
 public static class CardTitles
 {
@@ -15,7 +15,7 @@ public static class CardTitles
         return [.. cards.Select((card, i) => counts[keys[i]] > 1 && card.Packages.Count > 0 ? card.Packages[0].Name.Value : null)];
     }
 
-    /// <summary>The codes and the name that make two cards clash; the name is compared case-insensitively.</summary>
+    /// <summary>The shown code and the name that make two cards clash; the name is compared case-insensitively.</summary>
     private static string TitleKey(Card card)
-        => string.Join(' ', card.Codes.Select(c => c.Value)) + "\n" + card.Name.ToUpperInvariant();
+        => card.TitleCode + "\n" + card.Name.ToUpperInvariant();
 }

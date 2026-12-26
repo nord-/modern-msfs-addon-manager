@@ -43,13 +43,13 @@ public partial class CardView : UserControl
             main.OpenCardCommand.Execute(card);
     }
 
-    /// <summary>True when the press began on the card's switch, so it opens no dialog and starts no drag.</summary>
+    /// <summary>True when the press began on the card's switch or button, so it opens no dialog and starts no drag.</summary>
     private bool IsOnSwitch(object source)
     {
         var node = source as DependencyObject;
         while (node is not null && node != Frame)
         {
-            if (node is System.Windows.Controls.Primitives.ToggleButton)
+            if (node is System.Windows.Controls.Primitives.ButtonBase)
                 return true;
             node = node is Visual ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node);
         }

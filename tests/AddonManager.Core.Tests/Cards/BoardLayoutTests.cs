@@ -406,6 +406,31 @@ public sealed class BoardLayoutTests
     }
 
     [Fact]
+    public void Aircraft_with_a_designator_come_first_by_designator_then_the_rest_by_name()
+    {
+        var w = NewWorld();
+        w.Add(Aircraft("b-none", [("B", null)]), @"A\b");
+        w.Add(Aircraft("a-none", [("A", null)]), @"A\a");
+        w.Add(Designated(Aircraft("aa-182", [("C182", null)]), "C182", "C182"), @"A\c182");
+        w.Add(Designated(Aircraft("zz-152", [("C152", null)]), "C152", "C152"), @"A\c152");
+
+        var cards = Wall(w).On(Category.Aircraft, CardTab.Aircraft).ToList();
+
+        Assert.Equal(["zz-152", "aa-182", "a-none", "b-none"], Names(cards));
+        Assert.Equal(["C152", "C182", null, null], cards.Select(c => c.SortCode));
+    }
+
+    [Fact]
+    public void Type_designators_are_ordered_without_case()
+    {
+        var w = NewWorld();
+        w.Add(Designated(Aircraft("neo", [("Neo", null)]), "Neo", "a20n"), @"A\neo");
+        w.Add(Designated(Aircraft("b350", [("B350", null)]), "B350", "B350"), @"A\b350");
+
+        Assert.Equal(["neo", "b350"], Names(Wall(w).On(Category.Aircraft, CardTab.Aircraft).ToList()));
+    }
+
+    [Fact]
     public void The_marker_opens_the_oldest_card_with_only_that_icao_code()
     {
         var w = NewWorld();

@@ -32,12 +32,16 @@ public partial class App : Application
             Shutdown();
         };
 
-        var second = AppStartup.AcquireOrSignal(SingleInstance.AppName, BringToFront, out guard);
-        if (second == SecondStart.OtherSession)
-            MessageBox.Show("Modern MSFS Addon Manager is already running in another Windows session.", "Modern MSFS Addon Manager");
-        if (second == SecondStart.Elevated)
+        try
+        {
+            guard = SingleInstance.AcquireOrSignal(SingleInstance.AppName, BringToFront);
+        }
+        catch (UnauthorizedAccessException)
+        {
             MessageBox.Show("Modern MSFS Addon Manager is already running as administrator. Close it there first, or start this one as administrator too.", "Modern MSFS Addon Manager");
-        if (second is not null)
+        }
+
+        if (guard is null)
         {
             Shutdown();
             return;

@@ -4,65 +4,52 @@ public sealed class SingleInstanceTests
 {
     private static readonly TimeSpan Bound = TimeSpan.FromSeconds(5);
 
+    private static SingleInstance? Start(string name, Action? onActivation = null) => SingleInstance.AcquireOrSignal(name, onActivation ?? (() => { }));
+
     [Fact]
-    public void The_first_acquire_wins_and_the_second_gets_null()
+    public async Task The_first_start_wins_and_a_second_wakes_it()
     {
         var name = NewName();
+        var activated = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var first = Start(name, () => activated.TrySetResult());
 
-        using var first = SingleInstance.TryAcquire(name, () => { });
-        using var second = SingleInstance.TryAcquire(name, () => { });
+        using var second = Start(name);
 
         Assert.NotNull(first);
         Assert.Null(second);
+        await activated.Task.WaitAsync(Bound);
+    }
+
+    [Fact]
+    public void Every_later_start_gets_null()
+    {
+        var name = NewName();
+        using var first = Start(name);
+
+        for (var i = 0; i < 5; i++)
+            Assert.Null(Start(name));
     }
 
     [Fact]
     public void After_dispose_the_name_can_be_acquired_again()
     {
         var name = NewName();
-        SingleInstance.TryAcquire(name, () => { })!.Dispose();
+        Start(name)!.Dispose();
 
-        using var again = SingleInstance.TryAcquire(name, () => { });
+        using var again = Start(name);
 
         Assert.NotNull(again);
     }
 
     [Fact]
-    public async Task A_signal_reaches_the_running_instance()
+    public void The_name_lives_in_the_local_namespace()
     {
         var name = NewName();
-        var activated = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var first = SingleInstance.TryAcquire(name, () => activated.TrySetResult());
+        using var first = Start(name);
 
-        Assert.Equal(SignalResult.Signalled, SingleInstance.TrySignalRunningInstance(name));
-        await activated.Task.WaitAsync(Bound);
-    }
-
-    [Fact]
-    public void Signalling_without_a_running_instance_returns_false()
-    {
-        Assert.False(SingleInstance.SignalRunningInstance(NewName()));
-        Assert.Equal(SignalResult.NotRunning, SingleInstance.TrySignalRunningInstance(NewName()));
-    }
-
-    [Fact]
-    public void The_mutex_lives_in_the_global_namespace()
-    {
-        var name = NewName();
-        using var first = SingleInstance.TryAcquire(name, () => { });
-
-        Assert.True(Mutex.TryOpenExisting(@"Global\" + name, out var mutex));
-        mutex.Dispose();
-    }
-
-    [Fact]
-    public void A_global_mutex_without_an_event_here_means_another_session()
-    {
-        var name = NewName();
-        using var foreign = new Mutex(false, @"Global\" + name);
-
-        Assert.Null(SingleInstance.TryAcquire(name, () => { }));
-        Assert.False(SingleInstance.SignalRunningInstance(name));
+        Assert.True(EventWaitHandle.TryOpenExisting(@"Local\" + name, out var local));
+        local.Dispose();
+        Assert.False(EventWaitHandle.TryOpenExisting(@"Global\" + name, out _));
     }
 
     private static string NewName() => $"{SingleInstance.AppName}.Test.{Guid.NewGuid():N}";

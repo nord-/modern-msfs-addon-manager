@@ -195,7 +195,7 @@ public sealed class ScanTargetCollectorTests : IDisposable
     }
 
     [Fact]
-    public void Inactive_duplicate_copies_are_scanned_in_library_order()
+    public void Inactive_duplicate_copies_are_scanned_in_path_order()
     {
         var second = new LibraryRoot(Directory.CreateDirectory(Path.Combine(temp.Root, "lib2")).FullName);
         var a = new PackageCopy(new PackageName("dup"), temp.MakePackage(@"lib2\dup"), second, Manifest.Empty);
@@ -204,7 +204,7 @@ public sealed class ScanTargetCollectorTests : IDisposable
 
         var targets = Collect(index);
 
-        Assert.Equal([PathNormalizer.Normalize(b.Path), PathNormalizer.Normalize(a.Path)], targets.Select(t => t.Path));
+        Assert.Equal([PathNormalizer.Normalize(a.Path), PathNormalizer.Normalize(b.Path)], targets.Select(t => t.Path));
     }
 
     [Fact]

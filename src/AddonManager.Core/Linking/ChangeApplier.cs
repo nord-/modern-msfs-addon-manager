@@ -31,6 +31,29 @@ public sealed class ChangeApplier(ILinkFileSystem fs, ICommunitySource community
     }
 
     /// <summary>
+    /// Points the Package's link at another of its copies and removes every other link to it, so exactly one is left.
+    /// A Package that is off stays off: the choice is the link, nothing is stored.
+    /// </summary>
+    /// <remarks>Throws <see cref="ArgumentException"/> when <paramref name="copyPath"/> is no copy of the Package.</remarks>
+    public ApplyResult UseCopy(PackageIndex index, PackageName package, string copyPath)
+    {
+        EnsureSimClosed();
+        var copy = index.CopiesOf(package).FirstOrDefault(c => PathNormalizer.AreEqual(c.Path, copyPath))
+                   ?? throw new ArgumentException($"'{copyPath}' is not a copy of {package.Value}.", nameof(copyPath));
+        var links = CommunityLinks.LinksTo(CommunityClassifier.Classify(community.Read(), index), package);
+        var already = links.FirstOrDefault(l => PathNormalizer.AreEqual(l.Entry.Target!, copy.Path));
+        var keep = already ?? links.FirstOrDefault();
+
+        var ops = links.Where(l => l != keep)
+            .Select(l => new LinkOp(LinkOpKind.Remove, package, Path.Combine(communityPath, l.Entry.Name), null))
+            .ToList();
+        if (keep is not null && already is null)
+            ops.Insert(0, new LinkOp(LinkOpKind.Repoint, package, Path.Combine(communityPath, keep.Entry.Name), copy.Path, keep.Entry.Target));
+
+        return Apply(new LinkPlan(ops, [], []));
+    }
+
+    /// <summary>
     /// Re-points every Broken link whose name has a copy in a Library to that copy, also when another link already makes the
     /// Package on: Off removes every link to it, so a Broken link left behind would turn it back on at the next scan.
     /// </summary>
@@ -77,8 +100,13 @@ public sealed class ChangeApplier(ILinkFileSystem fs, ICommunitySource community
         var applied = new List<PackageName>();
         var failed = new List<(PackageName, string)>();
 
+        var notRepointed = new HashSet<PackageName>();
+
         foreach (var op in plan.Ops)
         {
+            // The other links of a Package whose link could not be moved are all that still point where the user had it.
+            if (op.Kind == LinkOpKind.Remove && notRepointed.Contains(op.Package))
+                continue;
             try
             {
                 Execute(op);
@@ -89,6 +117,8 @@ public sealed class ChangeApplier(ILinkFileSystem fs, ICommunitySource community
             {
                 // Any failure is reported and the other Packages still apply.
                 failed.Add((op.Package, ex.Message));
+                if (op.Kind == LinkOpKind.Repoint)
+                    notRepointed.Add(op.Package);
             }
         }
 

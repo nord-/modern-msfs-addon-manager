@@ -6,11 +6,6 @@ namespace AddonManager.Core.Cards;
 /// <summary>The state of a card's switch (spec 6.3): on, off, mixed when some of its switchable Packages are on and some off. <c>Locked</c>: no Package of the card can be switched (a GSX profile, or one that is Not found).</summary>
 public enum CardState { On, Off, Mixed, Locked }
 
-public enum WarningKind { DuplicateCopy, NotFound }
-
-/// <summary>A warning about one Package of a card (spec 6.7).</summary>
-public sealed record CardWarning(WarningKind Kind, PackageName Package);
-
 /// <summary>Sim-managed content that belongs to a card but is never a Package of it: an official Airport, or an aircraft base, livery or add-on (spec 6.4, rule A6).</summary>
 public sealed record BuiltInPart(PackageName Name, string DisplayName, AirportCode? Code)
 {

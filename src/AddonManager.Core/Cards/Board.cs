@@ -45,9 +45,11 @@ public sealed record Card(
     IReadOnlyList<CardPackage> Packages,
     IReadOnlyList<string> TypeDesignators,
     CardState State,
-    IReadOnlyList<BuiltInPart> BuiltIns,
-    IReadOnlyList<CardWarning> Warnings)
+    IReadOnlyList<BuiltInPart> BuiltIns)
 {
+    /// <summary>A Package of the card has two or more copies.</summary>
+    public bool HasDuplicates => Packages.Any(p => p.Copies.Count > 1);
+
     /// <summary>More than one ICAO code: the card shows as "(several)".</summary>
     public bool Several => Codes.Count > 1;
 
@@ -70,7 +72,7 @@ public sealed record CardPackage(
     Presence Presence,
     LockReason Lock,
     AircraftPlace? Aircraft,
-    IReadOnlyList<string> Copies,
+    IReadOnlyList<PackageCopy> Copies,
     IReadOnlyList<AirportCode> Codes,
     bool On,
     bool CanSwitch,

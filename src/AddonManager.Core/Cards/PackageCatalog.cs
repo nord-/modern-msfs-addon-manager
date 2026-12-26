@@ -99,13 +99,13 @@ public static class PackageCatalog
         public PackageSummary? Summarise(PackageName name)
         {
             var memo = state.Packages.GetValueOrDefault(name)?.Memo;
-            var copyPaths = input.Index.CopiesOf(name).Select(c => c.Path).Order(StringComparer.OrdinalIgnoreCase).ToList();
+            var copies = input.Index.CopiesOf(name);
 
-            // The copy Community links to, else the first in Library order; Community is read at every scan and always wins (spec 5).
+            // The copy Community links to, else the highest version; Community is read at every scan and always wins (spec 5).
             var copy = PackageFacts.ActiveCopy(name, input.Index, input.Community);
             if (copy is not null)
             {
-                return Make(name, copy.Path, PackageSource.Library, Presence.Found, LockReason.None, Content(copy.Path), copy, memo, copyPaths);
+                return Make(name, copy.Path, PackageSource.Library, Presence.Found, LockReason.None, Content(copy.Path), copy, memo, copies);
             }
 
             // A Package that is on no card and has no copy has vanished; it gets no summary so Settlement forgets it.
@@ -118,7 +118,7 @@ public static class PackageCatalog
             // or a folder discovery could not read (spec 3.1, 4.4; rule 6).
             if (input.Index.LibraryOf(memo.Path) is not null)
             {
-                return Make(name, memo.Path, memo.Source, Presence.NotFound, LockReason.None, null, null, memo, copyPaths);
+                return Make(name, memo.Path, memo.Source, Presence.NotFound, LockReason.None, null, null, memo, copies);
             }
 
             // No registered Library holds it: it gets no summary, so Settlement forgets it.
@@ -136,7 +136,7 @@ public static class PackageCatalog
             PackageContent? content,
             PackageCopy? copy,
             PackageMemo? memo,
-            IReadOnlyList<string> copyPaths)
+            IReadOnlyList<PackageCopy> copies)
         {
             // A deleted scan cache must only cost a rescan (spec 11): a Package on a card, or one that can't be seen, keeps its memo facts.
             var remembered = content is null && memo is not null && (presence != Presence.Found || state.CardOf(PackageKey.Folder(name)) is not null) ? memo : null;
@@ -169,7 +169,7 @@ public static class PackageCatalog
                 ownCodes,
                 content is not null ? input.Analysis.Aircraft.PlaceOf(content) : remembered?.Aircraft,
                 onLibrary ? input.Index.LibraryOf(path) : null,
-                copyPaths,
+                copies,
                 content is not null ? RecordsOf([.. codes.Union(ownCodes).OrderBy(c => c.Value, StringComparer.Ordinal)]) : remembered?.Airports ?? [],
                 content is not null ? DesignatorsOf(content) : remembered?.TypeDesignators ?? [])
             {

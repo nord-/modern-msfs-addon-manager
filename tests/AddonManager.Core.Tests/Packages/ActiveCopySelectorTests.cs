@@ -6,27 +6,34 @@ namespace AddonManager.Core.Tests.Packages;
 public class ActiveCopySelectorTests
 {
     [Fact]
-    public void Active_copy_prefers_user_choice_then_community_then_library_order()
+    public void The_linked_copy_wins_over_a_higher_version()
     {
-        var a = Copy("x", lib: SimAddons);
-        var b = Copy("x", lib: Neofly);
-        var index = new PackageIndex([b, a], [SimAddons, Neofly]);
+        var old = Copy("x", lib: SimAddons, version: "1.0");
+        var index = new PackageIndex([old, Copy("x", lib: Neofly, version: "2.0")], [SimAddons, Neofly]);
 
-        Assert.Equal(b, ActiveCopySelector.Select(new("x"), index, communityTarget: a.Path, chosenPath: b.Path));
-        Assert.Equal(b, ActiveCopySelector.Select(new("x"), index, communityTarget: b.Path + @"\", chosenPath: null));
-        Assert.Equal(a, ActiveCopySelector.Select(new("x"), index, null, null));
+        Assert.Equal(old, ActiveCopySelector.Select(new("x"), index, communityTarget: old.Path + @"\"));
     }
 
     [Fact]
-    public void Paths_that_match_no_copy_are_ignored()
+    public void The_highest_version_wins_without_a_link()
     {
-        var a = Copy("x");
-        var index = new PackageIndex([a], [SimAddons]);
+        var newer = Copy("x", lib: Neofly, version: "2.0");
+        var index = new PackageIndex([Copy("x", lib: SimAddons, version: "1.0"), newer], [SimAddons, Neofly]);
 
-        Assert.Equal(a, ActiveCopySelector.Select(new("x"), index, @"C:\gone\x", @"C:\other\x"));
+        Assert.Equal(newer, ActiveCopySelector.Select(new("x"), index, communityTarget: null));
+        Assert.Equal(newer, ActiveCopySelector.Select(new("x"), index, communityTarget: @"C:\gone\x"));
+    }
+
+    [Fact]
+    public void Equal_versions_go_by_path_whatever_the_library_order()
+    {
+        var a = Copy("x", lib: SimAddons);
+        var b = Copy("x", lib: Neofly);
+
+        Assert.Equal(a, ActiveCopySelector.Select(new("x"), new PackageIndex([b, a], [Neofly, SimAddons]), null));
     }
 
     [Fact]
     public void Unknown_package_has_no_active_copy()
-        => Assert.Null(ActiveCopySelector.Select(new("x"), new PackageIndex([], [SimAddons]), null, null));
+        => Assert.Null(ActiveCopySelector.Select(new("x"), new PackageIndex([], [SimAddons]), null));
 }

@@ -94,8 +94,10 @@ internal static class CardsCommand
                 line += $"  GSX {MarkText(card.Gsx)}";
             if (card.BuiltIns.Count > 0)
                 line += "  Built-in";
-            foreach (var warning in card.Warnings)
-                line += $"  ! {WarningText(warning.Kind)}: {warning.Package}";
+            if (card.HasDuplicates)
+                line += "  ! Duplicates";
+            foreach (var p in card.Packages.Where(p => p.Presence == Presence.NotFound))
+                line += $"  ! Not found: {p.Name}";
             o.WriteLine(line);
 
             if (!packages)
@@ -131,10 +133,4 @@ internal static class CardsCommand
         var detail = parts.Count == 0 ? "" : " - " + string.Join("; ", parts);
         return $"      GSX {airport.Code}: {airport.Status}{detail}";
     }
-
-    private static string WarningText(WarningKind kind) => kind switch
-    {
-        WarningKind.DuplicateCopy => "Duplicate copy",
-        _ => kind.ToString(),
-    };
 }

@@ -41,7 +41,7 @@ public class FirstRunScenarioTests
 
         Assert.Equal(["bagolu-c152-neoflybannertow", "neofly-neofly-cargo", "neofly-neofly-objects", "neofly-neofly-smokes"], dupes, StringComparer.OrdinalIgnoreCase);
         Assert.All(dupes, d => Assert.StartsWith(@"C:\Sim\Neofly\addons",
-            ActiveCopySelector.Select(new(d), index, CommunityTarget(d), null)!.Path, StringComparison.OrdinalIgnoreCase));
+            ActiveCopySelector.Select(new(d), index, CommunityTarget(d))!.Path, StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

@@ -74,8 +74,7 @@ public static class BoardBuilder
             cardPackages,
             designators,
             StateOf(cardPackages),
-            [],
-            facts.WarningsOf(packages))
+            [])
         {
             Gsx = gsxAirports.Count > 0 ? gsxAirports[0].Status : GsxMark.None,
             GsxAirports = gsxAirports,
@@ -169,7 +168,7 @@ public static class BoardBuilder
             .ThenBy(c => c.Name, Names)
             .ThenBy(c => c.Id)];
 
-    /// <summary>What card state and warnings are read from, gathered once per build.</summary>
+    /// <summary>What card state is read from, gathered once per build.</summary>
     private sealed class Facts
     {
         private readonly IReadOnlyDictionary<PackageName, PackageSummary> summaries;
@@ -200,36 +199,6 @@ public static class BoardBuilder
             }
 
             return [.. codes.Select(code => GsxStatus.For(code, gsxProfiles))];
-        }
-
-        public IReadOnlyList<CardWarning> WarningsOf(IEnumerable<PackageSummary> packages)
-        {
-            var warnings = new List<CardWarning>();
-            foreach (var p in packages)
-            {
-                // A profile is not a folder: only its own Not found warns.
-                if (p.Kind == PackageKind.GsxProfile)
-                {
-                    if (p.Presence == Presence.NotFound)
-                    {
-                        warnings.Add(new CardWarning(WarningKind.NotFound, p.Name));
-                    }
-
-                    continue;
-                }
-
-                if (Input.Index.IsDuplicateCopy(p.Name))
-                {
-                    warnings.Add(new CardWarning(WarningKind.DuplicateCopy, p.Name));
-                }
-
-                if (p.Presence == Presence.NotFound)
-                {
-                    warnings.Add(new CardWarning(WarningKind.NotFound, p.Name));
-                }
-            }
-
-            return [.. warnings.OrderBy(w => w.Package.Value, Names).ThenBy(w => w.Kind)];
         }
     }
 }

@@ -88,7 +88,7 @@ internal static class StatusCommand
         foreach (var name in duplicates)
         {
             var communityTarget = CommunityLinks.LinksTo(classified, name).FirstOrDefault()?.Entry.Target;
-            var active = ActiveCopySelector.Select(name, index, communityTarget, chosenPath: null);
+            var active = ActiveCopySelector.Select(name, index, communityTarget);
             output.WriteLine($"  {name}");
             foreach (var copy in index.CopiesOf(name))
                 output.WriteLine($"    {(copy == active ? "*" : " ")} {copy.Path}");

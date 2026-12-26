@@ -466,7 +466,7 @@ public sealed class BoardLayoutTests
         var package = Assert.Single(card.Packages);
         Assert.Equal(@"C:\Sim\Addons\dup-x", package.Path, StringComparer.OrdinalIgnoreCase);
         Assert.Equal(2, package.Copies.Count);
-        Assert.Contains(package.Copies, c => c.Equals(@"C:\Sim\Backup\dup-x", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(package.Copies, c => c.Path.Equals(@"C:\Sim\Backup\dup-x", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

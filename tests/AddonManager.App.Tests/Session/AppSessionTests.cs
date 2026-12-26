@@ -684,7 +684,7 @@ public sealed class AppSessionTests : SessionHarness
 
         var message = await Bounded(session.SwitchCardAsync(CardRef.Of(card)));
 
-        Assert.Null(message);
+        Assert.Equal(FolderGone, message);
         Assert.Equal(before, machine.ListCommunity());
         await Bounded(session.RescanAsync(false));
         var row = session.Current.Board!.Find(card.Id)!.Packages.Single();
@@ -1117,5 +1117,45 @@ public sealed class AppSessionTests : SessionHarness
             command.CommandText = sql;
             command.ExecuteNonQuery();
         }
+    }
+
+    private const string FolderGone = "Could not change a: its folder is gone. Press F5 to rescan.";
+
+    [Fact]
+    public async Task Using_another_copy_shows_it_as_the_one_in_use()
+    {
+        var lib = machine.AddLibrary();
+        var lib2 = machine.AddLibrary("Lib2");
+        machine.AddPackage("a");
+        var other = machine.AddPackage("a", "Lib2");
+        machine.Link("a");
+        var session = await StartedAsync(lib, lib2);
+        var card = CardOf(session.Current, "a");
+
+        var message = await Bounded(session.UseCopyAsync(CardRef.Of(card), new PackageName("a"), other));
+
+        Assert.Null(message);
+        var after = session.Current.Board!.Find(card.Id)!;
+        Assert.Equal(other, Assert.Single(after.Packages).Path, ignoreCase: true);
+        Assert.Equal(CardState.On, after.State);
+    }
+
+    [Fact]
+    public async Task Using_a_copy_whose_folder_is_gone_is_refused_with_a_message()
+    {
+        var lib = machine.AddLibrary();
+        var lib2 = machine.AddLibrary("Lib2");
+        machine.AddPackage("a");
+        var other = machine.AddPackage("a", "Lib2");
+        machine.Link("a");
+        var session = await StartedAsync(lib, lib2);
+        var card = CardOf(session.Current, "a");
+        var before = machine.ListCommunity();
+        DeletePackage("a", "Lib2");
+
+        var message = await Bounded(session.UseCopyAsync(CardRef.Of(card), new PackageName("a"), other));
+
+        Assert.Equal(FolderGone, message);
+        Assert.Equal(before, machine.ListCommunity());
     }
 }

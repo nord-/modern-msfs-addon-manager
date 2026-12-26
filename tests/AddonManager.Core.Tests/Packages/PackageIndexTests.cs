@@ -85,40 +85,19 @@ public class PackageIndexTests
         Assert.Equal(new LibraryRoot(@"C:\Sim\Addons").GetHashCode(), new LibraryRoot(@"c:\sim\addons\").GetHashCode());
     }
 
-    private static readonly LibraryRoot RankOuter = new(@"C:\Sim");
-    private static readonly LibraryRoot RankLib = new(@"C:\Lib");
-    private static readonly LibraryRoot RankInner = new(@"C:\Sim\Inner");
-
-    // The copies of "x" as discovery builds them: each carries the innermost registered Library that holds it.
-    private static IReadOnlyList<PackageCopy> RankedCopies(params LibraryRoot[] libraries)
+    [Theory]
+    [InlineData("1.10.0", "1.9.9")]
+    [InlineData("v2.0", "1.9")]
+    [InlineData("2.0", "v1.9")]
+    [InlineData("1.0", null)]
+    [InlineData("1.0", "")]
+    [InlineData("123456789012345678901234567890.0", "1.0")]
+    public void Copies_are_ordered_by_version(string higher, string? lower)
     {
-        LibraryRoot Innermost(string path) => libraries.Where(l => PathNormalizer.IsUnder(path, l.Path)).MaxBy(l => l.Path.Length)!;
-        var paths = new[] { @"C:\Sim\Inner\x", @"C:\Lib\x" };
-        return new PackageIndex(paths.Select(p => Copy("x", p, Innermost(p))), libraries).CopiesOf(new("x"));
-    }
+        // The higher version sits on the later path, so path order alone would get it wrong.
+        var index = new PackageIndex(
+            [Copy("x", @"C:\Sim\Addons\a\x", version: lower), Copy("x", @"C:\Sim\Addons\b\x", version: higher)], [SimAddons]);
 
-    private static string[] RankedPaths(params LibraryRoot[] libraries) => [.. RankedCopies(libraries).Select(c => c.Path)];
-
-    [Fact]
-    public void A_copy_is_ranked_by_the_earliest_registered_library_that_holds_it()
-    {
-        var copies = RankedCopies(RankOuter, RankLib, RankInner);
-
-        Assert.Equal([@"C:\Sim\Inner\x", @"C:\Lib\x"], copies.Select(c => c.Path));
-        Assert.Equal(RankInner, copies[0].Library);
-    }
-
-    [Fact]
-    public void Adding_an_inner_or_an_outer_library_keeps_the_order_of_copies()
-    {
-        Assert.Equal(RankedPaths(RankOuter, RankLib), RankedPaths(RankOuter, RankLib, RankInner));
-        Assert.Equal(RankedPaths(RankInner, RankLib), RankedPaths(RankInner, RankLib, RankOuter));
-    }
-
-    [Fact]
-    public void Removing_an_inner_library_with_a_third_ranked_between_moves_the_copy_after_the_third()
-    {
-        Assert.Equal(@"C:\Sim\Inner\x", RankedPaths(RankInner, RankLib, RankOuter)[0]);
-        Assert.Equal(@"C:\Lib\x", RankedPaths(RankLib, RankOuter)[0]);
+        Assert.Equal(higher, index.CopiesOf(new("x"))[0].Manifest.PackageVersion);
     }
 }

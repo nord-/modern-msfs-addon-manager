@@ -505,6 +505,14 @@ Databasschemat är oförändrat (plan 5 byter det), men en version från före p
 
 Rickard, 2026-12-26: "ja, den får skriva i GSX-mappen". Det gäller två kommande funktioner: kopiera in en GSX-profil med dra och släpp (#49) och slå på och av en enskild profil (#53). Hur en profil stängs av, vad som händer vid namnkrock och hur det ser ut är inte beslutat; frågorna står i #53. Tills funktionerna är byggda läser appen bara mappen.
 
+### Plan 5 är implementerad (2026-12-26)
+
+Plan 5 (#42, lagring) är implementerad; Rickards manuella kontroll på sim-datorn återstår. `userdata.db` har ett enda versionsnummer (`PRAGMA user_version`) och bara de kolumner som läses. Kontroll, reparation, säkerhetskopior och migrering är borttagna. En fil som är låst, nyare eller oåtkomlig ger bara ett fel. En instans körs per inloggad användare (`Local\`), och en andra start väcker den första.
+
+Rickards beslut 2026-12-26: för en fil som är **skadad eller inte vår** får felsidan knappen "Delete the app's database and start over". Den frågar först med hela sökvägen, och inget raderas utan ett Yes.
+
+Följer av planen: en fil från före reworken döps om till `userdata.db.before-rework-<tid>`, inte raderas, så Libraries, kortnamn, bilder och sammanslagningar får göras om. CLI:n ersätter aldrig en fil utan ber om att appen körs en gång.
+
 ## Komponenter och bedömd svårighet
 
 | Del | Svårighet | Anteckning |

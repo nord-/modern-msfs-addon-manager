@@ -115,7 +115,7 @@ public static class PackageCatalog
 
             // A carded Package no copy of which is indexed is Not found, whatever the reason: a deleted folder, a Library whose drive is not connected,
             // or a folder discovery could not read (spec 3.1, 4.4; rule 6).
-            if (LibraryRoots.Innermost(state.Libraries, memo.Path) is not null)
+            if (input.Index.LibraryOf(memo.Path) is not null)
             {
                 return Make(name, memo.Path, memo.Source, Presence.NotFound, LockReason.None, null, null, memo, copyPaths);
             }
@@ -168,7 +168,7 @@ public static class PackageCatalog
                 ownCodes,
                 content is not null ? input.Analysis.Aircraft.ContainersOf(content) : remembered?.Containers ?? [],
                 content is not null ? input.Analysis.Aircraft.RoleOf(content) : remembered?.Role ?? AircraftRole.None,
-                onLibrary ? LibraryRoots.Innermost(state.Libraries, path) : null,
+                onLibrary ? input.Index.LibraryOf(path) : null,
                 copyPaths,
                 content is not null ? RecordsOf([.. codes.Union(ownCodes).OrderBy(c => c.Value, StringComparer.Ordinal)]) : remembered?.Airports ?? [],
                 content is not null ? DesignatorsOf(content) : remembered?.TypeDesignators ?? [])

@@ -40,6 +40,24 @@ public sealed record BoardInput(
             GsxFolderFound = gsx.Found,
         };
 
+    /// <summary>The same scan seen with a shorter Library list, so a removed Library goes without a new scan (spec 3.1).</summary>
+    public BoardInput WithLibraries(IReadOnlyList<LibraryRoot> libraries)
+    {
+        bool Listed(LibraryRoot root) => libraries.Any(l => PathNormalizer.AreEqual(l.Path, root.Path));
+        // From the index, not from the new list, so a Library the scan skipped stays out.
+        List<LibraryRoot> kept = [.. Index.Libraries.Where(Listed)];
+        bool Held(string path) => LibraryRoots.Innermost(kept, path) is not null;
+
+        return this with
+        {
+            Index = new PackageIndex(
+                Index.AllCopies.Where(c => Held(c.Path)).Select(c => c with { Library = LibraryRoots.Innermost(kept, c.Path)! }),
+                kept,
+                [.. Index.Unreachable.Where(Listed)],
+                [.. Index.Inaccessible.Where(Held)]),
+        };
+    }
+
     /// <summary>True when the Package at <paramref name="path"/> was read completely, so its facts may be stored (rule R3).</summary>
     public bool IsSettled(string path)
     {

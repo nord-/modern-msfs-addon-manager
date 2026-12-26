@@ -2,7 +2,7 @@ using AddonManager.Core.Packages;
 
 namespace AddonManager.Core.Cards;
 
-/// <summary>The choices a switch sets, and the Packages it leaves alone (locked, Not found, or held by no registered Library) so the UI can say why.</summary>
+/// <summary>The choices a switch sets, and the Packages it leaves alone (locked or Not found) so the UI can say why.</summary>
 public sealed record SwitchPlan(IReadOnlyDictionary<PackageName, bool> Choices, IReadOnlyList<CardPackage> Skipped);
 
 /// <summary>Turns a switch on a card into choices; the UI passes <see cref="SwitchPlan.Choices"/> to <c>ChangeApplier.SetChoices</c>.</summary>

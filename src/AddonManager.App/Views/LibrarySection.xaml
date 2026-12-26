@@ -4,7 +4,6 @@
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:local="clr-namespace:AddonManager.App.Views">
     <StackPanel Margin="0,0,0,16">
-        <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=local:LibrarySection}}" FontSize="16" FontWeight="SemiBold" />
         <ItemsControl ItemsSource="{Binding Folders, RelativeSource={RelativeSource AncestorType=local:LibrarySection}}">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
@@ -17,7 +16,7 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <ui:Button Content="Add Library…" Margin="0,8,0,0"
+        <ui:Button Content="＋ Add Library…" Margin="0,8,0,0"
                    Command="{Binding AddCommand, RelativeSource={RelativeSource AncestorType=local:LibrarySection}}" />
     </StackPanel>
 </UserControl>

@@ -30,7 +30,7 @@ public static class BoardBuilder
 
         foreach (var summary in summaries.Values.Where(s => state.CardOf(PackageKey.Folder(s.Name)) is null))
         {
-            // Spec 6.4, 6.5: it waits as a provisional card in its section when a Library registered for that section holds it; else it gets nothing.
+            // Spec 6.4, 6.5: it waits as a provisional card in its section when it is eligible; else it gets nothing.
             if (summary.IsEligible)
             {
                 cards.Add(MakeCard(null, [summary], CardLayout.Compute(null, [summary], input.Analysis, summary.Section), facts));

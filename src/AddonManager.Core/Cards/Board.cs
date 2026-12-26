@@ -62,7 +62,7 @@ public sealed record Card(
     public IReadOnlyList<GsxAirport> GsxAirports { get; init; } = [];
 }
 
-/// <summary>A Package on a card, with what the card list shows about it. <c>Removable</c>: the dialog offers "Remove" (Not found, or held by no registered Library).</summary>
+/// <summary>A Package on a card, with what the card list shows about it. <c>Removable</c>: the dialog offers "Remove" (Not found).</summary>
 public sealed record CardPackage(
     PackageKind Kind,
     PackageName Name,

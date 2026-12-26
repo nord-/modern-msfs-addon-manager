@@ -93,7 +93,7 @@ public static class Settlement
         return changed;
     }
 
-    /// <summary>Spec 6.1, 6.5: a card comes only from a scan that read the Package without errors, when a Library registered for its section holds it.</summary>
+    /// <summary>Spec 6.1, 6.5: a card comes only from a scan that read the Package without errors, and only for an eligible Package.</summary>
     private static bool IsCandidate(UserState state, BoardInput input, PackageSummary s)
         => s.Presence == Presence.Found
            && s.Source != PackageSource.SimManaged

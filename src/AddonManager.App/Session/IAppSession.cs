@@ -1,3 +1,4 @@
+using AddonManager.Core.Community;
 using AddonManager.Core.Cards;
 using AddonManager.Core.Content;
 using AddonManager.Core.Packages;
@@ -40,6 +41,9 @@ public interface IAppSession
 
     /// <summary>Removes a folder from the list; same contract as <see cref="AddLibraryAsync"/>. Nothing on disk changes.</summary>
     Task<string?> RemoveLibraryAsync(string path);
+
+    /// <summary>The folders outside <paramref name="libraries"/> that Community links into, read now; empty when Community cannot be read.</summary>
+    IReadOnlyList<LinkedFolder> LinkedFolders(IReadOnlyList<string> libraries);
 
     /// <summary>Whether MSFS runs right now; false before the install is known.</summary>
     bool IsSimRunning { get; }

@@ -183,4 +183,18 @@ public sealed class SettlementTests
         Assert.Equal(["A20N", "A320"], Assert.IsType<PackageMemo>(w.State.Packages[Name("plane")].Memo).TypeDesignators);
         Assert.Empty(Assert.IsType<PackageMemo>(w.State.Packages[Name("b")].Memo).TypeDesignators);
     }
+
+    [Fact]
+    public void WithLibraries_keeps_only_the_copies_under_the_remaining_libraries()
+    {
+        var w = NewWorld();
+        var other = w.Library(@"D:\Lib2");
+        w.Add(Scenery("a"));
+        w.Add(Scenery("b"), library: other);
+
+        var next = w.Input().WithLibraries([other]);
+
+        Assert.Equal([Name("b")], next.Index.Names);
+        Assert.Equal([other], next.Index.Libraries);
+    }
 }

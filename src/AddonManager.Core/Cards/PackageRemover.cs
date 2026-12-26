@@ -6,8 +6,7 @@ using AddonManager.Core.State;
 namespace AddonManager.Core.Cards;
 
 /// <summary>
-/// Removes a Package from the app's data (spec 6.5 "Remove"): only a Package the board shows as Not found, or one no registered Library
-/// holds. Nothing in a Library or Official is touched; a Broken Community link of the same name goes through <see cref="ChangeApplier"/>.
+/// Removes a Package from the app's data (spec 6.5 "Remove"): only a Package the board shows as Not found. Nothing in a Library or Official is touched; a Broken Community link of the same name goes through <see cref="ChangeApplier"/>.
 /// </summary>
 public sealed class PackageRemover(ChangeApplier applier, ICommunitySource community, ISimProcessMonitor sim, IUserStateStore store)
 {
@@ -27,7 +26,7 @@ public sealed class PackageRemover(ChangeApplier applier, ICommunitySource commu
         var shown = board.CardOf(package)?.Packages.FirstOrDefault(p => p.Kind == package.Kind && p.Name == package.Name);
         if (shown is not { Removable: true })
         {
-            throw new InvalidOperationException("Only a Package that is Not found or held by no registered Library can be removed.");
+            throw new InvalidOperationException("Only a Package that is Not found can be removed.");
         }
 
         // Only a folder Package has an entry in Community.

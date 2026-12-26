@@ -11,7 +11,7 @@ namespace AddonManager.App.Tests.ViewModels;
 
 public sealed class CardDialogViewModelTests
 {
-    private const string SimText = "Close MSFS to change add-ons";
+    private const string SimText = "MSFS is running. Close it to change add-ons.";
     private const string Locked = "userdata.db is locked";
 
     private static CardPackage With(string name, bool on = true, bool canSwitch = true, string? reason = null, bool removable = false, string[]? copies = null)

@@ -1,6 +1,6 @@
+using AddonManager.Core.Community;
 using AddonManager.App.Session;
 using AddonManager.Core.Cards;
-using AddonManager.Core.Community;
 using AddonManager.Core.Content;
 using AddonManager.Core.Packages;
 using AddonManager.Core.State;
@@ -61,6 +61,17 @@ internal sealed class FakeSession : IAppSession
     public Func<string, string?>? Refuse { get; set; }
 
     public string? LibraryRefusal(string folder) => Refuse?.Invoke(folder);
+
+    /// <summary>What <c>LinkedFolders</c> returns, and the lists it was asked with.</summary>
+    public IReadOnlyList<LinkedFolder> Linked { get; set; } = [];
+
+    public List<IReadOnlyList<string>> LinkedAskedWith { get; } = [];
+
+    public IReadOnlyList<LinkedFolder> LinkedFolders(IReadOnlyList<string> libraries)
+    {
+        LinkedAskedWith.Add(libraries);
+        return Linked;
+    }
 
     /// <summary>The path of each <c>AddLibraryAsync</c> call.</summary>
     public List<string> LibrariesAdded { get; } = [];

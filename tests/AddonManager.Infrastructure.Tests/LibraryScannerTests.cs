@@ -23,7 +23,7 @@ public sealed class LibraryScannerTests : IDisposable
         temp.MakePackage(@"lib\Scenery\Europe\SKIATHOS V1.2\lgsk-airport\nested\inner");
         temp.MakePackage(@"lib\Aircraft\c172");
 
-        var result = LibraryScanner.Discover([new LibraryRoot(Lib)]);
+        var result = LibraryScanner.Discover([new LibraryRoot(Lib)], []);
 
         Assert.Equal(["c172", "lgsk-airport"], result.Packages.Select(p => p.Name.Value).Order());
         Assert.All(result.Packages, p => Assert.Equal(new LibraryRoot(Lib), p.Library));
@@ -48,7 +48,7 @@ public sealed class LibraryScannerTests : IDisposable
 
         try
         {
-            var result = LibraryScanner.Discover([new LibraryRoot(Lib)]);
+            var result = LibraryScanner.Discover([new LibraryRoot(Lib)], []);
 
             Assert.Equal(["a", "b"], result.Packages.Select(p => p.Name.Value).Order());
             Assert.Equal([PathNormalizer.Normalize(closed)], result.Inaccessible);
@@ -78,7 +78,7 @@ public sealed class LibraryScannerTests : IDisposable
         try
         {
             var root = new LibraryRoot(Lib);
-            var result = LibraryScanner.Discover([root]);
+            var result = LibraryScanner.Discover([root], []);
 
             Assert.Equal([root], result.Unreachable);
             Assert.Empty(result.Packages);
@@ -100,7 +100,7 @@ public sealed class LibraryScannerTests : IDisposable
         var outer = new LibraryRoot(Lib);
         var inner = new LibraryRoot(Path.Combine(Lib, "inner"));
 
-        var result = LibraryScanner.Discover([outer, inner]);
+        var result = LibraryScanner.Discover([outer, inner], []);
 
         Assert.Equal(2, result.Packages.Count);
         Assert.Equal(outer, result.Packages.Single(p => p.Name.Value == "a").Library);
@@ -113,7 +113,7 @@ public sealed class LibraryScannerTests : IDisposable
         WriteManifest(@"lib\broken", "{ not json");
         WriteManifest(@"lib\bom", "﻿{\"title\":\"With BOM\",\"content_type\":\"SCENERY\"}");
 
-        var byName = LibraryScanner.Discover([new LibraryRoot(Lib)]).Packages.ToDictionary(p => p.Name.Value);
+        var byName = LibraryScanner.Discover([new LibraryRoot(Lib)], []).Packages.ToDictionary(p => p.Name.Value);
 
         Assert.Equal("broken", byName["broken"].DisplayName);
         Assert.Equal("With BOM", byName["bom"].DisplayName);
@@ -125,7 +125,7 @@ public sealed class LibraryScannerTests : IDisposable
         temp.MakePackage(@"lib\pkg");
         var missing = new LibraryRoot(Path.Combine(temp.Root, "unplugged", "Addons"));
 
-        var result = LibraryScanner.Discover([missing, new LibraryRoot(Lib)]);
+        var result = LibraryScanner.Discover([missing, new LibraryRoot(Lib)], []);
 
         Assert.Equal([missing], result.Unreachable);
         Assert.Single(result.Packages);
@@ -147,7 +147,7 @@ public sealed class LibraryScannerTests : IDisposable
         });
 
         started.Set();
-        var result = LibraryScanner.Discover([new LibraryRoot(Lib)]);
+        var result = LibraryScanner.Discover([new LibraryRoot(Lib)], []);
         await deleter.WaitAsync(TimeSpan.FromSeconds(30));
 
         Assert.Equal(["keep"], result.Packages.Select(p => p.Name.Value));
@@ -161,6 +161,19 @@ public sealed class LibraryScannerTests : IDisposable
         Directory.CreateDirectory(Path.Combine(Lib, "sub"));
         new JunctionFileSystem().CreateJunction(Path.Combine(Lib, "sub", "loop"), outside);
 
-        Assert.Empty(LibraryScanner.Discover([new LibraryRoot(Lib)]).Packages);
+        Assert.Empty(LibraryScanner.Discover([new LibraryRoot(Lib)], []).Packages);
+    }
+
+    [Fact]
+    public void A_library_that_holds_community_yields_nothing_and_is_not_unreachable()
+    {
+        temp.MakePackage(@"Packages\Community\x");
+        temp.MakePackage(@"lib\y");
+
+        var result = LibraryScanner.Discover(
+            [new LibraryRoot(temp.Root), new LibraryRoot(Lib)], [Path.Combine(temp.Root, "Packages", "Community")]);
+
+        Assert.Equal("y", Assert.Single(result.Packages).Name.Value);
+        Assert.Empty(result.Unreachable);
     }
 }

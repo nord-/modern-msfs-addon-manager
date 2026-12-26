@@ -10,8 +10,8 @@ namespace AddonManager.Core.Tests.Cards;
 public sealed class PackageRemoverTests
 {
     private const string LibPath = @"C:\Sim\Addons";
-    private const string SimMessage = "Close MSFS to change add-ons";
-    private const string NotRemovableMessage = "Only a Package that is Not found or held by no registered Library can be removed.";
+    private const string SimMessage = "MSFS is running. Close it to change add-ons.";
+    private const string NotRemovableMessage = "Only a Package that is Not found can be removed.";
 
     private static readonly PackageKey Eham = PackageKey.Folder(new PackageName("eham-x"));
 

@@ -54,4 +54,16 @@ public class FirstRunScenarioTests
         Assert.Equal(4, perRoot[@"C:\Sim\FSDT Addon Manager\MSFS"]);
         Assert.Equal(5, perRoot[@"C:\Sim\Neofly\addons"]);
     }
+
+    [Fact]
+    public void Linked_from_other_folders_on_rickards_machine()
+    {
+        var rows = LinkedFolders.Of(f.Community, [@"C:\Sim\Addons"]);
+
+        // Neofly and 11 Orbx products; FSDT is never shown and the SayIntentions symlinks are not counted.
+        Assert.Equal(12, rows.Count);
+        Assert.Contains(new LinkedFolder(@"C:\Sim\Neofly\addons", 4), rows);
+        Assert.DoesNotContain(rows, r => r.Folder.Contains("FSDT", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal([new LinkedFolder(@"C:\Sim\Neofly\addons", 4)], LinkedFolders.Of(f.Community, [@"C:\Sim\Addons", @"C:\Sim\Orbx Library\msfs"]));
+    }
 }

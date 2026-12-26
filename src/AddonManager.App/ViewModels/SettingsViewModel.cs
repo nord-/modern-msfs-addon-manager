@@ -1,17 +1,20 @@
+using System.Reflection;
 using AddonManager.App.Session;
 using AddonManager.Core.Packages;
+using AddonManager.Sim2020;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 namespace AddonManager.App.ViewModels;
 
-/// <summary>Settings: the Libraries, added and removed through the session.</summary>
+/// <summary>Settings: the Libraries, added and removed through the session, the folders Community links into and About.</summary>
 public sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly IAppSession session;
     private readonly Action<Action> post;
     private readonly Func<string?> pickFolder;
     private IReadOnlyList<LibraryRoot>? lastLibraries;
+    private SimPaths? lastPaths;
     private int queued;
 
     [ObservableProperty]
@@ -22,7 +25,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private string? message;
 
     [ObservableProperty]
-    private string? packagesRoot;
+    private IReadOnlyList<LinkedFolderRow> linkedFolders = [];
 
     [ObservableProperty]
     private string databaseFile = "";
@@ -37,12 +40,19 @@ public sealed partial class SettingsViewModel : ObservableObject
         Apply(session.Current);
     }
 
+    public string Version { get; } = typeof(SettingsViewModel).Assembly
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
+
     [RelayCommand]
     private async Task AddAsync()
     {
         if (pickFolder() is { } folder)
             Message = await session.AddLibraryAsync(folder);
     }
+
+    [RelayCommand]
+    private async Task AddLinkedAsync(string folder)
+        => Message = await session.AddLibraryAsync(folder);
 
     [RelayCommand]
     private async Task RemoveAsync(string folder)
@@ -63,12 +73,15 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     private void Apply(SessionView view)
     {
-        if (ReferenceEquals(view.Libraries, lastLibraries))
+        // Community can only be read once the Packages root is known, which can be after the list was first published.
+        if (ReferenceEquals(view.Libraries, lastLibraries) && session.Paths == lastPaths)
             return;
+
+        lastPaths = session.Paths;
 
         lastLibraries = view.Libraries;
         Libraries = [.. view.Libraries.Select(l => l.Path)];
-        PackagesRoot = session.Paths?.PackagesPath;
+        LinkedFolders = LinkedFolderRow.From(session.LinkedFolders(Libraries));
         DatabaseFile = session.DatabaseFile;
     }
 }

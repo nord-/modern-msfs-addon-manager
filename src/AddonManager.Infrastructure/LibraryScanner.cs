@@ -3,7 +3,8 @@ using AddonManager.Core.Packages;
 namespace AddonManager.Infrastructure;
 
 /// <param name="Inaccessible">Folders below a reachable Library root that could not be listed (access denied or an I/O error), normalised, sorted and distinct. Packages below them are not found.</param>
-public sealed record DiscoveryResult(IReadOnlyList<PackageCopy> Packages, IReadOnlyList<LibraryRoot> Unreachable, IReadOnlyList<string> Inaccessible);
+/// <param name="Libraries">The Libraries the scan counts, in list order: all but those that overlap the sim.</param>
+public sealed record DiscoveryResult(IReadOnlyList<LibraryRoot> Libraries, IReadOnlyList<PackageCopy> Packages, IReadOnlyList<LibraryRoot> Unreachable, IReadOnlyList<string> Inaccessible);
 
 /// <summary>Finds Packages in Libraries (spec 6.1, scan pass 1).</summary>
 public static class LibraryScanner
@@ -16,13 +17,16 @@ public static class LibraryScanner
         IgnoreInaccessible = false,
     };
 
-    public static DiscoveryResult Discover(IReadOnlyList<LibraryRoot> libraries)
+    public static DiscoveryResult Discover(IReadOnlyList<LibraryRoot> libraries, IReadOnlyList<string> simFolders)
     {
         var packages = new List<PackageCopy>();
         var unreachable = new List<LibraryRoot>();
         var inaccessible = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var library in libraries)
+        // A Library that is, holds or lies inside Community or Official is skipped whole (rule 16).
+        List<LibraryRoot> counted = [.. libraries.Where(l => !LibraryRoots.OverlapsSim(l.Path, simFolders))];
+
+        foreach (var library in counted)
         {
             if (!Directory.Exists(library.Path))
             {
@@ -51,7 +55,7 @@ public static class LibraryScanner
             }
         }
 
-        return new DiscoveryResult(packages, unreachable, [.. inaccessible.Order(StringComparer.OrdinalIgnoreCase)]);
+        return new DiscoveryResult(counted, packages, unreachable, [.. inaccessible.Order(StringComparer.OrdinalIgnoreCase)]);
     }
 
     private static void Walk(LibraryRoot library, HashSet<string> otherLibraries, List<PackageCopy> packages, List<string> inaccessible)

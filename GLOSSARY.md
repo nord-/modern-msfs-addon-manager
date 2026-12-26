@@ -32,7 +32,7 @@ _Avoid_: Partial
 ## Where Packages live
 
 **Library**:
-A folder on disk the user registers for a menu section (Scenery, Aircraft or Other) as a home for Packages. Packages can sit at any depth inside it. The same folder may be registered for several menu sections; whether a Package gets a card automatically depends on whether a Library registered for its menu section holds it.
+A folder on disk the user registers as a home for Packages. Packages can sit at any depth inside it; a Package's menu section comes from its content, never from its Library.
 _Avoid_: Addon folder, repository, store, Library type
 
 **Two profiles**:

@@ -8,7 +8,7 @@ namespace AddonManager.App.Session;
 
 public sealed partial class AppSession
 {
-    /// <summary>What an edit of a card returns when the card is no longer on the board, or is only provisional.</summary>
+    /// <summary>What an edit of a card returns when the card is no longer on the board.</summary>
     public const string CardGoneText = "The card is no longer there.";
 
     public Task<string?> SwitchCardAsync(CardRef card) => Task.Run(() => Change(links =>
@@ -101,7 +101,7 @@ public sealed partial class AppSession
 
     /// <summary>
     /// Runs a card edit through <see cref="Change{T}"/> on the stored cards the references name on the shown board; a reference to a card that
-    /// is gone, or only provisional, refuses the edit with <see cref="CardGoneText"/> before anything is called; so does an edit that
+    /// is gone refuses the edit with <see cref="CardGoneText"/> before anything is called; so does an edit that
     /// cannot run at all (a disposed session, none discovered yet, or a session that is not Ready), so a caller never takes it for saved.
     /// </summary>
     private (T? Value, string? Message) Edit<T>(IReadOnlyList<CardRef> cards, Func<AppLinks, Board, long[], T> edit)

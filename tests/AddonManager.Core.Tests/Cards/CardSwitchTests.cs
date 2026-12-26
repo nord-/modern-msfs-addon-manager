@@ -44,18 +44,6 @@ public sealed class CardSwitchTests
         Assert.Equal(["pkg-m"], plan.Skipped.Select(p => p.Name.Value));
     }
 
-    [Fact]
-    public void A_provisional_card_switches_its_one_package()
-    {
-        var w = new World();
-        w.Library(@"C:\Sim\Addons");
-        w.Add(Scenery("pkg-a", ["EHAM"]));
-        var card = Assert.Single(Wall(w, place: false).Cards);
-
-        Assert.Equal(PackageKey.Folder(Name("pkg-a")), card.ProvisionalPackage);
-        Assert.Equal([new KeyValuePair<PackageName, bool>(Name("pkg-a"), true)], CardSwitch.All(card, true).Choices);
-    }
-
     /// <summary>One card with the Packages <c>pkg-a</c> and <c>pkg-b</c>; <c>pkg-b</c> is Not found when <paramref name="bGone"/>.</summary>
     private static Card PairCard(bool aOn, bool bOn, bool bGone)
     {

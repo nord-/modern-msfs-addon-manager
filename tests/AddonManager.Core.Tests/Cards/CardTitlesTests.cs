@@ -76,8 +76,7 @@ public class CardTitlesTests
             true);
 
         return new Card(
-            null,
-            null,
+            1,
             Category.Scenery,
             CardTab.Airports,
             name,

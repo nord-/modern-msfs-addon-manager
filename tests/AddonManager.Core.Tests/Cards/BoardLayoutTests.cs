@@ -68,7 +68,7 @@ public sealed class BoardLayoutTests
         var inner = w.Library(@"C:\Sim\Addons\Scenery");
         w.Add(Scenery("esgg", ["ESGG"]), library: inner);
 
-        var board = Wall(w, place: false);
+        var board = Wall(w);
 
         var card = Assert.Single(board.Cards);
         Assert.Equal(Category.Scenery, card.Section);
@@ -263,7 +263,7 @@ public sealed class BoardLayoutTests
         var board = Wall(w);
 
         var card = CardOf(board, "eham-x");
-        Assert.Equal(card, board.Find(card.Id!.Value));
+        Assert.Equal(card, board.Find(card.Id));
         Assert.Null(board.Find(99));
         Assert.Null(board.CardOf(new PackageKey(PackageKind.GsxProfile, new PackageName("eham-x"))));
     }
@@ -388,21 +388,19 @@ public sealed class BoardLayoutTests
     }
 
     [Fact]
-    public void Equal_names_are_ordered_by_card_id_and_provisional_cards_come_last()
+    public void Equal_names_are_ordered_by_card_id_in_any_input_order()
     {
         var w = NewWorld();
         w.Add(Scenery("zz-first", title: "Same"));
         w.Add(Scenery("aa-second", title: "Same"));
         w.Group(Category.Scenery, "zz-first");
         w.Group(Category.Scenery, "aa-second");
-        w.Add(Scenery("aa-provisional", title: "Same"));
-        w.Add(Scenery("a-provisional", title: "Same"));
 
         var board = Wall(w, place: false);
         w.State.Cards.Reverse();
         var reversed = BoardBuilder.Build(w.State, w.Input());
 
-        var expected = new[] { "zz-first", "aa-second", "a-provisional", "aa-provisional" };
+        var expected = new[] { "zz-first", "aa-second" };
         Assert.Equal(expected, board.Cards.Select(c => c.Packages.Single().Name.Value));
         Assert.Equal(expected, reversed.Cards.Select(c => c.Packages.Single().Name.Value));
     }
@@ -437,66 +435,22 @@ public sealed class BoardLayoutTests
         Assert.Equal("aa-demo", board.MarkerCard(Code("EHAM"))!.Name);
     }
 
-    // ---- provisional ----
+    // ---- unread ----
 
     [Fact]
-    public void A_package_without_a_card_gets_a_provisional_card()
-    {
-        var w = NewWorld();
-        w.Add(Aircraft("ac-x", [("A", null)]));
-        w.Add(Scenery("sc-x", ["EHAM"]));
-        w.Add(Build("misc-x", "MISC"));
-
-        var board = Wall(w, place: false);
-
-        Assert.Empty(w.State.Cards);
-        var aircraft = CardOf(board, "ac-x");
-        Assert.Equal((Category.Aircraft, CardTab.Aircraft), (aircraft.Section, aircraft.Tab));
-        Assert.Equal(PackageKey.Folder(new PackageName("ac-x")), aircraft.ProvisionalPackage);
-        Assert.Null(aircraft.Id);
-        Assert.Equal((Category.Scenery, CardTab.Landscapes), (CardOf(board, "sc-x").Section, CardOf(board, "sc-x").Tab));
-        Assert.Equal((Category.Other, CardTab.Other), (CardOf(board, "misc-x").Section, CardOf(board, "misc-x").Tab));
-    }
-
-    [Fact]
-    public void Provisional_cards_follow_the_stored_cards_of_their_tab_by_package_name()
-    {
-        var w = NewWorld();
-        w.Add(Scenery("zz-stored", hasBgl: false));
-        w.Add(Scenery("bb-new", hasBgl: false));
-        w.Add(Scenery("aa-new", hasBgl: false));
-        var stored = w.Group(Category.Scenery, "zz-stored");
-
-        var cards = Wall(w, place: false).On(Category.Scenery, CardTab.Landscapes).ToList();
-
-        Assert.Equal(stored.Id, cards[0].Id);
-        Assert.Equal(["aa-new", "bb-new"], cards.Skip(1).Select(c => c.ProvisionalPackage!.Value.Name.Value));
-    }
-
-    [Fact]
-    public void A_provisional_card_sits_in_its_content_section()
-    {
-        // The manifest says SCENERY and the BGL files are missing: the section follows the content type alone (spec 3.2).
-        var w = NewWorld();
-        w.Add(Scenery("sc-x", hasBgl: false));
-
-        var board = Wall(w, place: false);
-
-        var card = Assert.Single(board.Cards);
-        Assert.Equal((Category.Scenery, CardTab.Landscapes), (card.Section, card.Tab));
-    }
-
-    [Fact]
-    public void A_cache_only_board_creates_no_card_and_shows_provisional_cards()
+    public void A_package_that_was_never_read_gives_no_card()
     {
         var w = NewWorld();
         w.Add(Scenery("eham-x", ["EHAM"]));
-        var full = w.Input(scanComplete: false);
+        w.WithoutContent("eham-x");
+        w.Place();
 
-        var board = BoardBuilder.Build(w.State, BoardInput.WithoutContent(full.Index, full.Community));
+        Assert.Empty(BoardBuilder.Build(w.State, w.Input()).Cards);
 
-        Assert.Empty(w.State.Cards);
-        Assert.Equal(PackageKey.Folder(new PackageName("eham-x")), Assert.Single(board.Cards).ProvisionalPackage);
+        w.Reread(Scenery("eham-x", ["EHAM"]));
+        w.Place();
+
+        Assert.Single(BoardBuilder.Build(w.State, w.Input()).Cards);
     }
 
     [Fact]

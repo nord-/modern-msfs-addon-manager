@@ -58,7 +58,7 @@ public sealed partial class CardViewModel : ObservableObject
     public CardViewModel(Card card, string? subtitle, bool showGsx, Func<CardViewModel, Task>? toggle = null)
     {
         ToggleCommand = new AsyncRelayCommand(() => toggle is null ? Task.CompletedTask : toggle(this));
-        Key = KeyOf(card);
+        Key = card.Id;
         Update(card, subtitle, showGsx);
     }
 
@@ -68,20 +68,14 @@ public sealed partial class CardViewModel : ObservableObject
     /// <summary>Raises <see cref="SwitchOn"/> even when the value is unchanged, so a switch the user flipped snaps back.</summary>
     public void RefreshSwitch() => OnPropertyChanged(nameof(SwitchOn));
 
-    /// <summary>What identifies the card across boards: its id, or its Package for a provisional card.</summary>
-    public string Key { get; }
+    /// <summary>What identifies the card across boards: its id.</summary>
+    public long Key { get; }
 
     /// <summary>Names the card for the session, refreshed by <see cref="Update"/>.</summary>
     public CardRef Ref { get; private set; } = null!;
 
-    /// <summary>Only a stored card can be dragged or take a drop; a provisional card has no id to merge or move.</summary>
-    public bool CanDrag => Ref.Id is not null;
-
     /// <summary>UI Automation falls back to this for the card's name: the code and the title, as the card shows them.</summary>
     public override string ToString() => Code is null ? Name : $"{Code} {Title}";
-
-    public static string KeyOf(Card card)
-        => card.Id is { } id ? $"#{id}" : $"P:{card.ProvisionalPackage?.Kind}:{card.ProvisionalPackage?.Name.Value.ToUpperInvariant()}";
 
     public void Update(Card card, string? subtitle, bool showGsx)
     {

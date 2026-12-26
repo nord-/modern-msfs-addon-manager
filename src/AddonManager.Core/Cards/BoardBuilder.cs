@@ -24,23 +24,8 @@ public static class BoardBuilder
             var packages = PackagesOf(state.PackagesOn(record.Id), summaries, profiles);
             if (packages.Count > 0)
             {
-                cards.Add(MakeCard(record, packages, CardLayout.Compute(record, packages, input.Analysis, record.Section), facts));
+                cards.Add(MakeCard(record, packages, CardLayout.Compute(record, packages, input.Analysis), facts));
             }
-        }
-
-        foreach (var summary in summaries.Values.Where(s => state.CardOf(PackageKey.Folder(s.Name)) is null))
-        {
-            // Spec 6.4, 6.5: it waits as a provisional card in its section when it is eligible; else it gets nothing.
-            if (summary.IsEligible)
-            {
-                cards.Add(MakeCard(null, [summary], CardLayout.Compute(null, [summary], input.Analysis, summary.Section), facts));
-            }
-        }
-
-        // A profile on no card waits as a provisional card on Scenery → Landscapes (spec 6.5).
-        foreach (var profile in profiles.Where(p => p.Presence == Presence.Found && state.CardOf(p.Key) is null))
-        {
-            cards.Add(MakeCard(null, [profile], CardLayout.Compute(null, [profile], input.Analysis, Category.Scenery), facts));
         }
 
         var banner = MakeBanner(state, input);
@@ -53,7 +38,7 @@ public static class BoardBuilder
             .ThenBy(p => p.Kind)
             .ThenBy(p => p.Path, Names)];
 
-    private static Card MakeCard(CardRecord? record, List<PackageSummary> packages, CardLayout layout, Facts facts)
+    private static Card MakeCard(CardRecord record, List<PackageSummary> packages, CardLayout layout, Facts facts)
     {
         var cardPackages = packages.Select(p => new CardPackage(
             p.Kind,
@@ -79,8 +64,7 @@ public static class BoardBuilder
             : [];
         var gsxAirports = facts.GsxAirportsOf(layout.Codes);
         return new Card(
-            record?.Id,
-            record is null ? packages[0].Key : null,
+            record.Id,
             layout.Section,
             layout.Tab,
             layout.Name,
@@ -175,19 +159,15 @@ public static class BoardBuilder
             };
     }
 
-    /// <summary>Section, tab, then the stored cards, then the provisional ones by Package name, then name; on Airports the cards with ICAO codes come first, by first ICAO code. Ties go by card id, then Package name, never by input order.</summary>
+    /// <summary>Section, tab, then name; on Airports the cards with ICAO codes come first, by first ICAO code. Ties go by card id, never by input order.</summary>
     private static List<Card> Ordered(IEnumerable<Card> cards)
         => [.. cards
             .OrderBy(c => c.Section)
             .ThenBy(c => c.Tab)
-            .ThenBy(c => c.Id is null ? 1 : 0)
-            .ThenBy(c => c.ProvisionalPackage?.Name.Value ?? "", Names)
             .ThenBy(c => c.Tab == CardTab.Airports && c.Codes.Count > 0 ? 0 : 1)
             .ThenBy(c => c.Tab == CardTab.Airports && c.Codes.Count > 0 ? c.Codes[0].Value : "", StringComparer.Ordinal)
             .ThenBy(c => c.Name, Names)
-            .ThenBy(c => c.Id ?? long.MaxValue)
-            .ThenBy(c => c.ProvisionalPackage?.Name.Value ?? "", Names)
-            .ThenBy(c => c.ProvisionalPackage?.Kind ?? PackageKind.Folder)];
+            .ThenBy(c => c.Id)];
 
     /// <summary>What card state and warnings are read from, gathered once per build.</summary>
     private sealed class Facts

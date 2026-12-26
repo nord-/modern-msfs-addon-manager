@@ -391,7 +391,7 @@ public sealed class AppSessionTests : SessionHarness
 
         // The card the failed save made is saved by the next step.
         Assert.Null(session.Current.Error);
-        Assert.NotNull(Reload().FindCard(CardOf(session.Current, "fresh").Id!.Value));
+        Assert.NotNull(Reload().FindCard(CardOf(session.Current, "fresh").Id));
     }
 
     [Fact]
@@ -679,7 +679,6 @@ public sealed class AppSessionTests : SessionHarness
         machine.AddPackage("a");
         var session = await StartedAsync(lib);
         var card = CardOf(session.Current, "a");
-        Assert.NotNull(card.Id);
         var before = machine.ListCommunity();
         DeletePackage("a");
 
@@ -688,7 +687,7 @@ public sealed class AppSessionTests : SessionHarness
         Assert.Null(message);
         Assert.Equal(before, machine.ListCommunity());
         await Bounded(session.RescanAsync(false));
-        var row = session.Current.Board!.Find(card.Id!.Value)!.Packages.Single();
+        var row = session.Current.Board!.Find(card.Id)!.Packages.Single();
         Assert.NotNull(row.DisabledReason);
     }
 
@@ -930,7 +929,7 @@ public sealed class AppSessionTests : SessionHarness
 
         Assert.Null(message);
         Assert.Equal("Home", CardOf(session.Current, "a").Name);
-        Assert.Equal("Home", Reload().FindCard(card.Id!.Value)!.Name);
+        Assert.Equal("Home", Reload().FindCard(card.Id)!.Name);
     }
 
     [Theory]
@@ -954,7 +953,7 @@ public sealed class AppSessionTests : SessionHarness
         var (session, _) = await EditableAsync();
         var before = CardsOf(Reload());
 
-        var message = await Bounded(EditCalls[edit](session, new CardRef(999, null)));
+        var message = await Bounded(EditCalls[edit](session, new CardRef(999)));
 
         Assert.Equal(AppSession.CardGoneText, message);
         Assert.Equal(before, CardsOf(Reload()));
@@ -996,11 +995,10 @@ public sealed class AppSessionTests : SessionHarness
         var session = await StartedAsync(lib);
         var before = CardsOf(Reload());
 
-        var message = await Bounded(session.MergeAsync(CardRef.Of(CardOf(session.Current, "a")), new CardRef(999, null)));
+        var message = await Bounded(session.MergeAsync(CardRef.Of(CardOf(session.Current, "a")), new CardRef(999)));
 
         Assert.Equal(AppSession.CardGoneText, message);
         Assert.Equal(before, CardsOf(Reload()));
-        Assert.NotNull(CardOf(session.Current, "a").Id);
     }
 
     [Fact]

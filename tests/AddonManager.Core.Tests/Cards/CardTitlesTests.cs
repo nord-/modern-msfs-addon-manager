@@ -83,7 +83,6 @@ public class CardTitlesTests
             name,
             null,
             airports,
-            [],
             null,
             [cardPackage],
             [],

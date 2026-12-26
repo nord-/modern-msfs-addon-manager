@@ -11,11 +11,10 @@ namespace AddonManager.Core.Cards;
 public sealed class CardEditor(IUserStateStore store, TimeProvider clock)
 {
     /// <summary>
-    /// Moves the Packages of <paramref name="dragged"/> onto <paramref name="target"/> and removes the emptied card. The target
-    /// keeps its tab, takes the dragged card's ICAO codes (never one it removed itself) and stores the name and image it shows now
-    /// as the user's, so they don't change afterwards (a merge is not a rename).
+    /// Moves the Packages of <paramref name="dragged"/> onto <paramref name="target"/>, which takes the dragged card's ICAO codes,
+    /// and removes the emptied card.
     /// </summary>
-    public void Merge(UserState state, Board board, long dragged, long target)
+    public void Merge(UserState state, long dragged, long target)
     {
         using var change = store.BeginChange();
         if (dragged == target)
@@ -26,57 +25,18 @@ public sealed class CardEditor(IUserStateStore store, TimeProvider clock)
         var from = Require(state, dragged);
         var into = Require(state, target);
 
-        if (from.Section != into.Section || from.Tab != into.Tab)
+        if (from.Section != into.Section)
         {
-            throw new InvalidOperationException("Cards on different tabs are merged by first moving one of them to the other's tab.");
+            throw new InvalidOperationException("Cards in different sections are merged by first moving one of them to the other's section.");
         }
 
-        if (board.Find(target) is { } shown)
-        {
-            into.Name ??= shown.Name;
-            into.ImagePath ??= shown.ImagePath;
-        }
-
-        if (into.Section == Category.Scenery)
-        {
-            foreach (var code in from.Codes.Where(c => !into.RemovedCodes.Contains(c)))
-            {
-                into.AddCode(code);
-            }
-
-            foreach (var code in from.RemovedCodes.Where(c => !into.Codes.Contains(c)).Where(c => !into.RemovedCodes.Contains(c)))
-            {
-                into.RemovedCodes.Add(code);
-            }
-
-            into.RemovedCodes.Sort((a, b) => string.CompareOrdinal(a.Value, b.Value));
-        }
-
-        foreach (var package in state.PackagesOn(dragged))
-        {
-            state.SetCard(package, target);
-        }
-
-        state.RemoveEmptyCards();
-        store.Save(state);
-    }
-
-    public void MoveToTab(UserState state, long card, CardTab tab)
-    {
-        using var change = store.BeginChange();
-        var record = Require(state, card);
-        if (!CardTabs.IsValid(record.Section, tab))
-        {
-            throw new ArgumentException($"Tab {tab} does not belong to section {record.Section}.", nameof(tab));
-        }
-
-        record.Tab = tab;
+        MoveOnto(state, from, into);
         store.Save(state);
     }
 
     /// <summary>
-    /// Moves a card to a section and its initial tab (spec 6.5). A card leaving Scenery loses its ICAO codes (rule R2); one entering
-    /// it takes the ICAO codes of its Packages only when every Package shares the same non-empty set of them. A move to the card's own
+    /// Moves a card to a section. Its ICAO codes are kept, and used only in Scenery. A card entering Scenery without codes takes the
+    /// ones every Package shares, and one with codes another card already covers is merged into that card. A move to the card's own
     /// section does nothing. <paramref name="input"/> must hold the analysis for the current cards.
     /// </summary>
     public void MoveToSection(UserState state, BoardInput input, long card, Category section)
@@ -88,37 +48,40 @@ public sealed class CardEditor(IUserStateStore store, TimeProvider clock)
             return;
         }
 
-        var summaries = PackageCatalog.Build(state, input);
-        var profiles = ProfileCatalog.Build(state, input);
-        var keys = state.PackagesOn(card);
-
-        // A GSX profile belongs to its own ICAO code, so a card of profiles gets it when it moves into Scenery (spec 6.5).
-        var packages = ProfileCatalog.Resolve(keys, summaries, profiles);
-
-        if (section != Category.Scenery)
+        CardRecord? holder = null;
+        if (section == Category.Scenery)
         {
-            record.Codes = [];
-            record.RemovedCodes = [];
-        }
-        else
-        {
-            // Only a set every Package agrees on is the card's own; Packages without a summary agree with nothing.
-            var shared = packages.Count == keys.Count && packages.Count > 0 ? packages[0].Codes : [];
-            if (shared.Count > 0 && packages.All(p => p.Codes.ToHashSet().SetEquals(shared)))
+            if (record.Codes.Count == 0)
             {
-                foreach (var code in shared)
+                var keys = state.PackagesOn(card);
+                // A GSX profile belongs to its own ICAO code, so a card of profiles gets it when it moves into Scenery.
+                var packages = ProfileCatalog.Resolve(keys, PackageCatalog.Build(state, input), ProfileCatalog.Build(state, input));
+
+                // Only a set every Package agrees on is the card's own; Packages without a summary agree with nothing.
+                var shared = packages.Count == keys.Count && packages.Count > 0 ? packages[0].Codes : [];
+                if (shared.Count > 0 && packages.All(p => p.Codes.ToHashSet().SetEquals(shared)))
                 {
-                    record.AddCode(code);
+                    foreach (var code in shared)
+                    {
+                        record.AddCode(code);
+                    }
                 }
             }
+
+            // Looked up while the card is still outside Scenery, so it never finds itself.
+            holder = record.Codes.Count > 0 ? CardPlacer.JoinableCard(state, record.Codes) : null;
         }
 
         record.Section = section;
-        record.Tab = CardTabs.Initial(section, packages, record.Codes.Count, input.Analysis.Aircraft);
+        if (holder is not null)
+        {
+            MoveOnto(state, record, holder);
+        }
+
         store.Save(state);
     }
 
-    /// <summary>Splits one Package off onto a new card of its own in the same section and tab. Returns the new card's id.</summary>
+    /// <summary>Splits one Package off onto a new card of its own in the same section. Returns the new card's id.</summary>
     public long Split(UserState state, long card, PackageKey package)
     {
         using var change = store.BeginChange();
@@ -138,8 +101,7 @@ public sealed class CardEditor(IUserStateStore store, TimeProvider clock)
             throw new InvalidOperationException("A card needs two Packages that are not GSX profiles to be split.");
         }
 
-        var created = state.NewCard(source.Section, source.Tab, [], clock.GetUtcNow());
-        created.RemovedCodes = [.. source.RemovedCodes];
+        var created = state.NewCard(source.Section, [], clock.GetUtcNow());
         state.SetCard(package, created.Id);
         store.Save(state);
         return created.Id;
@@ -160,9 +122,8 @@ public sealed class CardEditor(IUserStateStore store, TimeProvider clock)
     }
 
     /// <summary>
-    /// Adds an ICAO code to a Scenery card (spec 6.5 "ICAO code field"). Any 3 to 5 letters or digits are accepted, stored upper-case.
-    /// An ICAO code another Scenery card has is refused with the oldest such card's id and name. A card that already had an ICAO code keeps the
-    /// name it shows now; adding one moves the card to Airports.
+    /// Adds an ICAO code to a Scenery card. Any 3 to 5 letters or digits are accepted, stored upper-case. An ICAO code another
+    /// Scenery card has is refused with the oldest such card's id and name, which <paramref name="board"/> supplies.
     /// </summary>
     public CodeOutcome AddCode(UserState state, Board board, long card, string text)
     {
@@ -184,22 +145,13 @@ public sealed class CardEditor(IUserStateStore store, TimeProvider clock)
             return new CodeOutcome(CodeResult.Taken, holder.Id, board.Find(holder.Id)?.Name);
         }
 
-        if (record.Codes.Count > 0)
-        {
-            PinName(record, board);
-        }
-
         record.AddCode(code);
-        record.Tab = CardTab.Airports;
         store.Save(state);
         return new CodeOutcome(CodeResult.Added);
     }
 
-    /// <summary>
-    /// Removes an ICAO code from a Scenery card and remembers the removal, so no Package of the card is linked to it again. The card
-    /// keeps its tab and the name it shows now.
-    /// </summary>
-    public void RemoveCode(UserState state, Board board, long card, AirportCode code)
+    /// <summary>Removes an ICAO code from a Scenery card.</summary>
+    public void RemoveCode(UserState state, long card, AirportCode code)
     {
         using var change = store.BeginChange();
         var record = RequireScenery(state, card);
@@ -208,12 +160,24 @@ public sealed class CardEditor(IUserStateStore store, TimeProvider clock)
             throw new InvalidOperationException($"The card has no ICAO code {code}.");
         }
 
-        PinName(record, board);
         record.RemoveCode(code);
         store.Save(state);
     }
 
-    private static void PinName(CardRecord record, Board board) => record.Name ??= board.Find(record.Id)?.Name;
+    private static void MoveOnto(UserState state, CardRecord from, CardRecord into)
+    {
+        foreach (var code in from.Codes)
+        {
+            into.AddCode(code);
+        }
+
+        foreach (var package in state.PackagesOn(from.Id))
+        {
+            state.SetCard(package, into.Id);
+        }
+
+        state.RemoveEmptyCards();
+    }
 
     private static CardRecord RequireScenery(UserState state, long id)
     {

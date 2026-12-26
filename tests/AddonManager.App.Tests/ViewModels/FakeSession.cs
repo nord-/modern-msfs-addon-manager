@@ -202,18 +202,6 @@ internal sealed class FakeSession : IAppSession
         return Task.FromResult(MergeMessage);
     }
 
-    /// <summary>The card and tab of each <c>MoveToTabAsync</c> call.</summary>
-    public List<(CardRef Card, CardTab Tab)> TabMoves { get; } = [];
-
-    /// <summary>What <c>MoveToTabAsync</c> returns.</summary>
-    public string? MoveToTabMessage { get; set; }
-
-    public Task<string?> MoveToTabAsync(CardRef card, CardTab tab)
-    {
-        TabMoves.Add((card, tab));
-        return Task.FromResult(MoveToTabMessage);
-    }
-
     /// <summary>The card and section of each <c>MoveToSectionAsync</c> call.</summary>
     public List<(CardRef Card, Category Section)> SectionMoves { get; } = [];
 
@@ -258,7 +246,6 @@ internal static class Boards
             name,
             image,
             [.. (codes ?? []).Select(Code)],
-            [],
             null,
             [.. (packages ?? [name]).Select(Package)],
             designators ?? [],

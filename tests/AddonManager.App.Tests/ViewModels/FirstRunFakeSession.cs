@@ -85,7 +85,6 @@ internal sealed class FirstRunFakeSession : IAppSession
 
     public Task<string?> MergeAsync(CardRef dragged, CardRef target) => Task.FromResult<string?>(null);
 
-    public Task<string?> MoveToTabAsync(CardRef card, CardTab tab) => Task.FromResult<string?>(null);
 
     public Task<string?> MoveToSectionAsync(CardRef card, Category section) => Task.FromResult<string?>(null);
 

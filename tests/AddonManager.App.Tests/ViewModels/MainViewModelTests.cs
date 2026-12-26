@@ -45,7 +45,7 @@ public sealed class MainViewModelTests
         var vm = Create();
         Show(Ready(Board(
             Card(1, "A", codes: ["ESSA"]), Card(2, "B", codes: ["ESSB"]), Card(3, "C", tab: CardTab.Landscapes),
-            Card(4, "Jet", Category.Aircraft, CardTab.Instruments))));
+            Card(4, "Jet", Category.Aircraft, CardTab.Aircraft))));
 
         Assert.Equal(["Airports (2)", "Landscapes (1)"], vm.Tabs.Select(t => t.Header));
         Assert.Equal(["Airports (2)", "Landscapes (1)"], vm.Tabs.Select(t => t.ToString()));
@@ -54,7 +54,7 @@ public sealed class MainViewModelTests
 
         vm.SelectedMenu = MenuSection.Aircraft;
 
-        Assert.Equal(["Aircraft (0)", "Instruments (1)", "Other (0)"], vm.Tabs.Select(t => t.Header));
+        Assert.Equal(["Aircraft (1)"], vm.Tabs.Select(t => t.Header));
         Assert.Equal(CardTab.Aircraft, vm.SelectedTab?.Tab);
     }
 
@@ -87,7 +87,7 @@ public sealed class MainViewModelTests
     public void The_other_section_has_no_tabs()
     {
         var vm = Create();
-        Show(Ready(Board(Card(1, "Tool", Category.Other, CardTab.Other), Card(2, "Jet", Category.Aircraft, CardTab.Other))));
+        Show(Ready(Board(Card(1, "Tool", Category.Other, CardTab.Other), Card(2, "Jet", Category.Aircraft, CardTab.Aircraft))));
 
         vm.SelectedMenu = MenuSection.Other;
 
@@ -182,14 +182,13 @@ public sealed class MainViewModelTests
     public void A_new_board_keeps_the_selected_section_and_tab()
     {
         var vm = Create();
-        Show(Ready(Board(Card(1, "Jet", Category.Aircraft, CardTab.Instruments))));
-        vm.SelectedMenu = MenuSection.Aircraft;
+        Show(Ready(Board(Card(1, "Jet", tab: CardTab.Landscapes))));
         vm.SelectedTab = vm.Tabs[1];
 
-        Show(Ready(Board(Card(1, "Jet", Category.Aircraft, CardTab.Instruments), Card(2, "Jet2", Category.Aircraft, CardTab.Instruments))));
+        Show(Ready(Board(Card(1, "Jet", tab: CardTab.Landscapes), Card(2, "Jet2", tab: CardTab.Landscapes))));
 
-        Assert.Equal(MenuSection.Aircraft, vm.SelectedMenu);
-        Assert.Equal(CardTab.Instruments, vm.SelectedTab?.Tab);
+        Assert.Equal(MenuSection.Scenery, vm.SelectedMenu);
+        Assert.Equal(CardTab.Landscapes, vm.SelectedTab?.Tab);
         Assert.Equal(["Jet", "Jet2"], Names(vm));
     }
 
@@ -403,12 +402,9 @@ public sealed class MainViewModelTests
         vm.SelectedTab = vm.Tabs[1];
         vm.SelectedMenu = MenuSection.Aircraft;
         Assert.Equal(CardTab.Aircraft, vm.SelectedTab?.Tab);
-        vm.SelectedTab = vm.Tabs[1];
         vm.SelectedMenu = MenuSection.Scenery;
 
         Assert.Equal(CardTab.Landscapes, vm.SelectedTab?.Tab);
-        vm.SelectedMenu = MenuSection.Aircraft;
-        Assert.Equal(CardTab.Instruments, vm.SelectedTab?.Tab);
     }
 
     [Fact]
@@ -757,18 +753,6 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
-    public void Only_other_tabs_of_the_section_accept_a_drop()
-    {
-        var vm = Wall();
-        var (a, p) = (Named(vm, "A"), Named(vm, "P"));
-
-        Assert.False(vm.CanDropOnTab(a, vm.Tabs[0]));
-        Assert.True(vm.CanDropOnTab(a, vm.Tabs[1]));
-        Assert.False(vm.CanDropOnTab(p, vm.Tabs[1]));
-        Assert.False(vm.CanDropOnTab(a, new TabViewModel(CardTab.Instruments)));
-    }
-
-    [Fact]
     public void Only_another_content_section_accepts_a_drop()
     {
         var vm = Wall();
@@ -824,10 +808,8 @@ public sealed class MainViewModelTests
         var (a, b) = (Named(vm, "A"), Named(vm, "B"));
         var airports = vm.SelectedTab;
 
-        await vm.DropOnTabAsync(a, vm.Tabs[1]);
         await vm.DropOnSectionAsync(b, MenuSection.Aircraft);
 
-        Assert.Equal([(a.Ref, CardTab.Landscapes)], session.TabMoves);
         Assert.Single(session.SectionMoves);
         Assert.Equal(MenuSection.Scenery, vm.SelectedMenu);
         Assert.Same(airports, vm.SelectedTab);
@@ -837,16 +819,12 @@ public sealed class MainViewModelTests
     public async Task A_refused_drop_shows_its_message_as_a_banner_line()
     {
         session.MergeMessage = Gone;
-        session.MoveToTabMessage = Locked;
         session.MoveToSectionMessage = Gone;
         var vm = Wall();
         var (a, b) = (Named(vm, "A"), Named(vm, "B"));
 
         await vm.DropOnCardAsync(b, a);
         Assert.Equal([Gone], vm.BannerLines);
-
-        await vm.DropOnTabAsync(a, vm.Tabs[1]);
-        Assert.Equal([Locked], vm.BannerLines);
 
         await vm.DropOnSectionAsync(a, MenuSection.Aircraft);
         Assert.Equal([Gone], vm.BannerLines);
@@ -859,7 +837,7 @@ public sealed class MainViewModelTests
         var a = Named(vm, "A");
 
         vm.ShowNotice(Locked);
-        await vm.DropOnTabAsync(a, vm.Tabs[1]);
+        await vm.DropOnSectionAsync(a, MenuSection.Aircraft);
         Assert.Empty(vm.BannerLines);
 
         vm.ShowNotice(Locked);

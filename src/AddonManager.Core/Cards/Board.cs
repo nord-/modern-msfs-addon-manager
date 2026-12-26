@@ -21,10 +21,10 @@ public sealed record Board(IReadOnlyList<Card> Cards, Banner Banner)
     /// <summary>The card that holds a Package, provisional or stored.</summary>
     public Card? CardOf(PackageKey package) => Cards.FirstOrDefault(c => c.Packages.Any(p => p.Kind == package.Kind && p.Name == package.Name));
 
-    /// <summary>Cards whose ICAO codes or whose Packages' ICAO codes list <paramref name="code"/>, by name, then id.</summary>
+    /// <summary>Scenery cards that hold <paramref name="code"/>, by name, then id.</summary>
     public IReadOnlyList<Card> CardsAt(AirportCode code)
         => [.. Cards
-            .Where(c => c.Codes.Contains(code) || c.Packages.Any(p => p.Codes.Contains(code)))
+            .Where(c => c.Section == Category.Scenery && c.Codes.Contains(code))
             .OrderBy(c => c.Name, Names)
             .ThenBy(c => c.Id ?? long.MaxValue)
             .ThenBy(c => c.ProvisionalPackage?.Name.Value ?? "", Names)];
@@ -44,7 +44,6 @@ public sealed record Card(
     string Name,
     string? ImagePath,
     IReadOnlyList<AirportCode> Codes,
-    IReadOnlyList<AirportCode> RemovedCodes,
     string? AirportName,
     IReadOnlyList<CardPackage> Packages,
     IReadOnlyList<string> TypeDesignators,

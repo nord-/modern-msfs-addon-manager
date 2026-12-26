@@ -59,7 +59,7 @@ public sealed class SqliteUserStateStoreTests : IDisposable
             return (long)cmd.ExecuteScalar()!;
         });
 
-    private static CardRecord Card(long id, Category section = Category.Scenery) => new() { Id = id, Created = new DateTimeOffset(2026, 10, 1, 12, 0, 0, TimeSpan.FromHours(2)), Section = section, Tab = section == Category.Scenery ? CardTab.Airports : CardTab.Other };
+    private static CardRecord Card(long id, Category section = Category.Scenery) => new() { Id = id, Created = new DateTimeOffset(2026, 10, 1, 12, 0, 0, TimeSpan.FromHours(2)), Section = section };
 
     [Fact]
     public void An_empty_file_loads_as_first_run()
@@ -83,7 +83,6 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         };
         var card = Card(4);
         card.Codes = [Code("EGLL"), Code("ESGG")];
-        card.RemovedCodes = [Code("ESGP")];
         card.Name = "Gothenburg";
         card.ImagePath = @"C:\img.png";
         state.Cards.Add(card);
@@ -100,11 +99,9 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         Assert.Equal(@"C:\Packages", loaded.PackagesRoot);
         var c = loaded.FindCard(4)!;
         Assert.Equal(["EGLL", "ESGG"], c.Codes.Select(x => x.Value));
-        Assert.Equal(["ESGP"], c.RemovedCodes.Select(x => x.Value));
         Assert.Equal("Gothenburg", c.Name);
         Assert.Equal(@"C:\img.png", c.ImagePath);
         Assert.Equal(card.Created, c.Created);
-        Assert.Equal(CardTab.Airports, c.Tab);
         var p = loaded.Packages[new("acme")];
         Assert.Equal(4, p.CardId);
         Assert.True(Memo().SameAs(p.Memo));
@@ -158,8 +155,8 @@ public sealed class SqliteUserStateStoreTests : IDisposable
     public void Card_references_hold_after_a_merge_and_save()
     {
         var state = new UserState();
-        var a = state.NewCard(Category.Scenery, CardTab.Airports, [Code("ESGG")], DateTimeOffset.UtcNow);
-        var b = state.NewCard(Category.Scenery, CardTab.Airports, [Code("ESGP")], DateTimeOffset.UtcNow);
+        var a = state.NewCard(Category.Scenery, [Code("ESGG")], DateTimeOffset.UtcNow);
+        var b = state.NewCard(Category.Scenery, [Code("ESGP")], DateTimeOffset.UtcNow);
         state.SetCard(PackageKey.Folder(new("one")), a.Id);
         state.SetCard(PackageKey.Folder(new("two")), b.Id);
         store.Save(state);
@@ -269,16 +266,6 @@ public sealed class SqliteUserStateStoreTests : IDisposable
     }
 
     [Fact]
-    public void A_card_on_the_removed_assets_tab_stops_the_load()
-    {
-        Raw("INSERT INTO card(id, section, tab, created) VALUES (1, 'Scenery', 'Assets', '2026-10-01T12:00:00.0000000+00:00')");
-
-        var ex = Assert.Throws<UserDataDamagedException>(() => store.Load());
-
-        Assert.Equal(Path.GetFullPath(DbFile), ex.FilePath);
-    }
-
-    [Fact]
     public void The_damaged_message_names_copies_only_when_there_are_some()
     {
         var with = new UserDataDamagedException(@"C:.db", [@"C:.db.bak1", @"C:.db.bak2"], "Why.");
@@ -360,7 +347,33 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         var card = store.Load().FindCard(1)!;
 
         Assert.Equal(["ESGG"], card.Codes.Select(c => c.Value));
-        Assert.Equal(["ESGP"], card.RemovedCodes.Select(c => c.Value));
+    }
+
+    [Fact]
+    public void An_older_file_with_removed_codes_and_an_old_tab_loads()
+    {
+        Raw("INSERT INTO card(id, section, tab, created) VALUES (1, 'Aircraft', 'Instruments', '2026-10-01T12:00:00.0000000+00:00'), (2, 'Scenery', 'Airports', '2026-10-01T12:00:00.0000000+00:00')");
+        Raw("INSERT INTO card_code(card_id, code, removed) VALUES (2, 'ESGG', 0), (2, 'ESGP', 1)");
+        Raw("INSERT INTO package(kind, name_key, name, card_id, is_on) VALUES ('Folder', 'A', 'a', 1, 0), ('Folder', 'B', 'b', 2, 0)");
+
+        var loaded = store.Load();
+
+        Assert.Equal(Category.Aircraft, loaded.FindCard(1)!.Section);
+        Assert.Equal(["ESGG"], loaded.FindCard(2)!.Codes.Select(c => c.Value));
+    }
+
+    [Fact]
+    public void Codes_of_a_card_outside_scenery_are_kept()
+    {
+        var state = new UserState { NextCardId = 6 };
+        var card = Card(5, Category.Other);
+        card.Codes = [Code("EHAM")];
+        state.Cards.Add(card);
+        state.Packages[new("a")] = new PackageState { CardId = 5 };
+
+        store.Save(state);
+
+        Assert.Equal(["EHAM"], store.Load().FindCard(5)!.Codes.Select(c => c.Value));
     }
 
     [Fact]
@@ -375,8 +388,7 @@ public sealed class SqliteUserStateStoreTests : IDisposable
 
         var one = loaded.FindCard(1)!;
         Assert.Equal(["ESGG", "ESGP"], one.Codes.Select(c => c.Value));
-        Assert.Empty(one.RemovedCodes);
-        Assert.Empty(loaded.FindCard(7)!.Codes);
+        Assert.Equal(["EGLL"], loaded.FindCard(7)!.Codes.Select(c => c.Value));
         Assert.Null(loaded.FindCard(8));
         Assert.Equal(9, loaded.NextCardId);
     }
@@ -415,7 +427,7 @@ public sealed class SqliteUserStateStoreTests : IDisposable
     private static UserState WithCard()
     {
         var state = new UserState();
-        state.NewCard(Category.Scenery, CardTab.Airports, [], DateTimeOffset.UnixEpoch);
+        state.NewCard(Category.Scenery, [], DateTimeOffset.UnixEpoch);
         return state;
     }
 

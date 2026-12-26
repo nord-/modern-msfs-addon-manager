@@ -49,67 +49,32 @@ public sealed class CardEditorTests
         store.RefuseWith = new IOException("locked");
         var before = Shape(w);
 
-        Assert.Throws<IOException>(() => editor.Merge(w.State, board, dragged.Id, target.Id));
+        Assert.Throws<IOException>(() => editor.Merge(w.State, dragged.Id, target.Id));
 
         Assert.Equal(before, Shape(w));
         Assert.Equal(0, store.SaveCount);
     }
 
     private static string Shape(World w) => string.Join(";", w.State.Cards.OrderBy(c => c.Id).Select(c =>
-        $"{c.Id}|{c.Name}|{c.ImagePath}|{c.Tab}|{string.Join(",", c.Codes)}|{string.Join(",", w.State.PackagesOn(c.Id))}"));
+        $"{c.Id}|{c.Name}|{c.ImagePath}|{string.Join(",", c.Codes)}|{string.Join(",", w.State.PackagesOn(c.Id))}"));
 
     [Fact]
-    public void A_merge_moves_the_packages_and_pins_the_target_look()
+    public void Merge_keeps_the_name_computed()
     {
         var w = AirportsWorld();
-        var board = Wall(w);
         var target = CardOf(w, "eham-x");
         var dragged = CardOf(w, "essa-x");
-        var targetCard = Assert.IsType<Card>(board.Find(target.Id));
         var (editor, store) = NewEditor();
 
-        editor.Merge(w.State, board, dragged.Id, target.Id);
+        editor.Merge(w.State, dragged.Id, target.Id);
 
         Assert.Same(target, Assert.Single(w.State.Cards));
         Assert.Null(w.State.FindCard(dragged.Id));
         Assert.Equal([Key("eham-x"), Key("essa-x")], w.State.PackagesOn(target.Id));
-        Assert.Equal(targetCard.Name, target.Name);
-        Assert.Equal(targetCard.ImagePath, target.ImagePath);
-        Assert.Equal(targetCard.Tab, target.Tab);
+        Assert.Null(target.Name);
+        Assert.Null(target.ImagePath);
+        Assert.Equal([Code("EHAM"), Code("ESSA")], target.Codes);
         Assert.Equal(1, store.SaveCount);
-    }
-
-    [Fact]
-    public void A_merge_keeps_a_name_the_user_already_gave_the_target()
-    {
-        var w = AirportsWorld();
-        var board = Wall(w);
-        var target = CardOf(w, "eham-x");
-        target.Name = "Mine";
-        var (editor, _) = NewEditor();
-
-        editor.Merge(w.State, board, CardOf(w, "essa-x").Id, target.Id);
-
-        Assert.Equal("Mine", target.Name);
-    }
-
-    [Fact]
-    public void A_merge_adds_the_dragged_icao_codes_but_never_one_the_target_removed()
-    {
-        var w = AirportsWorld();
-        var board = Wall(w);
-        var target = CardOf(w, "eham-x");
-        var dragged = CardOf(w, "essa-x");
-        target.RemoveCode(Code("ESSA"));
-        dragged.RemoveCode(Code("EHAM"));
-        dragged.AddCode(Code("ESSA"));
-        dragged.RemoveCode(Code("ESGG"));
-        var (editor, _) = NewEditor();
-
-        editor.Merge(w.State, board, dragged.Id, target.Id);
-
-        Assert.Equal([Code("EHAM")], target.Codes);
-        Assert.Equal([Code("ESGG"), Code("ESSA")], target.RemovedCodes);
     }
 
     [Fact]
@@ -121,89 +86,15 @@ public sealed class CardEditorTests
         var b = CardOf(w, "essa-x");
         var (editor, store) = NewEditor();
 
-        Assert.Throws<ArgumentException>(() => editor.Merge(w.State, board, a.Id, a.Id));
-        Assert.Throws<ArgumentException>(() => editor.Merge(w.State, board, a.Id, 99));
-        Assert.Throws<ArgumentException>(() => editor.Merge(w.State, board, 99, a.Id));
+        Assert.Throws<ArgumentException>(() => editor.Merge(w.State, a.Id, a.Id));
+        Assert.Throws<ArgumentException>(() => editor.Merge(w.State, a.Id, 99));
+        Assert.Throws<ArgumentException>(() => editor.Merge(w.State, 99, a.Id));
 
         Assert.Equal(2, w.State.Cards.Count);
         Assert.Equal([Key("eham-x")], w.State.PackagesOn(a.Id));
         Assert.Equal([Key("essa-x")], w.State.PackagesOn(b.Id));
         Assert.Null(a.Name);
         Assert.Equal(0, store.SaveCount);
-    }
-
-    [Fact]
-    public void Moving_to_a_section_lands_on_its_initial_tab_and_drops_the_icao_codes()
-    {
-        var w = NewWorld();
-        w.Add(Scenery("eham-x", ["EHAM"]));
-        w.Place();
-        var card = CardOf(w, "eham-x");
-        var (editor, store) = NewEditor();
-
-        editor.MoveToSection(w.State, w.Input(), card.Id, Category.Aircraft);
-
-        Assert.Equal((Category.Aircraft, CardTab.Other), (card.Section, card.Tab));
-        Assert.Empty(card.Codes);
-        Assert.Equal(1, store.SaveCount);
-    }
-
-    [Fact]
-    public void Merging_a_card_into_itself_or_across_tabs_is_refused_and_changes_nothing()
-    {
-        var w = AirportsWorld();
-        w.Add(Scenery("hills-x", []));
-        var other = w.Group(Category.Scenery, CardTab.Landscapes, "hills-x");
-        var aircraft = w.Group(Category.Aircraft, CardTab.Other);
-        var board = Wall(w);
-        var a = CardOf(w, "eham-x");
-        var (editor, store) = NewEditor();
-
-        Assert.Throws<ArgumentException>(() => editor.Merge(w.State, board, a.Id, a.Id));
-        var tabs = Assert.Throws<InvalidOperationException>(() => editor.Merge(w.State, board, other.Id, a.Id));
-        Assert.Equal("Cards on different tabs are merged by first moving one of them to the other's tab.", tabs.Message);
-        Assert.Throws<InvalidOperationException>(() => editor.Merge(w.State, board, aircraft.Id, a.Id));
-
-        Assert.Equal(4, w.State.Cards.Count);
-        Assert.Equal([Key("hills-x")], w.State.PackagesOn(other.Id));
-        Assert.Equal([Key("eham-x")], w.State.PackagesOn(a.Id));
-        Assert.Null(a.Name);
-        Assert.Null(a.ImagePath);
-        Assert.Equal(0, store.SaveCount);
-    }
-
-    [Fact]
-    public void A_merge_adds_the_dragged_icao_codes_except_those_the_target_removed()
-    {
-        var w = AirportsWorld();
-        var board = Wall(w);
-        var target = CardOf(w, "eham-x");
-        var dragged = CardOf(w, "essa-x");
-        target.RemoveCode(Code("ESSA"));
-        dragged.AddCode(Code("ESGG"));
-        var (editor, _) = NewEditor();
-
-        editor.Merge(w.State, board, dragged.Id, target.Id);
-
-        Assert.Equal([Code("EHAM"), Code("ESGG")], target.Codes);
-        Assert.Equal([Code("ESSA")], target.RemovedCodes);
-    }
-
-    [Fact]
-    public void A_merge_adds_the_dragged_removals_except_icao_codes_the_target_has()
-    {
-        var w = AirportsWorld();
-        var board = Wall(w);
-        var target = CardOf(w, "eham-x");
-        var dragged = CardOf(w, "essa-x");
-        dragged.RemoveCode(Code("EHAM"));
-        dragged.RemoveCode(Code("ESGG"));
-        var (editor, _) = NewEditor();
-
-        editor.Merge(w.State, board, dragged.Id, target.Id);
-
-        Assert.Equal([Code("EHAM"), Code("ESSA")], target.Codes);
-        Assert.Equal([Code("ESGG")], target.RemovedCodes);
     }
 
     [Fact]
@@ -216,7 +107,7 @@ public sealed class CardEditorTests
         var board = Wall(w);
         var target = CardOf(w, "eham-x");
         var (editor, _) = NewEditor();
-        editor.Merge(w.State, board, CardOf(w, "ehrd-x").Id, target.Id);
+        editor.Merge(w.State, CardOf(w, "ehrd-x").Id, target.Id);
 
         w.Add(Scenery("ehrd-y", ["EHRD"]));
         w.Place();
@@ -232,13 +123,13 @@ public sealed class CardEditorTests
         var w = NewWorld();
         w.Add(Scenery("eham-x", ["EHAM"]));
         w.Add(Scenery("pair-x", ["EHAM", "EHGG"]));
-        var target = w.Group(Category.Scenery, CardTab.Airports, "eham-x");
+        var target = w.Group(Category.Scenery, "eham-x");
         target.AddCode(Code("EHAM"));
-        var dragged = w.Group(Category.Scenery, CardTab.Airports, "pair-x");
+        var dragged = w.Group(Category.Scenery, "pair-x");
         dragged.AddCode(Code("EHAM"));
         dragged.AddCode(Code("EHGG"));
         var (editor, _) = NewEditor();
-        editor.Merge(w.State, Wall(w), dragged.Id, target.Id);
+        editor.Merge(w.State, dragged.Id, target.Id);
 
         w.Add(Scenery("pair-y", ["EHAM", "EHGG"]));
         w.Place();
@@ -249,36 +140,18 @@ public sealed class CardEditorTests
     }
 
     [Fact]
-    public void Moving_a_card_out_of_scenery_drops_its_icao_codes_and_removals()
-    {
-        var w = NewWorld();
-        w.Add(Scenery("eham-x", ["EHAM"]));
-        w.Place();
-        var card = CardOf(w, "eham-x");
-        card.RemoveCode(Code("ESSA"));
-        var (editor, store) = NewEditor();
-
-        editor.MoveToSection(w.State, w.Input(), card.Id, Category.Aircraft);
-
-        Assert.Equal((Category.Aircraft, CardTab.Other), (card.Section, card.Tab));
-        Assert.Empty(card.Codes);
-        Assert.Empty(card.RemovedCodes);
-        Assert.Equal(1, store.SaveCount);
-    }
-
-    [Fact]
     public void Moving_a_card_into_scenery_gives_it_the_icao_codes_its_packages_share()
     {
         var w = NewWorld();
         w.Add(Scenery("eham-a", ["EHAM"]));
         w.Add(Scenery("eham-b", ["EHAM"]));
         w.Place();
-        var card = w.Group(Category.Other, CardTab.Other, "eham-a", "eham-b");
+        var card = w.Group(Category.Other, "eham-a", "eham-b");
         var (editor, _) = NewEditor();
 
         editor.MoveToSection(w.State, w.Input(), card.Id, Category.Scenery);
 
-        Assert.Equal((Category.Scenery, CardTab.Airports), (card.Section, card.Tab));
+        Assert.Equal(Category.Scenery, card.Section);
         Assert.Equal([Code("EHAM")], card.Codes);
     }
 
@@ -289,26 +162,26 @@ public sealed class CardEditorTests
         w.Add(Scenery("eham-x", ["EHAM"]));
         w.Add(Scenery("ehrd-x", ["EHRD"]));
         w.Place();
-        var card = w.Group(Category.Other, CardTab.Other, "eham-x", "ehrd-x");
+        var card = w.Group(Category.Other, "eham-x", "ehrd-x");
         var (editor, _) = NewEditor();
 
         editor.MoveToSection(w.State, w.Input(), card.Id, Category.Scenery);
 
         Assert.Equal(Category.Scenery, card.Section);
         Assert.Empty(card.Codes);
-        Assert.NotEqual(CardTab.Airports, card.Tab);
+        Assert.Equal(CardTab.Landscapes, Wall(w).Find(card.Id)!.Tab);
     }
 
     [Fact]
     public void A_card_without_package_summaries_moved_into_scenery_lands_on_landscapes()
     {
         var w = NewWorld();
-        var card = w.Group(Category.Other, CardTab.Other, "ghost");
+        var card = w.Group(Category.Other, "ghost");
         var (editor, _) = NewEditor();
 
         editor.MoveToSection(w.State, w.Input(), card.Id, Category.Scenery);
 
-        Assert.Equal((Category.Scenery, CardTab.Landscapes), (card.Section, card.Tab));
+        Assert.Equal(Category.Scenery, card.Section);
         Assert.Empty(card.Codes);
     }
 
@@ -317,12 +190,10 @@ public sealed class CardEditorTests
     {
         var w = AirportsWorld();
         var card = CardOf(w, "eham-x");
-        card.Tab = CardTab.Landscapes;
         var (editor, store) = NewEditor();
 
         editor.MoveToSection(w.State, w.Input(), card.Id, Category.Scenery);
 
-        Assert.Equal(CardTab.Landscapes, card.Tab);
         Assert.Equal([Code("EHAM")], card.Codes);
         Assert.Equal(0, store.SaveCount);
     }
@@ -340,26 +211,6 @@ public sealed class CardEditorTests
     }
 
     [Fact]
-    public void Split_copies_the_removals_and_takes_no_icao_codes()
-    {
-        var w = NewWorld();
-        w.Add(Scenery("eham-a", ["EHAM"]));
-        w.Add(Scenery("eham-b", ["EHAM"]));
-        var source = w.Group(Category.Scenery, CardTab.Airports, "eham-a", "eham-b");
-        source.AddCode(Code("EHAM"));
-        source.RemoveCode(Code("EHRD"));
-        var (editor, _) = NewEditor();
-
-        var id = editor.Split(w.State, source.Id, Key("eham-b"));
-
-        var created = Assert.IsType<CardRecord>(w.State.FindCard(id));
-        Assert.Empty(created.Codes);
-        Assert.Equal([Code("EHRD")], created.RemovedCodes);
-        Assert.Equal([Code("EHAM")], source.Codes);
-        Assert.Equal([Code("EHRD")], source.RemovedCodes);
-    }
-
-    [Fact]
     public void Split_is_refused_on_the_only_package()
     {
         var w = AirportsWorld();
@@ -373,42 +224,12 @@ public sealed class CardEditorTests
     }
 
     [Fact]
-    public void Moving_to_a_tab_of_another_section_is_refused()
-    {
-        var w = AirportsWorld();
-        var card = CardOf(w, "eham-x");
-        var (editor, store) = NewEditor();
-
-        Assert.Throws<ArgumentException>(() => editor.MoveToTab(w.State, card.Id, CardTab.Aircraft));
-
-        Assert.Equal(CardTab.Airports, card.Tab);
-        Assert.Equal(0, store.SaveCount);
-    }
-
-    [Fact]
-    public void Moving_to_a_valid_tab_stores_it_and_an_invalid_tab_throws()
-    {
-        var w = NewWorld();
-        w.Add(Scenery("eham-x", ["EHAM"]));
-        w.Place();
-        var card = CardOf(w, "eham-x");
-        var (editor, store) = NewEditor();
-
-        editor.MoveToTab(w.State, card.Id, CardTab.Landscapes);
-        Assert.Throws<ArgumentException>(() => editor.MoveToTab(w.State, card.Id, CardTab.Aircraft));
-        Assert.Throws<ArgumentException>(() => editor.MoveToTab(w.State, 99, CardTab.Landscapes));
-
-        Assert.Equal(CardTab.Landscapes, card.Tab);
-        Assert.Equal(1, store.SaveCount);
-    }
-
-    [Fact]
-    public void Split_gives_the_package_a_new_card_on_the_same_tab()
+    public void Split_gives_the_package_a_new_card_in_the_same_section()
     {
         var w = NewWorld();
         w.Add(Scenery("eham-a", ["EHAM"]));
         w.Add(Scenery("eham-b", ["EHAM"]));
-        var source = w.Group(Category.Scenery, CardTab.Landscapes, "eham-a", "eham-b");
+        var source = w.Group(Category.Scenery, "eham-a", "eham-b");
         var (editor, store) = NewEditor();
 
         var id = editor.Split(w.State, source.Id, Key("eham-b"));
@@ -416,7 +237,7 @@ public sealed class CardEditorTests
         var created = Assert.IsType<CardRecord>(w.State.FindCard(id));
         Assert.Equal([Key("eham-b")], w.State.PackagesOn(created.Id));
         Assert.Equal([Key("eham-a")], w.State.PackagesOn(source.Id));
-        Assert.Equal((source.Section, source.Tab), (created.Section, created.Tab));
+        Assert.Equal(source.Section, created.Section);
         Assert.Empty(created.Codes);
         Assert.Equal(1, store.SaveCount);
     }
@@ -472,9 +293,9 @@ public sealed class CardEditorTests
     public void An_ICAO_code_two_cards_hold_is_taken_by_the_oldest_card_whatever_the_list_order()
     {
         var w = TwoSceneryCards();
-        var oldest = w.Group(Category.Scenery, CardTab.Airports, "aa-x");
-        var newer = w.Group(Category.Scenery, CardTab.Airports, "bb-x");
-        var target = w.Group(Category.Scenery, CardTab.Airports, "cc-x");
+        var oldest = w.Group(Category.Scenery, "aa-x");
+        var newer = w.Group(Category.Scenery, "bb-x");
+        var target = w.Group(Category.Scenery, "cc-x");
         oldest.AddCode(Code("EHAM"));
         newer.AddCode(Code("EHAM"));
         w.State.Cards.Reverse();
@@ -488,32 +309,98 @@ public sealed class CardEditorTests
     }
 
     [Fact]
-    public void An_ICAO_code_another_card_only_removed_is_not_taken()
-    {
-        var w = TwoSceneryCards();
-        var other = w.Group(Category.Scenery, CardTab.Airports, "aa-x");
-        var target = w.Group(Category.Scenery, CardTab.Airports, "bb-x");
-        other.AddCode(Code("EHAM"));
-        other.RemoveCode(Code("EHAM"));
-        var (editor, _) = NewEditor();
-
-        var outcome = editor.AddCode(w.State, Wall(w), target.Id, "EHAM");
-
-        Assert.Equal(CodeResult.Added, outcome.Result);
-        Assert.Equal([Code("EHAM")], target.Codes);
-    }
-
-    [Fact]
     public void A_card_outside_Scenery_is_never_the_holder_of_an_ICAO_code()
     {
         var w = TwoSceneryCards();
-        var other = w.Group(Category.Other, CardTab.Other, "aa-x");
+        var other = w.Group(Category.Other, "aa-x");
         other.Codes = [Code("EHAM")];
-        var target = w.Group(Category.Scenery, CardTab.Airports, "bb-x");
+        var target = w.Group(Category.Scenery, "bb-x");
         var (editor, _) = NewEditor();
 
         var outcome = editor.AddCode(w.State, Wall(w), target.Id, "EHAM");
 
         Assert.Equal(CodeResult.Added, outcome.Result);
+    }
+
+    [Fact]
+    public void Merge_takes_cards_on_different_tabs_of_one_section()
+    {
+        var w = AirportsWorld();
+        w.Add(Scenery("hills-x", []));
+        var hills = w.Group(Category.Scenery, "hills-x");
+        var aircraft = w.Group(Category.Aircraft);
+        var eham = CardOf(w, "eham-x");
+        var (editor, store) = NewEditor();
+
+        Assert.Throws<InvalidOperationException>(() => editor.Merge(w.State, aircraft.Id, eham.Id));
+        Assert.Equal(0, store.SaveCount);
+        editor.Merge(w.State, hills.Id, eham.Id);
+
+        Assert.Equal([Key("eham-x"), Key("hills-x")], w.State.PackagesOn(eham.Id));
+        Assert.Equal([Code("EHAM")], eham.Codes);
+    }
+
+    [Fact]
+    public void A_card_moved_out_of_scenery_and_back_keeps_its_codes()
+    {
+        var w = NewWorld();
+        w.Add(Scenery("eham-x", ["EHAM"]));
+        w.Profile("eham-gsx", "EHAM");
+        w.SimManaged(Scenery("asobo-airport-eham", ["EHAM"]));
+        w.Place();
+        var card = CardOf(w, "eham-x");
+        var (editor, _) = NewEditor();
+
+        editor.MoveToSection(w.State, w.Input(), card.Id, Category.Other);
+
+        var away = Assert.IsType<Card>(Wall(w).Find(card.Id));
+        Assert.Empty(away.Codes);
+        Assert.Empty(away.GsxAirports);
+        Assert.Empty(away.BuiltIns);
+        Assert.Empty(Wall(w).CardsAt(Code("EHAM")));
+
+        editor.MoveToSection(w.State, w.Input(), card.Id, Category.Scenery);
+
+        Assert.Equal([Code("EHAM")], Assert.IsType<Card>(Wall(w).Find(card.Id)).Codes);
+    }
+
+    [Theory]
+    [InlineData("EHAM")]
+    [InlineData("EHAM", "EHRD")]
+    public void A_card_moved_back_to_scenery_joins_the_card_that_has_its_codes(params string[] codes)
+    {
+        var w = NewWorld();
+        w.Add(Scenery("eham-old", ["EHAM"]));
+        w.Place();
+        var moved = CardOf(w, "eham-old");
+        var (editor, _) = NewEditor();
+        editor.MoveToSection(w.State, w.Input(), moved.Id, Category.Other);
+        w.Add(Scenery("eham-new", codes));
+        w.Place();
+        var holder = CardOf(w, "eham-new");
+        holder.Name = "Kept";
+
+        editor.MoveToSection(w.State, w.Input(), moved.Id, Category.Scenery);
+
+        Assert.Same(holder, Assert.Single(w.State.Cards));
+        Assert.Equal([Key("eham-new"), Key("eham-old")], w.State.PackagesOn(holder.Id));
+        Assert.Equal("Kept", holder.Name);
+    }
+
+    [Fact]
+    public void A_card_moved_back_with_more_codes_than_any_other_card_stays_its_own()
+    {
+        var w = NewWorld();
+        w.Add(Scenery("pair-x", ["EHAM", "EHRD"]));
+        w.Place();
+        var pair = CardOf(w, "pair-x");
+        var (editor, _) = NewEditor();
+        editor.MoveToSection(w.State, w.Input(), pair.Id, Category.Other);
+        w.Add(Scenery("eham-x", ["EHAM"]));
+        w.Place();
+
+        editor.MoveToSection(w.State, w.Input(), pair.Id, Category.Scenery);
+
+        Assert.Equal(2, w.State.Cards.Count);
     }
 }

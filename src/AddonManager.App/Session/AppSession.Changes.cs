@@ -37,16 +37,13 @@ public sealed partial class AppSession
         => Task.Run(() => Edit([card], (links, board, ids) => links.Editor.AddCode(State, board, ids[0], text)));
 
     public Task<string?> RemoveCodeAsync(CardRef card, AirportCode code)
-        => Task.Run(() => Edit([card], (links, board, ids) => links.Editor.RemoveCode(State, board, ids[0], code)));
+        => Task.Run(() => Edit([card], (links, board, ids) => links.Editor.RemoveCode(State, ids[0], code)));
 
     public Task<string?> SplitAsync(CardRef card, PackageKey package)
         => Task.Run(() => Edit([card], (links, _, ids) => links.Editor.Split(State, ids[0], package)).Message);
 
     public Task<string?> MergeAsync(CardRef dragged, CardRef target)
-        => Task.Run(() => Edit([dragged, target], (links, board, ids) => links.Editor.Merge(State, board, ids[0], ids[1])));
-
-    public Task<string?> MoveToTabAsync(CardRef card, CardTab tab)
-        => Task.Run(() => Edit([card], (links, _, ids) => links.Editor.MoveToTab(State, ids[0], tab)));
+        => Task.Run(() => Edit([dragged, target], (links, board, ids) => links.Editor.Merge(State, ids[0], ids[1])));
 
     public Task<string?> MoveToSectionAsync(CardRef card, Category section)
         => Task.Run(() => Edit([card], (links, _, ids) => links.Editor.MoveToSection(State, Reanalyzed(latestInput!), ids[0], section)));

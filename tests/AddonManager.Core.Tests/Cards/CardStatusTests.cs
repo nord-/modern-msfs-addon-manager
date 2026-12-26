@@ -27,7 +27,7 @@ public sealed class CardStatusTests
         return BoardBuilder.Build(w.State, w.Input(scanComplete));
     }
 
-    private static CardRecord Manual(World w, params string[] names) => w.Group(Category.Scenery, CardTab.Landscapes, names);
+    private static CardRecord Manual(World w, params string[] names) => w.Group(Category.Scenery, names);
 
     private static PackageName Name(string name) => new(name);
 
@@ -182,7 +182,7 @@ public sealed class CardStatusTests
         w.Add(Scenery("bb-demo", ["FEGK", "FEXX"]));
         w.Add(Scenery("aa-demo", ["FEGK", "FEFA"]));
         w.Add(Scenery("cc-other", ["FEGK"]));
-        w.Group(Category.Other, CardTab.Other, "cc-other");
+        w.Group(Category.Other, "cc-other");
 
         var board = Wall(w);
 
@@ -214,9 +214,9 @@ public sealed class CardStatusTests
         w.Add(Aircraft("c152-livery", [("C152_Blue", "C152")]));
         w.Add(Aircraft("c152-mod", [("C152", null)]), "mod");
         w.Add(Aircraft("c152-other", [("C152_Red", "C152")]));
-        w.Group(Category.Aircraft, CardTab.Aircraft, "c152-livery");
-        w.Group(Category.Aircraft, CardTab.Aircraft, "c152-mod");
-        w.Group(Category.Other, CardTab.Other, "c152-other");
+        w.Group(Category.Aircraft, "c152-livery");
+        w.Group(Category.Aircraft, "c152-mod");
+        w.Group(Category.Other, "c152-other");
 
         var board = Wall(w);
 
@@ -313,7 +313,6 @@ public sealed class CardStatusTests
         var record = Assert.Single(w.State.Cards);
         record.Name = "My Schiphol";
         record.AddCode(Code("EHRD"));
-        record.RemoveCode(Code("EHLE"));
 
         w.Without("orbx-eham-1-3");
         w.Add(Scenery("orbx-eham-1-5", ["EHAM"], title: "OrbX EHAM 1.5"));
@@ -324,7 +323,6 @@ public sealed class CardStatusTests
         Assert.Equal(record.Id, card.Id);
         Assert.Equal("My Schiphol", card.Name);
         Assert.Equal([Code("EHAM"), Code("EHRD")], card.Codes);
-        Assert.Equal([Code("EHLE")], card.RemovedCodes);
         Assert.Equal(["orbx-eham-1-3", "orbx-eham-1-5"], card.Packages.Select(p => p.Name.Value));
         Assert.Equal([Presence.NotFound, Presence.Found], card.Packages.Select(p => p.Presence));
         Assert.Equal([Code("EHAM"), Code("EHRD")], card.Packages[0].Codes);
@@ -377,21 +375,4 @@ public sealed class CardStatusTests
         Assert.Equal([new CardWarning(WarningKind.NotFound, Name("x"))], card.Warnings);
     }
 
-    [Fact]
-    public void A_not_found_package_loses_an_icao_code_the_card_removed_later()
-    {
-        var w = NewWorld();
-        w.Add(Scenery("eham-x", ["EHAM", "EHRD"]));
-        var record = Manual(w, "eham-x");
-        Wall(w);
-
-        w.Without("eham-x");
-        Assert.Equal(["EHAM", "EHRD"], BoardBuilder.Build(w.State, w.Input()).Cards.Single().Packages.Single().Codes.Select(c => c.Value));
-        record.RemoveCode(Code("EHRD"));
-        var board = BoardBuilder.Build(w.State, w.Input());
-
-        Assert.Equal([Code("EHAM")], board.Cards.Single().Packages.Single().Codes);
-        Assert.Single(board.CardsAt(Code("EHAM")));
-        Assert.Empty(board.CardsAt(Code("EHRD")));
-    }
 }

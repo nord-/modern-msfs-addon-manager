@@ -170,10 +170,6 @@ public sealed partial class MainViewModel : ObservableObject
     public bool CanDropOnCard(CardViewModel dragged, CardViewModel target)
         => dragged.CanDrag && target.CanDrag && dragged.Ref.Id != target.Ref.Id;
 
-    /// <summary>A tab header of the current section takes a drop of a stored card from another tab.</summary>
-    public bool CanDropOnTab(CardViewModel dragged, TabViewModel tab)
-        => dragged.CanDrag && Tabs.Contains(tab) && tab.Tab != dragged.Tab;
-
     /// <summary>Scenery, Aircraft and Other take a drop of a stored card from another section; Settings never does.</summary>
     public bool CanDropOnSection(CardViewModel dragged, MenuSection section)
         => dragged.CanDrag && CategoryOf(section) is { } category && category != dragged.Section;
@@ -185,11 +181,7 @@ public sealed partial class MainViewModel : ObservableObject
             ("Merge", $"Merge {dragged.Name} into {target.Name}?"),
             () => session.MergeAsync(dragged.Ref, target.Ref));
 
-    /// <summary>Moves the card to another tab of the current section; the wall stays on its tab.</summary>
-    public Task DropOnTabAsync(CardViewModel dragged, TabViewModel tab)
-        => DropAsync(CanDropOnTab(dragged, tab), null, () => session.MoveToTabAsync(dragged.Ref, tab.Tab));
-
-    /// <summary>Moves the card to another section without asking, like a move to a tab (Rickard, 2026-11-15); the wall stays where it is.</summary>
+    /// <summary>Moves the card to another section without asking (Rickard, 2026-11-15); the wall stays where it is.</summary>
     public Task DropOnSectionAsync(CardViewModel dragged, MenuSection section)
         => DropAsync(CanDropOnSection(dragged, section), null, () => session.MoveToSectionAsync(dragged.Ref, CategoryOf(section)!.Value));
 

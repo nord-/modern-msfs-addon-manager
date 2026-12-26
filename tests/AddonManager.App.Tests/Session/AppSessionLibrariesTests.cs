@@ -48,7 +48,7 @@ public sealed class AppSessionLibrariesTests : SessionHarness
     private static string Fingerprint(UserState state)
         => string.Join("\n", state.Packages.OrderBy(p => p.Key.Value, StringComparer.Ordinal)
                 .Select(p => $"{p.Key.Value}|{p.Value.CardId}")
-                .Concat(state.Cards.Select(c => $"card {c.Id}|{c.Section}|{c.Tab}|{c.Name}")));
+                .Concat(state.Cards.Select(c => $"card {c.Id}|{c.Section}|{c.Name}")));
 
     /// <summary>The card the user's data puts a Package on; the memo is left out, since a run may refresh it.</summary>
     private static long? CardIdOf(UserState state, string name) => state.Packages[PackageName(name)].CardId;

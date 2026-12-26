@@ -81,8 +81,6 @@ public interface IAppSession
     /// <summary>Moves the Packages of <paramref name="dragged"/> onto <paramref name="target"/> and removes the emptied card.</summary>
     Task<string?> MergeAsync(CardRef dragged, CardRef target);
 
-    Task<string?> MoveToTabAsync(CardRef card, CardTab tab);
-
     /// <summary>Moves the card to a menu section and that section's initial tab.</summary>
     Task<string?> MoveToSectionAsync(CardRef card, Category section);
 }

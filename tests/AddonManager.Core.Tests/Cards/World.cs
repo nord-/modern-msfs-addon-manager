@@ -32,10 +32,10 @@ internal sealed class World
     /// </summary>
     public bool Place() => Settlement.Apply(State, Input(), Now);
 
-    /// <summary>A card on <paramref name="section"/> and <paramref name="tab"/> holding the named Packages, which must be on no card yet.</summary>
-    public CardRecord Group(Category section, CardTab tab, params string[] names)
+    /// <summary>A card on <paramref name="section"/> holding the named Packages, which must be on no card yet.</summary>
+    public CardRecord Group(Category section, params string[] names)
     {
-        var card = State.NewCard(section, tab, [], Now);
+        var card = State.NewCard(section, [], Now);
         foreach (var name in names)
         {
             State.SetCard(PackageKey.Folder(new PackageName(name)), card.Id);

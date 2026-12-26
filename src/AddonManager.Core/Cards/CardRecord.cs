@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using AddonManager.Core.Content;
 
 namespace AddonManager.Core.Cards;
@@ -16,13 +15,8 @@ public sealed class CardRecord
 
     public Category Section { get; set; }
 
-    public CardTab Tab { get; set; }
-
-    /// <summary>Scenery cards only. Distinct, sorted by <c>Value</c> (ordinal), disjoint from <see cref="RemovedCodes"/>.</summary>
+    /// <summary>ICAO codes, used only while the card is in Scenery. Distinct, sorted by <c>Value</c> (ordinal).</summary>
     public List<AirportCode> Codes { get; set; } = [];
-
-    /// <summary>ICAO codes the user removed from the card; they still match Packages (spec 6.5).</summary>
-    public List<AirportCode> RemovedCodes { get; set; } = [];
 
     /// <summary>The user's name; <c>null</c> lets the board compute one (rule R6).</summary>
     public string? Name { get; set; }
@@ -30,43 +24,25 @@ public sealed class CardRecord
     /// <summary>The user's image; <c>null</c> lets the board take the first thumbnail (rule R6).</summary>
     public string? ImagePath { get; set; }
 
-    /// <summary>The ICAO codes a Package is matched against: <see cref="Codes"/> and <see cref="RemovedCodes"/>, sorted.</summary>
-    [JsonIgnore]
-    public IReadOnlyList<AirportCode> MatchCodes => [.. Codes.Concat(RemovedCodes).Distinct().OrderBy(c => c.Value, StringComparer.Ordinal)];
-
-    /// <summary>Puts <paramref name="code"/> into <see cref="Codes"/> in order and takes it out of <see cref="RemovedCodes"/>.</summary>
+    /// <summary>Puts <paramref name="code"/> into <see cref="Codes"/> in order.</summary>
     public void AddCode(AirportCode code)
     {
-        RemovedCodes.Remove(code);
         if (!Codes.Contains(code))
         {
             Codes.Add(code);
-            Codes.Sort(ByValue);
+            Codes.Sort((a, b) => string.CompareOrdinal(a.Value, b.Value));
         }
     }
 
-    /// <summary>Takes <paramref name="code"/> out of <see cref="Codes"/> and remembers it in <see cref="RemovedCodes"/>.</summary>
-    public void RemoveCode(AirportCode code)
-    {
-        Codes.Remove(code);
-        if (!RemovedCodes.Contains(code))
-        {
-            RemovedCodes.Add(code);
-            RemovedCodes.Sort(ByValue);
-        }
-    }
+    public void RemoveCode(AirportCode code) => Codes.Remove(code);
 
     public CardRecord Clone() => new()
     {
         Id = Id,
         Created = Created,
         Section = Section,
-        Tab = Tab,
         Codes = [.. Codes],
-        RemovedCodes = [.. RemovedCodes],
         Name = Name,
         ImagePath = ImagePath,
     };
-
-    private static int ByValue(AirportCode a, AirportCode b) => string.CompareOrdinal(a.Value, b.Value);
 }

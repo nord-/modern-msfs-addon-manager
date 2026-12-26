@@ -26,7 +26,7 @@ public sealed class CardSwitchTests
         w.Library(@"C:\Sim\Addons");
         w.Add(Scenery("pkg-a", ["EHAM"]));
         w.Add(Scenery("pkg-m", ["EHAM"]));
-        w.Group(Category.Scenery, CardTab.Landscapes, "pkg-a", "pkg-m");
+        w.Group(Category.Scenery, "pkg-a", "pkg-m");
         Wall(w);
 
         w.Without("pkg-m");
@@ -63,7 +63,7 @@ public sealed class CardSwitchTests
         w.Library(@"C:\Sim\Addons");
         w.Add(Scenery("pkg-a", ["EHAM"]));
         w.Add(Scenery("pkg-b", ["EHAM"]));
-        w.Group(Category.Scenery, CardTab.Landscapes, "pkg-a", "pkg-b");
+        w.Group(Category.Scenery, "pkg-a", "pkg-b");
         if (aOn)
         {
             w.Linked("pkg-a");
@@ -151,7 +151,7 @@ public sealed class CardSwitchTests
         var w = new World();
         w.Library(@"C:\Sim\Addons");
         w.Add(Scenery("pkg-a", ["EHAM"]));
-        w.Group(Category.Scenery, CardTab.Landscapes, "pkg-a");
+        w.Group(Category.Scenery, "pkg-a");
         Wall(w);
         w.Without("pkg-a");
         var card = Assert.Single(BoardBuilder.Build(w.State, w.Input()).Cards);

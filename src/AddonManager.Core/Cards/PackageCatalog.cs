@@ -146,7 +146,7 @@ public static class PackageCatalog
             // The section follows the content type at every read; nothing about it is stored (spec 3.2). A Not found Package uses the remembered content type.
             var section = CategoryRules.Final(manifest?.ContentType ?? remembered?.ContentType);
 
-            // What the card makes of the remembered ICAO codes is what it makes of a found Package's own: its manual codes are added, its removed ones dropped.
+            // What the card makes of the remembered ICAO codes is what it makes of a found Package's own: its manual codes are added.
             IReadOnlyList<AirportCode> ownCodes = content is not null ? ownCodesByPath.GetValueOrDefault(PathNormalizer.Normalize(content.Path)) ?? [] : remembered?.Codes ?? [];
             IReadOnlyList<AirportCode> codes = content is not null
                 ? codesByPath.GetValueOrDefault(PathNormalizer.Normalize(content.Path)) ?? []
@@ -177,13 +177,13 @@ public static class PackageCatalog
             };
         }
 
-        /// <summary>The Package's own ICAO codes as its Scenery card shows them: removed ones gone, manual ones added (as <see cref="CardLinks.Overrides"/> does for a found Package).</summary>
+        /// <summary>The Package's own ICAO codes as its Scenery card shows them: the card's added (as <see cref="CardLinks.Overrides"/> does for a found Package).</summary>
         private IReadOnlyList<AirportCode> CardAdjusted(PackageName name, IReadOnlyList<AirportCode> own)
         {
             var card = state.CardOf(PackageKey.Folder(name));
             return card is null || card.Section != Category.Scenery
                 ? own
-                : [.. own.Where(c => !card.RemovedCodes.Contains(c)).Concat(card.Codes).Distinct().OrderBy(c => c.Value, StringComparer.Ordinal)];
+                : [.. own.Concat(card.Codes).Distinct().OrderBy(c => c.Value, StringComparer.Ordinal)];
         }
 
         private IReadOnlyList<AirportRecord> RecordsOf(IEnumerable<AirportCode> codes)

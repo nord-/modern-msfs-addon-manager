@@ -4,14 +4,12 @@ using AddonManager.Core.Packages;
 namespace AddonManager.Core.Cards;
 
 /// <summary>
-/// How one card shows (spec 6.4, 6.5): section, tab, ICAO codes, name and image. A stored card's section, tab, ICAO codes, name and
-/// image are the user's or were fixed when the card was made (rule R6); the board only computes what is still unset.
+/// How one card shows: section, tab, ICAO codes, name and image. The user's name and image win; the board computes the rest.
 /// </summary>
 internal sealed record CardLayout(
     Category Section,
     CardTab Tab,
     IReadOnlyList<AirportCode> Codes,
-    IReadOnlyList<AirportCode> RemovedCodes,
     string? AirportName,
     string Name,
     string? ImagePath)
@@ -20,9 +18,9 @@ internal sealed record CardLayout(
     public static CardLayout Compute(CardRecord? card, IReadOnlyList<PackageSummary> packages, ContentAnalysis analysis, Category provisionalSection)
     {
         var section = card?.Section ?? provisionalSection;
-        var tab = card?.Tab ?? (section == Category.Scenery ? CardTab.Landscapes : CardTab.Other);
-        IReadOnlyList<AirportCode> codes = card is null ? [] : [.. card.Codes];
-        IReadOnlyList<AirportCode> removed = card is null ? [] : [.. card.RemovedCodes];
+        // Codes are kept on a card moved out of Scenery but used only there, so nothing downstream checks the section.
+        IReadOnlyList<AirportCode> codes = card is null || section != Category.Scenery ? [] : [.. card.Codes];
+        var tab = CardTabs.For(section, codes.Count);
 
         // The analysis knows only present content; a Package that is now Not found still carries the names it was last seen with.
         var airportName = codes.Count == 1
@@ -40,7 +38,7 @@ internal sealed record CardLayout(
             ?? AircraftName(section, sources, analysis)
             ?? (sources.Count > 0 ? sources[0].DisplayName : ProfileName(codes, packages));
         var image = card?.ImagePath ?? sources.FirstOrDefault(p => p.ThumbnailPath is not null)?.ThumbnailPath;
-        return new CardLayout(section, tab, codes, removed, airportName, name, image);
+        return new CardLayout(section, tab, codes, airportName, name, image);
     }
 
     /// <summary>The display name of a Sim-managed Package: its manifest title, else its folder name.</summary>

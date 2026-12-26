@@ -73,8 +73,8 @@ internal static class StatusCommand
         }
         output.WriteLine();
 
-        var discovery = LibraryScanner.Discover(libraries);
-        var index = new PackageIndex(discovery.Packages, libraries, discovery.Unreachable);
+        var discovery = LibraryScanner.Discover(libraries, paths.OfficialPath is null ? [paths.CommunityPath] : [paths.CommunityPath, paths.OfficialPath]);
+        var index = new PackageIndex(discovery.Packages, discovery.Libraries, discovery.Unreachable);
         var classified = CommunityClassifier.Classify(entries, index);
 
         output.WriteLine($"Packages in Libraries: {discovery.Packages.Count}");

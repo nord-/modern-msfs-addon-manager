@@ -194,7 +194,7 @@ public class ChangeApplierTests
 
     [Fact]
     public void The_sim_refusal_text_is_the_one_the_user_sees()
-        => Assert.Equal("Close MSFS to change add-ons", new SimRunningException().Message);
+        => Assert.Equal("MSFS is running. Close it to change add-ons.", new SimRunningException().Message);
 
     [Fact]
     public void RemoveBrokenLink_removes_only_a_broken_entry()

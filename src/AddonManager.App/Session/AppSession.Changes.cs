@@ -18,12 +18,12 @@ public sealed partial class AppSession
             return null;
 
         var plan = CardSwitch.Toggle(found);
-        return plan.Choices.Count == 0 ? null : links.Applier.SetChoices(latestDiscovery!.Index, plan.Choices);
+        return plan.Choices.Count == 0 ? null : links.Applier.SetChoices(latestInput!.Index, plan.Choices);
     }));
 
     public Task<string?> RemoveAsync(CardRef card, PackageKey package) => Task.Run(() => Change(links =>
     {
-        links.Remover.Remove(State, BuildBoard(latestInput!), latestDiscovery!.Index, package);
+        links.Remover.Remove(State, BuildBoard(latestInput!), latestInput!.Index, package);
         return null;
     }));
 
@@ -63,7 +63,7 @@ public sealed partial class AppSession
         lock (gate)
         {
             // A change that arrives while a run is in progress or after a failed start does nothing (the wall is not Ready).
-            if (disposed || !IsReady || services?.Links is not { } links || latestDiscovery is null || latestInput is null)
+            if (disposed || !IsReady || services?.Links is not { } links || latestInput is null)
                 return (default, notRunMessage);
 
             ApplyResult? result;

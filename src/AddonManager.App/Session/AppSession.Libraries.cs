@@ -1,3 +1,6 @@
+using AddonManager.Core.Cards;
+using AddonManager.Core.Community;
+using AddonManager.Core.Linking;
 using AddonManager.Core.Packages;
 using AddonManager.Core.State;
 using AddonManager.Infrastructure;
@@ -27,6 +30,8 @@ public sealed partial class AppSession
     {
         if (disposed || !IsReady)
             return null;
+        if (IsSimRunning)
+            return SimRunningException.Text;
         // A folder that is already listed is ignored even when its drive or share is down, so the readability check is not made for it.
         if (Current.Libraries.Any(l => PathNormalizer.AreEqual(l.Path, path)))
             return null;
@@ -34,19 +39,37 @@ public sealed partial class AppSession
         if (LibraryRefusal(path) is { } refusal)
             return refusal;
 
-        return EditLibraries(editor => editor.Add(State, path));
+        return AddAndScan(path);
     });
 
-    public Task<string?> RemoveLibraryAsync(string path)
-        => Task.Run(() => disposed ? null : EditLibraries(editor => editor.Remove(State, path)));
+    public Task<string?> RemoveLibraryAsync(string path) => Task.Run(() => Remove(path));
+
+    public IReadOnlyList<LinkedFolder> LinkedFolders(IReadOnlyList<string> libraries)
+    {
+        if (Paths is not { } paths)
+            return [];
+
+        try
+        {
+            // A folder that overlaps the sim is skipped by the scan (rule 16), so adding it would only hide the row.
+            string[] sim = paths.OfficialPath is { } official ? [paths.CommunityPath, official] : [paths.CommunityPath];
+            // Nor does such a Library hide what lies in it: the scan shows none of it.
+            string[] counted = [.. libraries.Where(l => !LibraryRoots.OverlapsSim(l, sim))];
+            return [.. Core.Community.LinkedFolders.Of(services!.ReadCommunity(), counted)
+                .Where(row => !LibraryRoots.OverlapsSim(row.Folder, sim))];
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
 
     /// <summary>
-    /// Saves a change of the Library list and requests a run, which does the rest at its discovery and completion and shows Scanning until
-    /// then. Only the list edit and the save run under the lock; a failed save restores the list as it was and starts no run.
+    /// Saves the new Library and requests a run, which does the rest at its discovery and completion and shows Scanning until then. Only the
+    /// list edit and the save run under the lock; a failed save restores the list as it was and starts no run.
     /// </summary>
-    private string? EditLibraries(Action<LibraryEditor> edit)
+    private string? AddAndScan(string path)
     {
-        bool changed;
         lock (gate)
         {
             if (disposed || !IsReady)
@@ -56,7 +79,7 @@ public sealed partial class AppSession
             var before = state.Libraries.ToList();
             try
             {
-                edit(services!.Links!.Libraries);
+                services!.Links!.Libraries.Add(state, path);
             }
             catch (UserDataException e)
             {
@@ -64,14 +87,63 @@ public sealed partial class AppSession
                 return e.Message;
             }
 
-            changed = !LibraryRoots.SameList(before, state.Libraries);
-            if (changed)
-                librariesView = [.. state.Libraries];
+            if (LibraryRoots.SameList(before, state.Libraries))
+                return null;
+            librariesView = [.. state.Libraries];
         }
 
         // The run's Scanning view carries the new list.
-        if (changed)
-            _ = RunAsync(false);
+        _ = RunAsync(false);
+        return null;
+    }
+
+    /// <summary>
+    /// Saves the list without the Library and rebuilds the wall from the latest scan, without a new one (spec 3.1): the list, the settled
+    /// cards and the forgotten Packages are one transaction, and nothing changes when it fails.
+    /// </summary>
+    private string? Remove(string path)
+    {
+        SessionView? raise;
+        lock (gate)
+        {
+            if (disposed || !IsReady || latestInput is null)
+                return null;
+            if (IsSimRunning)
+                return SimRunningException.Text;
+
+            var state = State;
+            var before = state.Libraries.ToList();
+            // The settle forgets the Library's Packages in memory before the last save, so a failure has to bring them back.
+            var (packages, profiles, cards, nextCardId) = (state.Packages.ToList(), state.Profiles.ToList(), state.Cards.ToList(), state.NextCardId);
+            BoardInput next;
+            try
+            {
+                // Opened first, so a locked file refuses before the state changes; the list's own save joins it.
+                using var scope = services!.Store.BeginChange();
+                services.Links!.Libraries.Remove(state, path);
+                if (LibraryRoots.SameList(before, state.Libraries))
+                    return null;
+                next = latestInput.WithLibraries([.. state.Libraries]);
+                Settlement.Apply(state, Reanalyzed(next), DateTimeOffset.UtcNow);
+                services.Store.Save(state);
+            }
+            catch (UserDataException e)
+            {
+                state.Libraries = before;
+                state.Packages = new(packages);
+                state.Profiles = new(profiles);
+                state.Cards = cards;
+                state.NextCardId = nextCardId;
+                return e.Message;
+            }
+
+            unsaved = false;
+            latestInput = next;
+            librariesView = [.. state.Libraries];
+            raise = Publish(view with { Board = BuildBoard(next) });
+        }
+
+        Raise(raise);
         return null;
     }
 

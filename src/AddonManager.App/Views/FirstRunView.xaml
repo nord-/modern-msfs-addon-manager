@@ -9,12 +9,10 @@
     </UserControl.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel MaxWidth="760" Margin="24" HorizontalAlignment="Left">
-            <TextBlock Text="Welcome" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,16" />
-
             <StackPanel Visibility="{Binding NeedsPackagesRoot, Converter={StaticResource BoolToVisibility}}">
                 <TextBlock TextWrapping="Wrap" Margin="0,0,0,8"
-                           Text="No MSFS 2020 install was found. Pick the folder that holds Community and Official (the Packages folder)." />
-                <ui:Button Content="Pick Packages folder…" Command="{Binding PickPackagesRootCommand}" />
+                           Text="MSFS wasn't found. Pick the folder that holds Community." />
+                <ui:Button Content="Pick folder…" Command="{Binding PickPackagesRootCommand}" />
                 <TextBlock Text="{Binding RootRefusal}" Foreground="#FFB000" TextWrapping="Wrap" Margin="0,8,0,0"
                            Visibility="{Binding RootRefusal, Converter={StaticResource Present}}" />
             </StackPanel>
@@ -31,14 +29,20 @@
                     </Style>
                 </StackPanel.Style>
 
-                <local:LibrarySection Title="Libraries" Folders="{Binding Libraries}" AddCommand="{Binding AddCommand}" RemoveCommand="{Binding RemoveCommand}" />
+                <TextBlock Text="Where do you keep your add-ons?" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,8" />
+                <TextBlock TextWrapping="Wrap" Margin="0,0,0,8"
+                           Text="Add the folders that hold your add-ons. The app finds airports, scenery and aircraft by itself." />
+
+                <local:LibrarySection Folders="{Binding Libraries}" AddCommand="{Binding AddCommand}" RemoveCommand="{Binding RemoveCommand}" />
 
                 <TextBlock Text="{Binding LibraryRefusal}" Foreground="#FFB000" TextWrapping="Wrap" Margin="0,0,0,8"
                            Visibility="{Binding LibraryRefusal, Converter={StaticResource Present}}" />
 
+                <local:LinkedFoldersSection />
+
                 <TextBlock Text="{Binding StartError}" Foreground="#E5484D" TextWrapping="Wrap" Margin="0,0,0,8"
                            Visibility="{Binding StartError, Converter={StaticResource Present}}" />
-                <ui:Button Content="Start" Appearance="Primary" Command="{Binding StartCommand}" />
+                <ui:Button Content="Done" Appearance="Primary" Command="{Binding DoneCommand}" />
             </StackPanel>
         </StackPanel>
     </ScrollViewer>

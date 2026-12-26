@@ -21,6 +21,7 @@ public abstract class SessionHarness : IDisposable
     {
         private int beginCalls;
         private Exception? failNextSaveSlot;
+        private int savesToSkip;
 
         /// <summary>The 1-based <c>BeginChange</c> call that throws, once; 0 means none.</summary>
         public int FailBeginCall { get; set; }
@@ -29,7 +30,7 @@ public abstract class SessionHarness : IDisposable
 
         public void Save(UserState state)
         {
-            if (Interlocked.Exchange(ref failNextSaveSlot, null) is { } failure)
+            if (savesToSkip-- <= 0 && Interlocked.Exchange(ref failNextSaveSlot, null) is { } failure)
                 throw failure;
             inner.Save(state);
         }
@@ -37,7 +38,11 @@ public abstract class SessionHarness : IDisposable
         /// <summary>How many times <c>BeginChange</c> was called.</summary>
         public int BeginCalls => Volatile.Read(ref beginCalls);
 
-        public void ArmSaveFailure(Exception failure) => failNextSaveSlot = failure;
+        public void ArmSaveFailure(Exception failure, int skip = 0)
+        {
+            savesToSkip = skip;
+            failNextSaveSlot = failure;
+        }
 
         public IDisposable BeginChange()
         {

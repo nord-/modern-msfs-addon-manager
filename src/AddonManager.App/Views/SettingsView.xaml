@@ -8,15 +8,15 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="24" MaxWidth="760" HorizontalAlignment="Left">
             <TextBlock Text="Libraries" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8" />
-            <local:LibrarySection Title="Libraries" Folders="{Binding Libraries}" AddCommand="{Binding AddCommand}" RemoveCommand="{Binding RemoveCommand}" />
+            <local:LibrarySection Folders="{Binding Libraries}" AddCommand="{Binding AddCommand}" RemoveCommand="{Binding RemoveCommand}" />
 
             <TextBlock Text="{Binding Message}" Foreground="#FFB000" TextWrapping="Wrap" Margin="0,0,0,8"
                        Visibility="{Binding Message, Converter={StaticResource Present}}" />
 
-            <TextBlock Text="Packages folder" FontSize="16" FontWeight="SemiBold" />
-            <TextBlock Text="{Binding PackagesRoot}" Margin="0,4,0,16" TextWrapping="Wrap" />
+            <local:LinkedFoldersSection />
 
-            <TextBlock Text="Database" FontSize="16" FontWeight="SemiBold" />
+            <TextBlock Text="About" FontSize="16" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding Version, Mode=OneWay}" Margin="0,4,0,0" />
             <TextBlock Text="{Binding DatabaseFile}" Margin="0,4,0,16" TextWrapping="Wrap" />
         </StackPanel>
     </ScrollViewer>

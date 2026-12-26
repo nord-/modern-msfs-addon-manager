@@ -1,5 +1,6 @@
 using AddonManager.App.Session;
 using AddonManager.App.ViewModels;
+using AddonManager.Core.Community;
 using AddonManager.Core.Packages;
 using AddonManager.Sim2020;
 using static AddonManager.App.Tests.ViewModels.Boards;
@@ -32,8 +33,6 @@ public sealed class SettingsViewModelTests
         var vm = Create();
 
         Assert.Equal([@"D:\Both", @"D:\Scenery"], vm.Libraries);
-        Assert.Equal(@"D:\Packages", vm.PackagesRoot);
-        Assert.Equal(@"C:\Data\userdata.db", vm.DatabaseFile);
     }
 
     [Fact]
@@ -129,5 +128,53 @@ public sealed class SettingsViewModelTests
         queue.Dequeue()();
 
         Assert.Equal([@"D:\B"], vm.Libraries);
+    }
+
+    [Fact]
+    public async Task Add_of_a_linked_folder_passes_that_folder_to_the_session()
+    {
+        var vm = Create();
+
+        await vm.AddLinkedCommand.ExecuteAsync(@"D:\Neo");
+
+        Assert.Equal([@"D:\Neo"], session.LibrariesAdded);
+    }
+
+    [Fact]
+    public void Linked_folders_are_recomputed_when_the_libraries_change()
+    {
+        session.Current = Ready([new LibraryRoot(@"D:\A")]);
+        var vm = Create();
+        Assert.Empty(vm.LinkedFolders);
+        session.Linked = [new LinkedFolder(@"D:\Neo", 4)];
+
+        Show(Ready([new LibraryRoot(@"D:\B")]));
+
+        Assert.Equal([@"D:\Neo · 4 add-ons"], vm.LinkedFolders.Select(r => r.Text));
+        Assert.Equal([@"D:\B"], session.LinkedAskedWith[^1]);
+    }
+
+    [Fact]
+    public void Linked_folders_are_read_once_the_packages_root_is_known()
+    {
+        var libraries = new LibraryRoot[] { new(@"D:\A") };
+        session.Current = Ready(libraries);
+        var vm = Create();
+        session.Linked = [new LinkedFolder(@"D:\Neo", 1)];
+        session.Paths = new SimPaths(null, @"D:\Packages", @"D:\Packages\Community", null);
+
+        Show(Ready(libraries));
+
+        Assert.Single(vm.LinkedFolders);
+    }
+
+    [Fact]
+    public void About_shows_the_version_and_the_database_file()
+    {
+        var vm = Create();
+
+        Assert.NotEmpty(vm.Version);
+        Assert.DoesNotContain("+", vm.Version);
+        Assert.Equal(@"C:\Data\userdata.db", vm.DatabaseFile);
     }
 }

@@ -1,20 +1,21 @@
 using AddonManager.App.Session;
 using AddonManager.Core.Cards;
 using AddonManager.Core.Content;
+using AddonManager.Core.Linking;
 using AddonManager.Core.Packages;
 using AddonManager.Core.State;
 using AddonManager.Infrastructure;
 
 namespace AddonManager.App.Tests.Session;
 
-/// <summary>Add and Remove of Libraries in the session (plan 5d): the list is saved at once, and the run that follows does the rest.</summary>
+/// <summary>Add and Remove of Libraries in the session (spec 3.1): Add saves the list and scans; Remove saves it and rebuilds the wall without a scan.</summary>
 public sealed class AppSessionLibrariesTests : SessionHarness
 {
 
     private static LibraryRoot Section(string path) => new(path);
 
     /// <summary>
-    /// Creates a Package whose content type maps to Other by default, so it belongs to the Other section these Libraries are registered for:
+    /// Creates a Package whose content type maps to Other by default, so it gets a card in the Other section:
     /// a Package's section is the mapping of its content type alone (rework spec 3.2), and <c>SCENERY</c> would make it Scenery.
     /// </summary>
     private string AddPackage(string name, string library = "Lib", string contentType = "MISC")
@@ -145,10 +146,7 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         Assert.Equal(0, RunsSince(start));
         Assert.Single(session.Current.Libraries);
 
-        Assert.Null(await RunAfterAsync(session, () => session.AddLibraryAsync(lib.ToUpperInvariant() + @"\")));
-
-        var library = Assert.Single(Reload().Libraries);
-        Assert.Single(session.Current.Libraries);
+        Assert.Single(Reload().Libraries);
     }
 
     [Fact]
@@ -176,21 +174,160 @@ public sealed class AppSessionLibrariesTests : SessionHarness
     }
 
     [Fact]
-    public async Task Remove_of_a_not_found_library_repoints_a_link_to_a_copy_in_another_registered_library()
+    public async Task Remove_saves_the_list_and_drops_the_librarys_packages_from_the_board_without_a_scan()
     {
         var lib = machine.AddLibrary();
         var lib2 = machine.AddLibrary("Lib2");
-        AddPackage("d");
-        AddPackage("d", "Lib2");
-        machine.Link("d");
+        AddPackage("a");
+        AddPackage("b", "Lib2");
+        machine.Link("a");
         var session = await ReadyAsync(NewSession(), Section(lib), Section(lib2));
-        AssertLinkedTo("d", "Lib");
-        Directory.Move(lib, lib + "_away");
+        Assert.True(Pack(session.Current, "a").On);
+        var start = Views().Count;
 
-        Assert.Null(await RunAfterAsync(session, () => session.RemoveLibraryAsync(lib)));
+        Assert.Null(await Bounded(session.RemoveLibraryAsync(lib)));
 
-        AssertLinkedTo("d", "Lib2");
-        Assert.True(Pack(session.Current, "d").On);
+        Assert.Equal(SessionPhase.Ready, session.Current.Phase);
+        Assert.Equal(0, RunsSince(start));
+        Assert.Null(session.Current.Board!.CardOf(Pkg("a")));
+        Assert.NotNull(session.Current.Board.CardOf(Pkg("b")));
+        var saved = Reload();
+        Assert.True(Holds(saved.Libraries, lib2));
+        Assert.DoesNotContain(PackageName("a"), saved.Packages.Keys);
+        AssertLinkedTo("a", "Lib");
+    }
+
+    [Fact]
+    public async Task After_remove_the_link_shows_under_linked_from_other_folders()
+    {
+        var lib = machine.AddLibrary();
+        var lib2 = machine.AddLibrary("Lib2");
+        AddPackage("a");
+        machine.Link("a");
+        var session = await ReadyAsync(NewSession(), Section(lib), Section(lib2));
+        Assert.Empty(session.LinkedFolders(Paths(session.State)));
+
+        Assert.Null(await Bounded(session.RemoveLibraryAsync(lib)));
+
+        var row = Assert.Single(session.LinkedFolders(Paths(session.State)));
+        Assert.True(PathNormalizer.AreEqual(lib, row.Folder));
+        Assert.Equal(1, row.Count);
+    }
+
+    [Fact]
+    public async Task Remove_gives_way_to_the_copy_in_the_other_library_without_a_scan()
+    {
+        var lib = machine.AddLibrary();
+        var lib2 = machine.AddLibrary("Lib2");
+        AddPackage("dup");
+        AddPackage("dup", "Lib2");
+        machine.Link("dup");
+        var session = await ReadyAsync(NewSession(), Section(lib), Section(lib2));
+        var start = Views().Count;
+
+        Assert.Null(await Bounded(session.RemoveLibraryAsync(lib)));
+
+        Assert.Equal(0, RunsSince(start));
+        var dup = Pack(session.Current, "dup");
+        Assert.True(PathNormalizer.IsUnder(dup.Path, lib2));
+        Assert.False(dup.On);
+        AssertLinkedTo("dup", "Lib");
+    }
+
+    [Fact]
+    public async Task Remove_of_an_inner_library_held_by_an_outer_one_forgets_nothing()
+    {
+        var lib = machine.AddLibrary();
+        var inner = machine.AddLibrary(@"Lib\Inner");
+        AddPackage("e", @"Lib\Inner");
+        var session = await ReadyAsync(NewSession(), Section(lib), Section(inner));
+        var before = Fingerprint(Reload());
+
+        Assert.Null(await Bounded(session.RemoveLibraryAsync(inner)));
+
+        Assert.Equal(before, Fingerprint(Reload()));
+        Assert.True(PathNormalizer.AreEqual(lib, Pack(session.Current, "e").Library!.Path));
+    }
+
+    [Fact]
+    public async Task A_folder_that_holds_community_is_not_offered_under_linked_from_other_folders()
+    {
+        var lib = machine.AddLibrary();
+        AddPackage("mine", "Packages");
+        machine.Link("mine", "Packages");
+        var session = await ReadyAsync(NewSession(), Section(lib));
+
+        Assert.Empty(session.LinkedFolders(Paths(session.State)));
+    }
+
+    [Fact]
+    public async Task A_library_the_scan_skips_holds_no_package_and_hides_no_linked_folder()
+    {
+        var lib = machine.AddLibrary();
+        machine.AddLibrary("Elsewhere");
+        AddPackage("a");
+        AddPackage("b", "Elsewhere");
+        machine.Link("a");
+        machine.Link("b", "Elsewhere");
+        var session = await ReadyAsync(NewSession(), Section(lib));
+
+        // The machine's root holds the Packages folder, so it is skipped.
+        Assert.Null(await RunAfterAsync(session, () => session.AddLibraryAsync(machine.Root)));
+
+        var row = Assert.Single(session.LinkedFolders(Paths(session.State)));
+        Assert.True(PathNormalizer.AreEqual(Path.Combine(machine.Root, "Elsewhere"), row.Folder));
+
+        Assert.Null(await Bounded(session.RemoveLibraryAsync(lib)));
+
+        Assert.Null(session.Current.Board!.CardOf(Pkg("a")));
+        await Bounded(session.RescanAsync(false));
+        Assert.Null(session.Current.Board!.CardOf(Pkg("a")));
+    }
+
+    [Fact]
+    public async Task Add_and_remove_are_refused_while_the_sim_runs()
+    {
+        var sim = new ToggleSim();
+        var lib = machine.AddLibrary();
+        var lib2 = machine.AddLibrary("Lib2");
+        AddPackage("a");
+        var session = await ReadyAsync(NewSession(sim: sim), Section(lib));
+        sim.Running = true;
+        var start = Views().Count;
+
+        Assert.Equal(SimRunningException.Text, await Bounded(session.AddLibraryAsync(lib2)));
+        Assert.Equal(SimRunningException.Text, await Bounded(session.RemoveLibraryAsync(lib)));
+
+        Assert.True(Holds(Reload().Libraries, lib));
+        Assert.Equal(0, RunsSince(start));
+        Assert.NotNull(session.Current.Board!.CardOf(Pkg("a")));
+    }
+
+    // failsAt: 0 the change scope, 1 the list's own save, 2 the save of the settled cards.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task A_remove_that_cannot_be_saved_keeps_the_list_the_cards_and_the_board(int failsAt)
+    {
+        var lib = machine.AddLibrary();
+        var lib2 = machine.AddLibrary("Lib2");
+        AddPackage("a");
+        var session = await ReadyAsync(NewSession(flakyStore: true), Section(lib), Section(lib2));
+        var before = Fingerprint(Reload());
+        var board = session.Current.Board;
+        if (failsAt > 0)
+            store!.ArmSaveFailure(new UserDataException("The disk said no.", machine.DatabaseFile), skip: failsAt - 1);
+        else
+            store!.FailBeginCall = store.BeginCalls + 1;
+
+        var message = await Bounded(session.RemoveLibraryAsync(lib));
+
+        Assert.NotNull(message);
+        Assert.True(Holds(session.State.Libraries, lib, lib2));
+        Assert.Equal(before, Fingerprint(session.State));
+        Assert.Equal(before, Fingerprint(Reload()));
+        Assert.Same(board, session.Current.Board);
     }
 
     [Fact]
@@ -212,31 +349,6 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         Assert.True(PathNormalizer.AreEqual(Path.Combine(machine.Root, "Lib2"), b.Library?.Path ?? ""));
         Assert.Null(session.Current.Board!.CardOf(Pkg("a")));
         AssertLinkedTo("a", "Lib");
-    }
-
-    [Fact]
-    public async Task Remove_of_the_folder_holding_the_active_copy_of_a_duplicate_copy_gives_way_to_the_other_copy_and_keeps_the_links()
-    {
-        var lib = machine.AddLibrary();
-        var lib2 = machine.AddLibrary("Lib2");
-        foreach (var name in new[] { "d1", "d2" })
-        {
-            AddPackage(name);
-            AddPackage(name, "Lib2");
-            machine.Link(name, "Lib2");
-        }
-
-        var session = await ReadyAsync(NewSession(), Section(lib), Section(lib2));
-        Assert.Null(await Bounded(session.SwitchCardAsync(CardRef.Of(CardOf(session.Current, "d1")))));
-        Assert.False(Pack(session.Current, "d1").On);
-        Assert.Null(LinkTarget("d1"));
-
-        Assert.Null(await RunAfterAsync(session, () => session.RemoveLibraryAsync(lib2)));
-
-        var d1 = Pack(session.Current, "d1");
-        Assert.True(PathNormalizer.IsUnder(d1.Path, lib));
-        Assert.Equal(LockReason.None, d1.Lock);
-        AssertLinkedTo("d2", "Lib2");
     }
 
     [Fact]
@@ -299,34 +411,7 @@ public sealed class AppSessionLibrariesTests : SessionHarness
 
         Assert.True(Holds(Reload().Libraries, lib2));
         Assert.Equal(SessionPhase.Ready, session.Current.Phase);
-        Assert.Equal(1, RunsSince(start));
-    }
-
-    [Fact]
-    public async Task Add_and_remove_work_while_the_sim_runs_and_the_broken_link_waits_for_a_scan_after_it()
-    {
-        var sim = new ToggleSim();
-        var lib = machine.AddLibrary();
-        var lib2 = machine.AddLibrary("Lib2");
-        AddPackage("a");
-        machine.Link("a");
-        var session = await ReadyAsync(NewSession(sim: sim), Section(lib));
-        sim.Running = true;
-        machine.MovePackage("a", "Lib", "Lib2");
-
-        Assert.Null(await RunAfterAsync(session, () => session.AddLibraryAsync(lib2)));
-
-        Assert.True(Holds(Reload().Libraries, lib, lib2));
-        Assert.Null(session.Current.Error);
-        AssertLinkedTo("a", "Lib");
-
-        sim.Running = false;
-        await Bounded(session.RescanAsync(false));
-        AssertLinkedTo("a", "Lib2");
-
-        sim.Running = true;
-        Assert.Null(await RunAfterAsync(session, () => session.RemoveLibraryAsync(lib2)));
-        Assert.True(Holds(Reload().Libraries, lib));
+        Assert.Equal(0, RunsSince(start));
     }
 
     [Fact]

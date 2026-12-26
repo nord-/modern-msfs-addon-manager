@@ -18,4 +18,17 @@ public class LibraryRootTests
         Assert.False(LibraryRoots.SameList(list, [list[0]]));
         Assert.True(LibraryRoots.SameList(list, [new(@"c:\a\"), new(@"C:\b")]));
     }
+
+    [Theory]
+    [InlineData(@"C:\P\Community", true)]          // is
+    [InlineData(@"C:\P", true)]                    // holds
+    [InlineData(@"C:\", true)]                     // holds
+    [InlineData(@"C:\P\Community\x", true)]        // lies inside
+    [InlineData(@"C:\P\Official\Steam", true)]     // is Official
+    [InlineData(@"C:\P\Official", true)]           // holds Official
+    [InlineData(@"C:\P\Official\Steam\x", true)]   // lies inside Official
+    [InlineData(@"C:\P\Other", false)]
+    [InlineData(@"C:\Sim\Addons", false)]
+    public void OverlapsSim_is_true_for_community_official_and_what_holds_them(string folder, bool expected)
+        => Assert.Equal(expected, LibraryRoots.OverlapsSim(folder, [@"C:\P\Community", @"C:\P\Official\Steam"]));
 }

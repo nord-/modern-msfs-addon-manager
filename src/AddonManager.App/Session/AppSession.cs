@@ -24,7 +24,6 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
     private AppServices? services;
     private SessionView view = new(SessionPhase.Starting, null, null, null);
     private string? pickedRoot;
-    private DiscoveryOutcome? latestDiscovery;
     private BoardInput? latestInput;
     private string? repairError;
     private Task? run;
@@ -303,8 +302,6 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
             run = null;
             var state = State;
             var input = latestInput = outcome.ToBoardInput();
-            // With the input: card changes link with the index of the run their board comes from, not of a later run that failed.
-            latestDiscovery = outcome.Discovery;
             SaveStep(() => Settlement.Apply(state, Reanalyzed(input), DateTimeOffset.UtcNow));
             // The repair error comes from the run's discovery.
             raise = Publish(new SessionView(SessionPhase.Ready, BuildBoard(input), null, repairError));

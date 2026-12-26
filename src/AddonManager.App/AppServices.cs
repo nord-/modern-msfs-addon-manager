@@ -69,7 +69,7 @@ public sealed class AppServices : IDisposable
 
     internal void UseSim(SimPaths paths, string gsxFolder, IPackageContentReader reader)
     {
-        var scans = new ScanService(reader, WrapCache(new SqliteScanCache(Database)), paths.CommunityPath, new OfficialPackages(paths.OfficialPath), gsxFolder);
+        var scans = new ScanService(reader, WrapCache(new SqliteScanCache(Database)), paths.CommunityPath, new OfficialPackages(paths.OfficialPath), gsxFolder, paths.OfficialPath);
         Scans?.Dispose();
         Paths = paths;
         Scans = scans;

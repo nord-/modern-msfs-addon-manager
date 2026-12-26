@@ -11,7 +11,7 @@ namespace AddonManager.Infrastructure;
 /// Runs discovery and the content scan as one operation (spec 7.2-7.3). At most one run is in progress; a call that arrives meanwhile
 /// joins it. Never saves <see cref="UserState"/> and never touches Community.
 /// </summary>
-public sealed class ScanService(IPackageContentReader reader, IScanCache cache, string communityPath, ISimManagedPackages simManaged, string? gsxFolder = null) : IDisposable
+public sealed class ScanService(IPackageContentReader reader, IScanCache cache, string communityPath, ISimManagedPackages simManaged, string? gsxFolder = null, string? officialPath = null) : IDisposable
 {
     private sealed record Request(bool Full, IReadOnlyList<LibraryRoot> Libraries, ScanCallbacks Callbacks)
     {
@@ -116,8 +116,8 @@ public sealed class ScanService(IPackageContentReader reader, IScanCache cache, 
         var cached = cache.LoadAll();
         cancellationToken.ThrowIfCancellationRequested();
 
-        var discovered = LibraryScanner.Discover(libraries);
-        var index = new PackageIndex(discovered.Packages, libraries, discovered.Unreachable, discovered.Inaccessible);
+        var discovered = LibraryScanner.Discover(libraries, officialPath is null ? [communityPath] : [communityPath, officialPath]);
+        var index = new PackageIndex(discovered.Packages, discovered.Libraries, discovered.Unreachable, discovered.Inaccessible);
         var community = CommunityClassifier.Classify(new CommunityReader(communityPath).Read(), index);
         var targets = ScanTargetCollector.Collect(community, communityPath, index, simManaged);
         var discovery = new DiscoveryOutcome(

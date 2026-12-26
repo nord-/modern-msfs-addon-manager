@@ -106,6 +106,8 @@ internal sealed class FakeSession : IAppSession
     /// <summary>Runs inside <c>SwitchCardAsync</c> before it returns; a test throws or changes <c>IsSimRunning</c> here.</summary>
     public Action<CardRef>? OnSwitch { get; set; }
 
+    public Task<string?> UseCopyAsync(CardRef card, PackageName package, string copyPath) => Task.FromResult<string?>(null);
+
     public Task<string?> SwitchCardAsync(CardRef card)
     {
         Switched.Add(card);
@@ -236,8 +238,7 @@ internal static class Boards
         CardState state = CardState.On,
         string[]? packages = null,
         string[]? designators = null,
-        IReadOnlyList<BuiltInPart>? builtIns = null,
-        IReadOnlyList<CardWarning>? warnings = null)
+        IReadOnlyList<BuiltInPart>? builtIns = null)
         => new(
             id,
             section,
@@ -249,8 +250,7 @@ internal static class Boards
             [.. (packages ?? [name]).Select(Package)],
             designators ?? [],
             state,
-            builtIns ?? [],
-            warnings ?? []);
+            builtIns ?? []);
 
     public static Banner EmptyBanner { get; } = new(false);
 

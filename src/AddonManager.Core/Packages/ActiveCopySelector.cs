@@ -1,18 +1,13 @@
 namespace AddonManager.Core.Packages;
 
-/// <summary>Picks the one copy of a Package that may be linked (spec 6.1, rule E2).</summary>
+/// <summary>Picks the one copy of a Package that may be linked (rework spec section 4).</summary>
 public static class ActiveCopySelector
 {
-    /// <summary>Precedence: the user's chosen path, then the copy Community points to, then Library order and path.</summary>
-    public static PackageCopy? Select(PackageName name, PackageIndex index, string? communityTarget, string? chosenPath)
+    /// <summary>The copy Community links to, else the first of <see cref="PackageIndex.CopiesOf"/>: the highest version.</summary>
+    public static PackageCopy? Select(PackageName name, PackageIndex index, string? communityTarget)
     {
         var copies = index.CopiesOf(name);
-        if (copies.Count == 0)
-            return null;
-
-        return Match(copies, chosenPath) ?? Match(copies, communityTarget) ?? copies[0];
+        return copies.FirstOrDefault(c => communityTarget is not null && PathNormalizer.AreEqual(c.Path, communityTarget))
+               ?? copies.FirstOrDefault();
     }
-
-    private static PackageCopy? Match(IReadOnlyList<PackageCopy> copies, string? path)
-        => path is null ? null : copies.FirstOrDefault(c => PathNormalizer.AreEqual(c.Path, path));
 }

@@ -21,6 +21,9 @@ public sealed partial class AppSession
         return plan.Choices.Count == 0 ? null : links.Applier.SetChoices(latestInput!.Index, plan.Choices);
     }));
 
+    public Task<string?> UseCopyAsync(CardRef card, PackageName package, string copyPath) => Task.Run(() => Change(links =>
+        view.Board is { } shown && card.In(shown) is not null ? links.Applier.UseCopy(latestInput!.Index, package, copyPath) : null));
+
     public Task<string?> RemoveAsync(CardRef card, PackageKey package) => Task.Run(() => Change(links =>
     {
         links.Remover.Remove(State, BuildBoard(latestInput!), latestInput!.Index, package);
@@ -88,6 +91,8 @@ public sealed partial class AppSession
 
             if (result is { Failed.Count: > 0 })
                 message = DescribeFailed(result.Failed);
+            else if (result?.Rejected.FirstOrDefault(r => r.Reason == RejectReason.TargetGone) is { } gone)
+                message = $"Could not change {gone.Package.Value}: its folder is gone. Press F5 to rescan.";
 
             // The error line belongs to the last discovery or run (it recomputes it), so a card change leaves it as it is.
             raise = Publish(view.Board is null ? view : view with { Board = BuildBoard(latestInput) });

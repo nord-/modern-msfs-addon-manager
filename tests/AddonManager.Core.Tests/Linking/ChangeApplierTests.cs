@@ -11,7 +11,7 @@ public class ChangeApplierTests
 
     private static readonly PackageName Foo = new("foo");
 
-    private readonly PackageCopy foo = Copy("foo", @"D:\Lib\foo", new LibraryRoot(@"D:\Lib"));
+    private readonly PackageCopy foo = Copy("foo", @"C:\Lib\foo", new LibraryRoot(@"C:\Lib"));
     private readonly PackageCopy fooNeofly = Copy("foo", lib: Neofly);
     private readonly PackageCopy bar = Copy("bar"), good = Copy("good");
 
@@ -209,4 +209,101 @@ public class ChangeApplierTests
         Assert.Throws<InvalidOperationException>(() => applier.RemoveBrokenLink(index, new PackageName("missing")));
         Assert.True(community.Has("bar"));
     }
+
+    [Fact]
+    public void Use_copy_repoints_the_link()
+    {
+        community.AddJunction("foo-linker", foo.Path);
+
+        var r = applier.UseCopy(index, Foo, fooNeofly.Path);
+
+        Assert.Equal(fooNeofly.Path, community.TargetOf("foo-linker"));
+        Assert.False(community.Has("foo"));
+        Assert.Equal([Foo], r.Applied);
+    }
+
+    [Fact]
+    public void Use_copy_leaves_one_link_when_two_copies_are_linked()
+    {
+        community.AddJunction("foo", foo.Path);
+        community.AddJunction("foo-linker", fooNeofly.Path);
+
+        applier.UseCopy(index, Foo, fooNeofly.Path);
+
+        Assert.False(community.Has("foo"));
+        Assert.Equal(fooNeofly.Path, community.TargetOf("foo-linker"));
+    }
+
+    [Fact]
+    public void Use_copy_only_removes_the_others_when_the_copy_is_already_linked()
+    {
+        community.AddJunction("foo", foo.Path);
+        community.AddJunction("foo-linker", foo.Path);
+
+        applier.UseCopy(index, Foo, foo.Path);
+
+        Assert.Equal([FsCallKind.Remove], fs.Calls.Select(c => c.Kind));
+        Assert.Equal(foo.Path, community.TargetOf("foo"));
+    }
+
+    [Fact]
+    public void Use_copy_does_nothing_while_the_package_is_off()
+    {
+        var r = applier.UseCopy(index, Foo, fooNeofly.Path);
+
+        Assert.Empty(fs.Calls);
+        Assert.Empty(r.Applied);
+    }
+
+    [Fact]
+    public void Use_copy_keeps_the_other_links_when_the_repoint_fails()
+    {
+        community.AddJunction("foo", foo.Path);
+        community.AddJunction("foo-linker", foo.Path);
+        fs.FailOn("foo", fooNeofly.Path);
+
+        var r = applier.UseCopy(index, Foo, fooNeofly.Path);
+
+        Assert.Equal(Foo, r.Failed.Single().Package);
+        Assert.Equal(foo.Path, community.TargetOf("foo"));
+        Assert.Equal(foo.Path, community.TargetOf("foo-linker"));
+    }
+
+    [Fact]
+    public void Use_copy_restores_the_link_when_it_fails()
+    {
+        community.AddJunction("foo", foo.Path);
+        fs.FailOn("foo", fooNeofly.Path);
+
+        var r = applier.UseCopy(index, Foo, fooNeofly.Path);
+
+        Assert.Equal(Foo, r.Failed.Single().Package);
+        Assert.Equal(foo.Path, community.TargetOf("foo"));
+    }
+
+    [Fact]
+    public void Use_copy_is_refused_while_the_sim_runs()
+    {
+        community.AddJunction("foo", foo.Path);
+        sim.IsRunning = true;
+
+        Assert.Throws<SimRunningException>(() => applier.UseCopy(index, Foo, fooNeofly.Path));
+        Assert.Empty(fs.Calls);
+    }
+
+    [Fact]
+    public void Use_copy_changes_no_link_when_the_folder_of_the_copy_is_gone()
+    {
+        community.AddJunction("foo", foo.Path);
+        fs.Gone(fooNeofly.Path);
+
+        var r = applier.UseCopy(index, Foo, fooNeofly.Path);
+
+        Assert.Empty(fs.Calls);
+        Assert.Equal([new Rejection(Foo, RejectReason.TargetGone)], r.Rejected);
+    }
+
+    [Fact]
+    public void Use_copy_of_an_unknown_path_throws()
+        => Assert.Throws<ArgumentException>(() => applier.UseCopy(index, Foo, @"C:\other\foo"));
 }

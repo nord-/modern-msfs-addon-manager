@@ -1,3 +1,4 @@
+using System.Globalization;
 using AddonManager.Core.Content;
 
 namespace AddonManager.Core.Packages;
@@ -5,6 +6,9 @@ namespace AddonManager.Core.Packages;
 /// <summary>All Package copies found in the registered Libraries, looked up by name or path.</summary>
 public sealed class PackageIndex
 {
+    // Digit runs compare as numbers, so 1.10 is higher than 1.9 without a version parser of our own.
+    private static readonly StringComparer Versions = StringComparer.Create(CultureInfo.InvariantCulture, CompareOptions.NumericOrdering);
+
     private readonly Dictionary<PackageName, IReadOnlyList<PackageCopy>> byName;
     private readonly Dictionary<string, PackageCopy> byPath = new(StringComparer.OrdinalIgnoreCase);
 
@@ -31,7 +35,7 @@ public sealed class PackageIndex
             .ToDictionary(
                 g => g.Key,
                 g => (IReadOnlyList<PackageCopy>)g
-                    .OrderBy(LibraryRank)
+                    .OrderByDescending(c => (c.Manifest.PackageVersion ?? "").TrimStart('v', 'V'), Versions)
                     .ThenBy(c => c.Path, StringComparer.OrdinalIgnoreCase)
                     .ToList());
     }
@@ -45,14 +49,13 @@ public sealed class PackageIndex
 
     public IReadOnlyCollection<PackageName> Names => byName.Keys;
 
-    /// <summary>Every copy, ordered by the earliest registered Library that holds it, then normalised path.</summary>
+    /// <summary>Every copy, by normalised path.</summary>
     public IReadOnlyList<PackageCopy> AllCopies => byPath
-        .OrderBy(p => LibraryRank(p.Value))
-        .ThenBy(p => p.Key, StringComparer.OrdinalIgnoreCase)
+        .OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase)
         .Select(p => p.Value)
         .ToList();
 
-    /// <summary>The copies of a Package ordered by the earliest registered Library that holds each, then path.</summary>
+    /// <summary>The copies of a Package: the highest version first, then by path.</summary>
     public IReadOnlyList<PackageCopy> CopiesOf(PackageName name) => byName.GetValueOrDefault(name) ?? [];
 
     public bool IsDuplicateCopy(PackageName name) => CopiesOf(name).Count > 1;
@@ -69,15 +72,4 @@ public sealed class PackageIndex
     public LibraryRoot? LibraryOf(string path) => LibraryRoots.Innermost(Libraries, path);
 
     private static int Depth(LibraryRoot library) => PathNormalizer.Normalize(library.Path).Length;
-
-    // The rank follows every Library that holds the copy, not the innermost one, so registering a nested Library never reorders copies.
-    private int LibraryRank(PackageCopy copy)
-    {
-        for (var i = 0; i < Libraries.Count; i++)
-        {
-            if (PathNormalizer.IsUnder(copy.Path, Libraries[i].Path))
-                return i;
-        }
-        return int.MaxValue;
-    }
 }

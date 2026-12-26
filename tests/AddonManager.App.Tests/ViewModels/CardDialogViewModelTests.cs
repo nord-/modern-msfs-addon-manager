@@ -15,7 +15,7 @@ public sealed class CardDialogViewModelTests
     private const string Locked = "userdata.db is locked";
 
     private static CardPackage With(string name, bool on = true, bool canSwitch = true, string? reason = null, bool removable = false, string[]? copies = null)
-        => Package(name) with { On = on, CanSwitch = canSwitch, DisabledReason = reason, Removable = removable, Copies = copies ?? [] };
+        => Package(name) with { On = on, CanSwitch = canSwitch, DisabledReason = reason, Removable = removable, Copies = [.. (copies ?? []).Select(p => new PackageCopy(new PackageName(name), p, new LibraryRoot(@"C:\Lib"), new Manifest(null, null, null, null, [])))] };
 
     private static CardPackage Profile(string name) => Package(name) with { Kind = PackageKind.GsxProfile, Lock = LockReason.GsxProfile };
 

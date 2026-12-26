@@ -247,10 +247,10 @@ public sealed class CardStatusTests
         Assert.Empty(board.Cards);
     }
 
-    // ---- warnings and banner ----
+    // ---- duplicates and banner ----
 
     [Fact]
-    public void Duplicate_copy_when_a_name_has_two_library_copies()
+    public void Two_copies_give_duplicates_and_count_once()
     {
         var w = NewWorld();
         w.Add(Scenery("dc", ["EHAM"]), "f1");
@@ -258,7 +258,8 @@ public sealed class CardStatusTests
 
         var card = Assert.Single(Wall(w).Cards);
 
-        Assert.Equal([new CardWarning(WarningKind.DuplicateCopy, Name("dc"))], card.Warnings);
+        Assert.True(card.HasDuplicates);
+        Assert.Equal(2, Assert.Single(card.Packages).Copies.Count);
     }
 
     // ---- Not found, Library not found, Unreadable (spec 6.1, 6.3, 6.7, 10) ----
@@ -282,7 +283,6 @@ public sealed class CardStatusTests
         Assert.False(package.On);
         Assert.False(package.CanSwitch);
         Assert.True(package.Removable);
-        Assert.Equal([new CardWarning(WarningKind.NotFound, Name("eham-x"))], card.Warnings);
         Assert.NotNull(w.State.Packages[Name("eham-x")].Memo);
     }
 
@@ -355,7 +355,6 @@ public sealed class CardStatusTests
         Assert.False(package.CanSwitch);
         Assert.True(package.Removable);
         Assert.Equal(CardState.Locked, card.State);
-        Assert.Equal([new CardWarning(WarningKind.NotFound, Name("x"))], card.Warnings);
     }
 
 }

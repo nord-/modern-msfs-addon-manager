@@ -35,7 +35,7 @@ public sealed record PackageSummary(
     IReadOnlyList<AirportCode> OwnCodes,
     AircraftPlace? Aircraft,
     LibraryRoot? Library,
-    IReadOnlyList<string> Copies,
+    IReadOnlyList<PackageCopy> Copies,
     IReadOnlyList<AirportRecord> Airports,
     IReadOnlyList<string> TypeDesignators)
 {

@@ -41,7 +41,7 @@ public sealed class PackageCatalogTests
         Assert.Equal([Code("EHAM")], s.Codes);
         Assert.True(s.HasContent);
         Assert.Equal(new LibraryRoot(SimAddons), s.Library);
-        Assert.Equal([Path.Combine(SimAddons, "eham-x")], s.Copies);
+        Assert.Equal([Path.Combine(SimAddons, "eham-x")], s.Copies.Select(c => c.Path));
     }
 
     [Fact]
@@ -139,7 +139,7 @@ public sealed class PackageCatalogTests
 
         Assert.Equal(Presence.Found, s.Presence);
         Assert.Equal(recreated.Path, s.Path);
-        Assert.Equal([recreated.Path], s.Copies);
+        Assert.Equal([recreated.Path], s.Copies.Select(c => c.Path));
     }
 
     [Fact]
@@ -266,7 +266,7 @@ public sealed class PackageCatalogTests
         Assert.Equal(Presence.Found, s.Presence);
         Assert.Equal(@"D:\B\foo", s.Path);
         Assert.Equal(b, s.Library);
-        Assert.Equal([@"D:\A\foo", @"D:\B\foo"], s.Copies);
+        Assert.Equal([@"D:\A\foo", @"D:\B\foo"], s.Copies.Select(c => c.Path));
     }
 
     [Fact]

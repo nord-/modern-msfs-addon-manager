@@ -57,6 +57,9 @@ public interface IAppSession
     /// <summary>Removes a Not found Package (and the card it leaves empty) from the app's data. Returns the message to show, or <c>null</c> on success.</summary>
     Task<string?> RemoveAsync(CardRef card, PackageKey package);
 
+    /// <summary>Points the Package's link at another of its copies; a Package that is off stays off.</summary>
+    Task<string?> UseCopyAsync(CardRef card, PackageName package, string copyPath);
+
     /// <summary>The Airports of the latest board's analysis, for ICAO code suggestions; empty before the first board. Never waits on a run.</summary>
     IReadOnlyDictionary<AirportCode, Airport> Airports { get; }
 

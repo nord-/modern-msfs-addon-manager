@@ -29,7 +29,7 @@ public sealed record BoardInput(
     /// <summary>The profile files found in the GSX folder (<see cref="WithGsx"/>); <see cref="ProfileCatalog"/> decides which of them are Packages.</summary>
     public IReadOnlyList<GsxProfile> Profiles { get; init; } = [];
 
-    /// <summary>False when the GSX folder does not exist: there are no profiles (spec 8). The banner says so only when a profile is stored on a card (plan 4, D3).</summary>
+    /// <summary>False when the GSX folder does not exist: there are no profiles (spec 8).</summary>
     public bool GsxFolderFound { get; init; } = true;
 
     /// <summary>The same input with one read of the GSX folder. Every board takes the folder this way (plan 4, D2).</summary>

@@ -3,41 +3,35 @@ using AddonManager.Core.Packages;
 
 namespace AddonManager.App.ViewModels;
 
-/// <summary>A built-in part of a card: its display name, its folder name and its credit.</summary>
-public sealed record BuiltInRow(string DisplayName, string Package, CreditLine? Credit);
+/// <summary>A built-in part of a card: its display name and "creator · version · built in".</summary>
+public sealed record BuiltInRow(string DisplayName, string Detail);
 
-/// <summary>A dialog row that may offer "Remove": a Package row, or a GSX profile row. <c>Key</c> is null for rows that are not the card's own Packages.</summary>
-public interface IRemovableRow
+/// <summary>
+/// One row of the card dialog's "Packages" section: a Package, or one copy of a Package with several copies (<c>copy</c>).
+/// </summary>
+public sealed class PackageRowViewModel(CardPackage package, PackageCopy? copy)
 {
-    PackageKey? Key { get; }
+    private readonly bool inUse = copy is not null && PathNormalizer.AreEqual(copy.Path, package.Path);
 
-    bool CanRemove { get; }
-}
-
-/// <summary>One Package row of the card dialog.</summary>
-public sealed class PackageRowViewModel(CardPackage package) : IRemovableRow
-{
     public PackageKey Key { get; } = new(package.Kind, package.Name);
 
-    PackageKey? IRemovableRow.Key => Key;
+    public string Title { get; } = package.Presence == Presence.NotFound ? $"{package.DisplayName} · Not found" : package.DisplayName;
 
-    public string DisplayName { get; } = package.DisplayName;
+    public string Detail { get; } = package.Presence == Presence.NotFound
+        ? package.Path
+        : copy is null
+            ? CardText.Join(package.Creator, CardText.Version(package.Version), package.Path)
+            : CardText.Join(copy.Manifest.Creator, CardText.Version(copy.Manifest.PackageVersion), copy.Path);
 
-    public string FolderName { get; } = package.Name.Value;
+    public bool InUse => inUse;
 
-    public string Path { get; } = package.Path;
+    /// <summary>Another copy can take over only while the Package is on.</summary>
+    public bool CanUse => copy is not null && !inUse && package.On;
 
-    /// <summary>The creator and version of the Package, or <c>null</c> when both are missing.</summary>
-    public CreditLine? Credit { get; } = CreditLine.Of(package.Creator, package.Version);
+    public string? CopyPath { get; } = copy?.Path;
 
-    /// <summary>The copy the Package is active from, shown only when the Package has more than one copy.</summary>
-    public string? ActiveCopy { get; } = package.Copies.Count > 1 ? package.Path : null;
-
-    /// <summary>Why the Package cannot be switched, or <c>null</c>.</summary>
-    public string? Reason { get; } = package.DisabledReason;
+    /// <summary>Split moves the whole Package, so only one of its rows offers it.</summary>
+    public bool CanSplit => copy is null || inUse;
 
     public bool CanRemove { get; } = package.Removable;
-
-    /// <summary>A locked Package (spec 6.3) is dimmed, besides its reason.</summary>
-    public bool Dimmed { get; } = package.Lock != LockReason.None;
 }

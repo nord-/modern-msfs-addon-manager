@@ -81,7 +81,6 @@ public sealed class CardStatusTests
         var notFound = PackageOf(board, "pkg-m");
         Assert.False(notFound.On);
         Assert.False(notFound.CanSwitch);
-        Assert.Equal(@"Not found — C:\Sim\Addons\pkg-m is gone", notFound.DisabledReason);
         Assert.Equal(CardState.Locked, CardOf(board, "pkg-m").State);
     }
 
@@ -113,7 +112,6 @@ public sealed class CardStatusTests
         var package = PackageOf(board, "foo");
         Assert.True(package.CanSwitch);
         Assert.False(package.On);
-        Assert.Null(package.DisabledReason);
         Assert.Equal(CardState.Off, CardOf(board, "foo").State);
     }
 
@@ -350,7 +348,6 @@ public sealed class CardStatusTests
         var card = Assert.Single(board.Cards);
         var package = Assert.Single(card.Packages);
         Assert.Equal(Presence.NotFound, package.Presence);
-        Assert.Equal(@"Not found — C:\Sim\Addons\Locked\x is gone", package.DisabledReason);
         Assert.False(package.On);
         Assert.False(package.CanSwitch);
         Assert.True(package.Removable);

@@ -686,7 +686,7 @@ public sealed class AppSessionTests : SessionHarness
         Assert.Equal(before, machine.ListCommunity());
         await Bounded(session.RescanAsync(false));
         var row = session.Current.Board!.Find(card.Id)!.Packages.Single();
-        Assert.NotNull(row.DisabledReason);
+        Assert.Equal(Presence.NotFound, row.Presence);
     }
 
     [Fact]

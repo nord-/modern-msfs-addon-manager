@@ -121,15 +121,7 @@
             </StackPanel>
         </StackPanel>
 
-        <!-- The switch, its reason and the last message, as in 5b. -->
-        <StackPanel Grid.Column="1" Grid.Row="1" Margin="12,8,12,0">
-            <ui:ToggleSwitch OnContent="On" OffContent="Off" IsChecked="{Binding SwitchOn, Mode=OneWay}" Command="{Binding ToggleCommand}"
-                             IsEnabled="{Binding CanToggle}" ToolTip="{Binding SwitchReason}" ToolTipService.ShowOnDisabled="True"
-                             Visibility="{Binding HasSwitch, Converter={StaticResource BoolToVisibility}}" />
-            <TextBlock Text="{Binding SwitchReason}" Foreground="{StaticResource StatusAmberBrush}" TextWrapping="Wrap"
-                       Visibility="{Binding SwitchReason, Converter={StaticResource Present}}" />
-            <TextBlock Text="{Binding Message}" Foreground="{StaticResource StatusAmberBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
-                       Visibility="{Binding Message, Converter={StaticResource Present}}" />
-        </StackPanel>
+        <ui:ToggleSwitch Grid.Column="1" Grid.Row="1" Margin="12,8,12,0" OnContent="On" OffContent="Off" IsChecked="{Binding SwitchOn, Mode=OneWay}"
+                         Command="{Binding ToggleCommand}" Visibility="{Binding HasSwitch, Converter={StaticResource BoolToVisibility}}" />
     </Grid>
 </UserControl>

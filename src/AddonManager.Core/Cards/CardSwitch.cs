@@ -2,8 +2,8 @@ using AddonManager.Core.Packages;
 
 namespace AddonManager.Core.Cards;
 
-/// <summary>The choices a switch sets, and the Packages it leaves alone (locked or Not found) so the UI can say why.</summary>
-public sealed record SwitchPlan(IReadOnlyDictionary<PackageName, bool> Choices, IReadOnlyList<CardPackage> Skipped);
+/// <summary>The choices a switch sets; Packages it cannot set are left alone.</summary>
+public sealed record SwitchPlan(IReadOnlyDictionary<PackageName, bool> Choices);
 
 /// <summary>Turns a switch on a card into choices; the UI passes <see cref="SwitchPlan.Choices"/> to <c>ChangeApplier.SetChoices</c>.</summary>
 public static class CardSwitch
@@ -21,10 +21,5 @@ public static class CardSwitch
     public static SwitchPlan Toggle(Card card) => All(card, !IsOn(card));
 
     private static SwitchPlan Plan(IEnumerable<CardPackage> packages, bool on)
-    {
-        var list = packages.ToList();
-        return new SwitchPlan(
-            list.Where(p => p.CanSwitch).ToDictionary(p => p.Name, _ => on),
-            [.. list.Where(p => !p.CanSwitch).OrderBy(p => p.Name.Value, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Path, StringComparer.OrdinalIgnoreCase)]);
-    }
+        => new(packages.Where(p => p.CanSwitch).ToDictionary(p => p.Name, _ => on));
 }

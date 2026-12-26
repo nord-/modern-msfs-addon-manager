@@ -77,15 +77,6 @@
         <Setter Property="OffContent" Value="Off" />
     </Style>
 
-    <!-- A card dialog row (Package or GSX profile) whose Dimmed is true. -->
-    <Style x:Key="DimmedRow" TargetType="DockPanel">
-        <Style.Triggers>
-            <DataTrigger Binding="{Binding Dimmed}" Value="True">
-                <Setter Property="Opacity" Value="0.5" />
-            </DataTrigger>
-        </Style.Triggers>
-    </Style>
-
     <!-- A tab or menu item that takes a dragged card fills its whole item, so the accent border (DropHighlight) goes round all of it.
          The transparent border keeps the item from moving when the accent border shows. -->
     <Style x:Key="DropTarget" TargetType="Border">

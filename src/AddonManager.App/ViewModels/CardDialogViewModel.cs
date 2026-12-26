@@ -10,26 +10,20 @@ using CommunityToolkit.Mvvm.Input;
 namespace AddonManager.App.ViewModels;
 
 /// <summary>
-/// The card dialog: the header (name, image; <c>CardDialogViewModel.Header.cs</c>), the card's Package rows with their switch, Remove and Split,
-/// the built-in rows and the GSX part. The view binds <c>IsChecked</c> OneWay to <see cref="SwitchOn"/> and lets the click run <see cref="ToggleCommand"/>;
+/// The card dialog: the header (name, image; <c>CardDialogViewModel.Header.cs</c>), the card's switch, the Package rows with Remove, Split and
+/// Use this copy, the built-in rows and the GSX section. The view binds <c>IsChecked</c> OneWay to <see cref="SwitchOn"/> and lets the click run <see cref="ToggleCommand"/>;
 /// the command always raises <c>PropertyChanged(SwitchOn)</c> when it completes, so a toggle that changed nothing snaps back.
-/// Every command that sends a change to the session calls <c>changeStarting</c> right before it sends, which clears the banner's notice.
+/// Every command that sends a change to the session calls <c>changeStarting</c> right before it sends, which clears the banner's notice;
+/// every refusal goes back to the banner through <c>notice</c>.
 /// </summary>
 public sealed partial class CardDialogViewModel : ObservableObject
 {
-    private const string NothingToSwitch = "No package on this card can be switched";
-
     private readonly IAppSession session;
     private readonly DialogServices services;
     private readonly Action<string> notice;
     private readonly Action changeStarting;
-    private Board board = null!;
     private CardRef cardRef;
     private Card card = null!;
-    private bool simRefused;
-
-    [ObservableProperty]
-    private string? message;
 
     [ObservableProperty]
     private IReadOnlyList<BuiltInRow> builtIns = [];
@@ -37,7 +31,7 @@ public sealed partial class CardDialogViewModel : ObservableObject
     [ObservableProperty]
     private GsxSectionViewModel gsx = null!;
 
-    /// <param name="notice">Shows a message as a banner line (a name save refused on a card switch).</param>
+    /// <param name="notice">Shows a refusal as a banner line.</param>
     /// <param name="changeStarting">Runs right before each change is sent to the session.</param>
     public CardDialogViewModel(IAppSession session, Board board, CardRef card, DialogServices services, Action<string> notice, Action changeStarting)
     {
@@ -46,16 +40,15 @@ public sealed partial class CardDialogViewModel : ObservableObject
         this.notice = notice;
         this.changeStarting = changeStarting;
         cardRef = card;
-        simRefused = session.IsSimRunning;
-        ToggleCommand = new AsyncRelayCommand(ToggleAsync, () => CanToggle);
-        RemoveCommand = new AsyncRelayCommand<IRemovableRow>(RemoveAsync, row => row is { CanRemove: true } && !simRefused);
-        SplitCommand = new AsyncRelayCommand<PackageRowViewModel>(SplitAsync, row => row is not null && CanSplit);
+        ToggleCommand = new AsyncRelayCommand(ToggleAsync);
+        RemoveCommand = new AsyncRelayCommand<PackageRowViewModel>(RemoveAsync, row => row is { CanRemove: true });
+        SplitCommand = new AsyncRelayCommand<PackageRowViewModel>(SplitAsync, row => row is { CanSplit: true } && CanSplit);
+        UseCopyCommand = new AsyncRelayCommand<PackageRowViewModel>(UseCopyAsync, row => row is { CanUse: true });
         SetImageCommand = new AsyncRelayCommand<string?>(SetImageAsync);
         ChooseImageCommand = new AsyncRelayCommand(ChooseImageAsync);
         AddCodeCommand = new AsyncRelayCommand(AddSelectedOrTypedAsync);
         PickSuggestionCommand = new AsyncRelayCommand<Airport>(PickSuggestionAsync);
         RemoveCodeCommand = new AsyncRelayCommand<AirportCode>(RemoveCodeAsync);
-        ShowCardCommand = new AsyncRelayCommand<CardRef>(ShowCardAsync);
         SearchCommand = new RelayCommand(Search);
         if (!Update(board))
             throw new ArgumentException("The card is not on the board.", nameof(card));
@@ -64,62 +57,64 @@ public sealed partial class CardDialogViewModel : ObservableObject
     /// <summary>The card's Packages other than GSX profiles, which the GSX part lists.</summary>
     public ObservableCollection<PackageRowViewModel> Rows { get; } = [];
 
-    /// <summary>Split needs at least two Packages that are not GSX profiles.</summary>
-    public bool CanSplit => Rows.Count >= 2;
+    /// <summary>Split needs at least two Packages that are not GSX profiles; copies of one Package count once.</summary>
+    public bool CanSplit => card.Packages.Count(p => p.Kind != PackageKind.GsxProfile) >= 2;
+
+    public bool OnlyOneCanBeOn => card.Packages.Any(p => p.Copies.Count > 1);
 
     public bool SwitchOn => CardSwitch.IsOn(card);
 
     /// <summary>Whether the card has a switch at all: not when nothing on it can be switched.</summary>
     public bool HasSwitch => CardSwitch.HasSwitchable(card);
 
-    public bool CanToggle => SwitchReason is null;
-
-    /// <summary>Why the switch is disabled: the sim text wins over "nothing to switch".</summary>
-    public string? SwitchReason => simRefused ? SimRunningException.Text : HasSwitch ? null : NothingToSwitch;
-
     public IAsyncRelayCommand ToggleCommand { get; }
 
-    /// <summary>Removes a Package row or a GSX profile row; does nothing for a row without a <c>Key</c>.</summary>
-    public IAsyncRelayCommand<IRemovableRow> RemoveCommand { get; }
+    /// <summary>Forgets a Not found Package.</summary>
+    public IAsyncRelayCommand<PackageRowViewModel> RemoveCommand { get; }
 
     public IAsyncRelayCommand<PackageRowViewModel> SplitCommand { get; }
 
-    /// <summary>Saves the name, then shows another card of the dialog's last board.</summary>
-    public IAsyncRelayCommand<CardRef> ShowCardCommand { get; }
+    public IAsyncRelayCommand<PackageRowViewModel> UseCopyCommand { get; }
 
     /// <summary>Opens the GSX search link of the card's first code.</summary>
     public IRelayCommand SearchCommand { get; }
 
     /// <summary>
-    /// Shows the card as it is on <paramref name="board"/>; <c>false</c> when the card is gone. <see cref="Message"/> and a name
-    /// box that has focus or holds changed text are kept.
+    /// Shows the card as it is on <paramref name="board"/>; <c>false</c> when the card is gone. A name box that has focus or holds
+    /// changed text is kept.
     /// </summary>
     public bool Update(Board board)
     {
         if (cardRef.In(board) is not { } found)
             return false;
 
-        this.board = board;
         card = found;
         cardRef = CardRef.Of(found);
         RefreshName();
         RefreshImages();
         Rows.Clear();
         foreach (var package in found.Packages.Where(p => p.Kind != PackageKind.GsxProfile))
-            Rows.Add(new PackageRowViewModel(package));
-        BuiltIns = [.. found.BuiltIns.Select(b => new BuiltInRow(b.DisplayName, b.Name.Value, CreditLine.Of(b.Creator, b.Version)))];
-        Gsx = GsxSectionViewModel.Build(found, board);
+        {
+            // One row per copy when there are several, the one in use first.
+            if (package.Copies.Count < 2)
+                Rows.Add(new PackageRowViewModel(package, null));
+            else
+                foreach (var copy in package.Copies.OrderByDescending(c => PathNormalizer.AreEqual(c.Path, package.Path)))
+                    Rows.Add(new PackageRowViewModel(package, copy));
+        }
+
+        BuiltIns = [.. found.BuiltIns.Select(b => new BuiltInRow(b.DisplayName, CardText.Join(b.Creator, CardText.Version(b.Version), "built in")))];
+        Gsx = GsxSectionViewModel.Build(found);
         Refresh();
         return true;
     }
 
     private async Task ToggleAsync() => await SendAsync(() => session.SwitchCardAsync(cardRef));
 
-    private async Task RemoveAsync(IRemovableRow? row)
+    private async Task RemoveAsync(PackageRowViewModel? row)
     {
-        Message = null;
-        if (row?.Key is { } key)
-            await SendAsync(() => session.RemoveAsync(cardRef, key));
+        if (row is not null)
+            await SendAsync(() => session.RemoveAsync(cardRef, row.Key));
     }
 
     private async Task SplitAsync(PackageRowViewModel? row)
@@ -128,23 +123,10 @@ public sealed partial class CardDialogViewModel : ObservableObject
             await SendAsync(() => session.SplitAsync(cardRef, row.Key));
     }
 
-    private async Task ShowCardAsync(CardRef? target)
+    private async Task UseCopyAsync(PackageRowViewModel? row)
     {
-        var refused = await CommitNameAsync();
-        // Esc or a close may have detached the dialog while the name was saved.
-        if (detached)
-            return;
-        if (refused is not null)
-            notice(refused);
-        if (target?.In(board) is not { } found)
-            return;
-
-        // Whatever the save returned, nothing of the old card is carried over.
-        Message = null;
-        ResetCodeField();
-        cardRef = CardRef.Of(found);
-        Update(board);
-        FillName();
+        if (row?.CopyPath is { } path)
+            await SendAsync(() => session.UseCopyAsync(cardRef, row.Key.Name, path));
     }
 
     private void Search()
@@ -161,17 +143,12 @@ public sealed partial class CardDialogViewModel : ObservableObject
         }
     }
 
-    /// <summary>Clears the message and the notice, sends one change and shows its result.</summary>
+    /// <summary>Clears the notice, sends one change and shows its refusal.</summary>
     private async Task SendAsync(Func<Task<string?>> change)
     {
-        Message = null;
         changeStarting();
-        var result = await change();
-        // The sim text is shown as SwitchReason; showing it as Message too would repeat it.
-        if (result == SimRunningException.Text)
-            simRefused = true;
-        else
-            Message = result;
+        if (await change() is { } refused)
+            notice(refused);
         // The board this change published may still be queued; snapping to the card held here makes the switch flicker.
         if (session.Current.Board is not { } latest || !Update(latest))
             Refresh();
@@ -181,18 +158,12 @@ public sealed partial class CardDialogViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(SwitchOn));
         OnPropertyChanged(nameof(HasSwitch));
-        OnPropertyChanged(nameof(SwitchReason));
-        OnPropertyChanged(nameof(CanToggle));
         OnPropertyChanged(nameof(CanSplit));
+        OnPropertyChanged(nameof(OnlyOneCanBeOn));
         OnPropertyChanged(nameof(ShowCodes));
         OnPropertyChanged(nameof(CodeChips));
-        ToggleCommand.NotifyCanExecuteChanged();
         RemoveCommand.NotifyCanExecuteChanged();
         SplitCommand.NotifyCanExecuteChanged();
-        SetImageCommand.NotifyCanExecuteChanged();
-        ChooseImageCommand.NotifyCanExecuteChanged();
-        AddCodeCommand.NotifyCanExecuteChanged();
-        PickSuggestionCommand.NotifyCanExecuteChanged();
-        RemoveCodeCommand.NotifyCanExecuteChanged();
+        UseCopyCommand.NotifyCanExecuteChanged();
     }
 }

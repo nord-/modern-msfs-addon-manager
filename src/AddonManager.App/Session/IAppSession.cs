@@ -84,6 +84,6 @@ public interface IAppSession
     /// <summary>Moves the Packages of <paramref name="dragged"/> onto <paramref name="target"/> and removes the emptied card.</summary>
     Task<string?> MergeAsync(CardRef dragged, CardRef target);
 
-    /// <summary>Moves the card to a menu section and that section's initial tab.</summary>
+    /// <summary>Moves the card to a menu section; one entering Scenery is merged into the card that has its ICAO codes.</summary>
     Task<string?> MoveToSectionAsync(CardRef card, Category section);
 }

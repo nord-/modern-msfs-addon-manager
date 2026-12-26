@@ -87,7 +87,6 @@ public sealed record CardPackage(
     IReadOnlyList<AirportCode> Codes,
     bool On,
     bool CanSwitch,
-    string? DisabledReason,
     bool Removable)
 {
     /// <summary>The manifest's creator; null when not read.</summary>
@@ -95,6 +94,9 @@ public sealed record CardPackage(
 
     /// <summary>The Package's thumbnail, also when it is not found (the last scanned value).</summary>
     public string? ThumbnailPath { get; init; }
+
+    /// <summary>A GSX profile's scenario; null for other Packages and when the file names none.</summary>
+    public string? Scenario { get; init; }
 
     /// <summary>The records (name and position) of the Airports among <see cref="Codes"/>, also when not found.</summary>
     public IReadOnlyList<AirportRecord> Airports { get; init; } = [];

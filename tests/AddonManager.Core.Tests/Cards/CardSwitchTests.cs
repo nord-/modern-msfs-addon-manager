@@ -41,7 +41,6 @@ public sealed class CardSwitchTests
         var plan = CardSwitch.All(card, true);
 
         Assert.Equal([new KeyValuePair<PackageName, bool>(Name("pkg-a"), true)], plan.Choices);
-        Assert.Equal(["pkg-m"], plan.Skipped.Select(p => p.Name.Value));
     }
 
     /// <summary>One card with the Packages <c>pkg-a</c> and <c>pkg-b</c>; <c>pkg-b</c> is Not found when <paramref name="bGone"/>.</summary>

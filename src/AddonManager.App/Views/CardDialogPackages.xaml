@@ -4,57 +4,59 @@
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:local="clr-namespace:AddonManager.App.Views">
     <UserControl.Resources>
-        <local:PresentToVisibilityConverter x:Key="Present" />
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
     </UserControl.Resources>
     <StackPanel>
-        <!-- The card's Package rows other than GSX profiles; a locked row is dimmed. -->
+        <TextBlock Text="Packages" FontWeight="SemiBold" FontSize="16" Margin="0,0,0,6" />
+
+        <!-- One row per Package, or per copy of a Package with several copies. -->
         <ItemsControl ItemsSource="{Binding Rows}">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                    <DockPanel Margin="0,0,0,12" Style="{StaticResource DimmedRow}">
+                    <DockPanel Margin="0,0,0,12">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
-                            <ui:Button Content="Split" Icon="{ui:SymbolIcon ArrowSplit20}" Margin="0,0,8,0"
-                                       Command="{Binding DataContext.SplitCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            <TextBlock Text="In use" VerticalAlignment="Center" Margin="0,0,8,0"
+                                       Visibility="{Binding InUse, Converter={StaticResource BoolToVisibility}}" />
+                            <ui:Button Content="Use this copy" Margin="0,0,8,0"
+                                       Command="{Binding DataContext.UseCopyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                        CommandParameter="{Binding}"
-                                       Visibility="{Binding DataContext.CanSplit, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisibility}}" />
+                                       Visibility="{Binding CanUse, Converter={StaticResource BoolToVisibility}}" />
+                            <!-- Shown when the card can be split and this is the row that stands for its Package. -->
+                            <Border Visibility="{Binding DataContext.CanSplit, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisibility}}">
+                                <ui:Button Content="Split" Icon="{ui:SymbolIcon ArrowSplit20}" Margin="0,0,8,0"
+                                           Command="{Binding DataContext.SplitCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                           CommandParameter="{Binding}"
+                                           Visibility="{Binding CanSplit, Converter={StaticResource BoolToVisibility}}" />
+                            </Border>
                             <ui:Button Content="Remove"
                                        Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                       CommandParameter="{Binding}" ToolTip="{Binding Reason}" ToolTipService.ShowOnDisabled="True"
+                                       CommandParameter="{Binding}"
                                        Visibility="{Binding CanRemove, Converter={StaticResource BoolToVisibility}}" />
                         </StackPanel>
                         <StackPanel>
-                            <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                            <TextBlock Text="{Binding FolderName}" Opacity="0.8" />
-                            <TextBlock Text="{Binding Path}" Opacity="0.8" TextWrapping="Wrap" />
-                            <TextBlock Visibility="{Binding Credit, Converter={StaticResource Present}}"><Run Text="{Binding Credit.Creator, Mode=OneWay}" /><Run Text="{Binding Credit.VersionPart, Mode=OneWay}" Foreground="{StaticResource DimmedTextBrush}" /></TextBlock>
-                            <TextBlock Text="{Binding ActiveCopy, StringFormat='Active copy: {0}'}" Opacity="0.8" TextWrapping="Wrap"
-                                       Visibility="{Binding ActiveCopy, Converter={StaticResource Present}}" />
-                            <TextBlock Text="{Binding Reason}" Foreground="{StaticResource StatusAmberBrush}" TextWrapping="Wrap"
-                                       Visibility="{Binding Reason, Converter={StaticResource Present}}" />
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Detail}" Opacity="0.8" TextWrapping="Wrap" />
                         </StackPanel>
                     </DockPanel>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
+        <TextBlock Text="Only one can be on." Opacity="0.8" Margin="0,0,0,12"
+                   Visibility="{Binding OnlyOneCanBeOn, Converter={StaticResource BoolToVisibility}}" />
 
-        <!-- The built-in parts follow the Package rows: dimmed, with the lock icon and the MARKETPLACE pill. -->
+        <!-- The built-in parts follow the Package rows, with the MARKETPLACE pill. -->
         <ItemsControl ItemsSource="{Binding BuiltIns}">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                    <DockPanel Opacity="0.5" Margin="0,0,0,12">
-                        <ui:SymbolIcon DockPanel.Dock="Left" Symbol="LockClosed16" VerticalAlignment="Top" Margin="0,2,8,0" />
-                        <StackPanel>
-                            <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                            <WrapPanel>
-                                <TextBlock Text="{Binding Package}" Opacity="0.8" TextWrapping="Wrap" VerticalAlignment="Center" />
-                                <Border Style="{StaticResource PillStyle}" Background="{StaticResource SourceBlueBrush}" Margin="8,0,0,0" VerticalAlignment="Center">
-                                    <TextBlock Text="MARKETPLACE" />
-                                </Border>
-                            </WrapPanel>
-                            <TextBlock Visibility="{Binding Credit, Converter={StaticResource Present}}"><Run Text="{Binding Credit.Creator, Mode=OneWay}" /><Run Text="{Binding Credit.VersionPart, Mode=OneWay}" Foreground="{StaticResource DimmedTextBrush}" /></TextBlock>
-                        </StackPanel>
-                    </DockPanel>
+                    <StackPanel Margin="0,0,0,12">
+                        <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <WrapPanel>
+                            <TextBlock Text="{Binding Detail}" Opacity="0.8" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <Border Style="{StaticResource PillStyle}" Background="{StaticResource SourceBlueBrush}" Margin="8,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="MARKETPLACE" />
+                            </Border>
+                        </WrapPanel>
+                    </StackPanel>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>

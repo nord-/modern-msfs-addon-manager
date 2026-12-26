@@ -54,8 +54,7 @@ public static class BoardBuilder
             p.Codes,
             facts.IsOn(p),
             p.Presence == Presence.Found && p.Lock == LockReason.None && p.Copies.Count > 0,
-            DisabledReason(p),
-            p.Presence == Presence.NotFound) { ThumbnailPath = p.ThumbnailPath, Airports = p.Airports, Creator = p.Creator }).ToList();
+            p.Presence == Presence.NotFound) { ThumbnailPath = p.ThumbnailPath, Airports = p.Airports, Creator = p.Creator, Scenario = p.Scenario }).ToList();
 
         // Type designators are shown on Aircraft cards only (spec 6.4).
         IReadOnlyList<string> designators = layout.Section == Category.Aircraft
@@ -92,15 +91,6 @@ public static class BoardBuilder
             : counted.Any(p => p.On) ? CardState.Mixed
             : CardState.Off;
     }
-
-    private static string? DisabledReason(PackageSummary p)
-        => p.Presence == Presence.NotFound
-            ? $"Not found — {p.Path} is gone"
-            : p.Lock switch
-            {
-                LockReason.GsxProfile => "Locked — GSX profile",
-                _ => null,
-            };
 
     /// <summary>
     /// Attaches Sim-managed content to the cards: an official Airport to every Scenery card with its ICAO code; a built-in aircraft
@@ -187,7 +177,7 @@ public static class BoardBuilder
         /// <summary>The GSX facts of each ICAO code of a card, in the card's order; none for a card without ICAO codes.</summary>
         public IReadOnlyList<GsxAirport> GsxAirportsOf(IReadOnlyList<AirportCode> codes)
         {
-            // Spec 8: a GSX folder that can't be read changes nothing, so no card claims a status the folder can't back up; the banner says why.
+            // Spec 8: a GSX folder that can't be read changes nothing, so no card claims a status the folder can't back up.
             if (codes.Count == 0 || !Input.GsxFolderFound)
             {
                 return [];

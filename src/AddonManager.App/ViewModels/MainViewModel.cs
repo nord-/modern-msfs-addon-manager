@@ -187,7 +187,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void UpdateBanner() => BannerLines = notice is null ? sessionLines : [.. sessionLines, notice];
 
-    /// <summary>A card takes a drop of another stored card; the wall shows one section and tab, so both are always there.</summary>
+    /// <summary>A card takes a drop of any other card; the wall shows only one section, so both are in it.</summary>
     public bool CanDropOnCard(CardViewModel dragged, CardViewModel target)
         => dragged.Ref.Id != target.Ref.Id;
 

@@ -4,6 +4,10 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net11.0-windows10.0.17763.0</TargetFramework>
     <UseWPF>true</UseWPF>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <!-- What Windows shows for the exe, in its properties and in Task Manager. -->
+    <AssemblyTitle>Modern MSFS Addon Manager</AssemblyTitle>
+    <Product>Modern MSFS Addon Manager</Product>
   </PropertyGroup>
 
   <ItemGroup>
@@ -21,6 +25,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Resource Include="app.ico" />
     <!-- The World Map page and MapLibre, served from inside the exe by MapAssets. -->
     <EmbeddedResource Include="Map\**\*.html;Map\**\*.css;Map\**\*.js;Map\**\*.mjs;Map\**\*.txt" LogicalName="map/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>

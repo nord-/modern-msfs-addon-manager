@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+# Runs of one ref go in push order, so two merges never compute the same version. A run dropped from the queue is covered by the later one.
+concurrency: ${{ github.workflow }}-${{ github.ref }}
+
 jobs:
   build:
     runs-on: windows-latest
@@ -14,3 +17,36 @@ jobs:
           dotnet-version: 11.0.x
       - run: dotnet build ModernMsfsAddonManager.slnx -c Release
       - run: dotnet test ModernMsfsAddonManager.slnx -c Release --no-build
+      - run: ./tools/next-version.ps1 -Test
+        shell: pwsh
+  release:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+      - id: version
+        shell: pwsh
+        run: '"version=$(./tools/next-version.ps1)" >> $env:GITHUB_OUTPUT'
+      - name: Publish the exe
+        if: steps.version.outputs.version != ''
+        run: >
+          dotnet publish src/AddonManager.App -c Release -r win-x64 --self-contained false
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=embedded
+          -p:Version=${{ steps.version.outputs.version }} -o out
+      - name: Create the release
+        if: steps.version.outputs.version != ''
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          Move-Item out/AddonManager.App.exe out/ModernMsfsAddonManager.exe
+          gh release create "v$env:VERSION" out/ModernMsfsAddonManager.exe --target $env:GITHUB_SHA --title "v$env:VERSION" --generate-notes

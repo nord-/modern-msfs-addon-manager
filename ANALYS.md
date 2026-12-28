@@ -549,6 +549,14 @@ Databasen har nu version 3. Inget går förlorat vid uppgraderingen, men en äld
 
 Följer av bygget: filer som dras direkt ur Utforskarens zip-vy går inte att släppa, bara zip-filen själv eller uppackade filer.
 
+## Release (2026-12-28, #48)
+
+Rickards beslut:
+
+- **Automatisk release vid merge till `master`.** Versionen räknas från commit-meddelandena sedan senaste taggen (`feat` höjer minor, `fix`, `perf` och revert patch, brytande ändring major, före 1.0 minor). Första releasen är 0.1.0. Versionen står bara i taggen, inget committas.
+- **Ingen skrivbordsgenväg** och inget installationsprogram: en lös single-file exe (`win-x64`, framework-dependent).
+- **Ikonen är en landningsbana** i perspektiv, ritad av `tools/draw-icon.ps1`.
+
 ## Komponenter och bedömd svårighet
 
 | Del | Svårighet | Anteckning |

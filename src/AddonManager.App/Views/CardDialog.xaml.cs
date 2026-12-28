@@ -10,6 +10,7 @@ public partial class CardDialog : UserControl
     public CardDialog()
     {
         InitializeComponent();
+        DialogFocus.Hold(this);
         // A click inside the panel must not reach the overlay, which closes the dialog. A click on an empty spot takes the focus,
         // so the name box loses it and saves.
         MouseLeftButtonDown += (_, e) =>

@@ -63,6 +63,42 @@ public sealed class CardDialogViewModelTests
     }
 
     [Fact]
+    public async Task The_tag_box_suggests_other_cards_tags_but_adds_what_was_typed_until_one_is_chosen()
+    {
+        var session = new FakeSession();
+        var card = CardOf(1, "A", With("a")) with { Tags = ["scenery"] };
+        var vm = Dialog(session, Board(card, CardOf(2, "B", With("b")) with { Tags = ["Scenery", "northern-europe", "europe"] }), card);
+        Assert.Equal(["scenery"], vm.Tags);
+
+        vm.TagText = "euro";
+        Assert.True(vm.TagSuggestionsOpen);
+        Assert.Equal(["europe", "northern-europe"], vm.TagSuggestions);
+        await vm.AddTagCommand.ExecuteAsync(null);
+        Assert.Equal(("", false), (vm.TagText, vm.TagSuggestionsOpen));
+
+        vm.TagText = "euro";
+        vm.MoveTagSelection(1);
+        await vm.AddTagCommand.ExecuteAsync(null);
+        await vm.AddTagCommand.ExecuteAsync(null);
+        await vm.RemoveTagCommand.ExecuteAsync("scenery");
+
+        Assert.Equal([(new CardRef(1), "euro"), (new CardRef(1), "europe")], session.TagsAdded);
+        Assert.Equal([(new CardRef(1), "scenery")], session.TagsRemoved);
+
+        // The Add button takes the focus from the box first.
+        vm.TagText = "north";
+        vm.MoveTagSelection(1);
+        vm.HideTagSuggestions();
+        await vm.AddTagCommand.ExecuteAsync(null);
+        Assert.Equal("northern-europe", session.TagsAdded[^1].Item2);
+
+        session.AddTagMessage = Locked;
+        vm.TagText = "kept";
+        await vm.AddTagCommand.ExecuteAsync(null);
+        Assert.Equal("kept", vm.TagText);
+    }
+
+    [Fact]
     public void With_gsx_turned_off_there_is_no_gsx_section()
     {
         var card = GsxCard(1, "Kiruna", "ESSA");

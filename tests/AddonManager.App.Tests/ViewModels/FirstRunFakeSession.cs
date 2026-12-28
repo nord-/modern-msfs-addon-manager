@@ -91,6 +91,10 @@ internal sealed class FirstRunFakeSession : IAppSession
 
     public Task<string?> RemoveCodeAsync(CardRef card, AirportCode code) => Task.FromResult<string?>(null);
 
+    public Task<string?> AddTagAsync(CardRef card, string tag) => Task.FromResult<string?>(null);
+
+    public Task<string?> RemoveTagAsync(CardRef card, string tag) => Task.FromResult<string?>(null);
+
     public Task<string?> SplitAsync(CardRef card, PackageKey package) => Task.FromResult<string?>(null);
 
     public Task<string?> MergeAsync(CardRef dragged, CardRef target) => Task.FromResult<string?>(null);

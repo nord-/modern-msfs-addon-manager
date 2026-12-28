@@ -1006,13 +1006,14 @@ public sealed class MainViewModelTests
     [InlineData("ESSB", "Arlanda")]
     [InlineData("romm", "Bromma")]
     [InlineData("orbx", "Bromma")]
+    [InlineData("europ", "Bromma")]
     [InlineData("  ", "Arlanda,Bromma")]
     [InlineData("nothing", "")]
-    public void Search_filters_by_code_name_and_creator(string text, string expected)
+    public void Search_filters_by_code_name_creator_and_tag(string text, string expected)
     {
         var vm = Create();
         Show(Ready(Board(
-            By(1, "Arlanda", "Aerosoft", ["ESSA", "ESSB"]), By(2, "Bromma", "Orbx", ["ESSX"]))));
+            By(1, "Arlanda", "Aerosoft", ["ESSA", "ESSB"]), By(2, "Bromma", "Orbx", ["ESSX"]) with { Tags = ["europe"] })));
 
         vm.SearchText = text;
 

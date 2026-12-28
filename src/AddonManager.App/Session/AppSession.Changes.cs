@@ -42,6 +42,12 @@ public sealed partial class AppSession
     public Task<string?> RemoveCodeAsync(CardRef card, AirportCode code)
         => Task.Run(() => Edit([card], (links, board, ids) => links.Editor.RemoveCode(State, ids[0], code)));
 
+    public Task<string?> AddTagAsync(CardRef card, string tag)
+        => Task.Run(() => Edit([card], (links, _, ids) => links.Editor.AddTag(State, ids[0], tag)));
+
+    public Task<string?> RemoveTagAsync(CardRef card, string tag)
+        => Task.Run(() => Edit([card], (links, board, ids) => links.Editor.RemoveTag(State, board, ids[0], tag)));
+
     public Task<string?> SplitAsync(CardRef card, PackageKey package)
         => Task.Run(() => Edit([card], (links, _, ids) => links.Editor.Split(State, ids[0], package)).Message);
 

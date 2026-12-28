@@ -88,6 +88,8 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         card.Codes = [Code("EGLL"), Code("ESGG")];
         card.Name = "Gothenburg";
         card.ImagePath = @"C:\img.png";
+        card.AddTag("favourite");
+        card.RemoveTag("scenery", fromFolder: true);
         state.Cards.Add(card);
         state.Cards.Add(Card(5, Category.Aircraft));
         state.Packages[new("Acme")] = new PackageState { CardId = 4, Memo = Memo() };
@@ -106,6 +108,8 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         Assert.Equal("Gothenburg", c.Name);
         Assert.Equal(@"C:\img.png", c.ImagePath);
         Assert.Equal(card.Created, c.Created);
+        Assert.Equal(["favourite"], c.AddedTags);
+        Assert.Equal(["scenery"], c.RemovedTags);
         var p = loaded.Packages[new("acme")];
         Assert.Equal(4, p.CardId);
         Assert.True(Memo().SameAs(p.Memo));
@@ -182,26 +186,32 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         Assert.NotNull(store.Load().Packages[new("foo")].Memo);
     }
 
+    // Every file the released app wrote has version 2 or lower, without the table of the tags.
     [Fact]
-    public void A_new_schema_version_leaves_the_user_tables_untouched()
+    public void A_new_schema_version_leaves_the_user_tables_untouched_and_adds_the_tags()
     {
         var state = new UserState { Libraries = [new LibraryRoot(@"C:\L")] };
-        state.Packages[new("p")] = new PackageState { Memo = Memo() };
+        state.Cards.Add(Card(4));
+        state.Packages[new("p")] = new PackageState { CardId = 4, Memo = Memo() };
         store.Save(state);
         db.Dispose();
         using (var raw = new SqliteConnection($"Data Source={DbFile};Pooling=False"))
         {
             raw.Open();
             using var cmd = raw.CreateCommand();
-            cmd.CommandText = "PRAGMA user_version = 1";
+            cmd.CommandText = "DROP TABLE card_tag; PRAGMA user_version = 2";
             cmd.ExecuteNonQuery();
         }
 
         using var reopened = UserDataDatabase.Open(DbFile);
-        var loaded = new SqliteUserStateStore(reopened).Load();
+        var again = new SqliteUserStateStore(reopened);
+        var loaded = again.Load();
 
         Assert.Single(loaded.Libraries);
         Assert.NotNull(loaded.Packages[new("p")].Memo);
+        loaded.FindCard(4)!.AddTag("new");
+        again.Save(loaded);
+        Assert.Equal(["new"], again.Load().FindCard(4)!.AddedTags);
     }
 
     [Fact]

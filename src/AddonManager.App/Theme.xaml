@@ -15,6 +15,8 @@
     <SolidColorBrush x:Key="StatusRedBrush" Color="#E5484D" />
     <SolidColorBrush x:Key="SourceBlueBrush" Color="#3B82F6" />
     <SolidColorBrush x:Key="PillTextBrush" Color="#111111" />
+    <SolidColorBrush x:Key="TagBrush" Color="#3F3F3F" />
+    <SolidColorBrush x:Key="TagTextBrush" Color="#DDDDDD" />
 
     <CornerRadius x:Key="ItemCornerRadius">7</CornerRadius>
     <CornerRadius x:Key="CardCornerRadius">14</CornerRadius>

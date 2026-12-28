@@ -1,0 +1,43 @@
+<UserControl x:Class="AddonManager.App.Views.CardDialogTags"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <StackPanel>
+        <TextBlock Text="Tags" FontWeight="SemiBold" FontSize="16" Margin="0,0,0,6" />
+        <ItemsControl ItemsSource="{Binding Tags}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Border Background="{StaticResource CardBorderBrush}" CornerRadius="{StaticResource ItemCornerRadius}" Padding="8,2,2,2" Margin="0,0,0,4">
+                        <DockPanel>
+                            <ui:Button DockPanel.Dock="Right" Content="&#x00D7;" Padding="6,0" Margin="4,0,0,0" ToolTip="Remove"
+                                       AutomationProperties.Name="{Binding StringFormat=Remove {0}}"
+                                       Appearance="Transparent" BorderThickness="0"
+                                       Command="{Binding DataContext.RemoveTagCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                       CommandParameter="{Binding}" />
+                            <TextBlock Text="{Binding}" ToolTip="{Binding}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <DockPanel Margin="0,4,0,0">
+            <ui:Button DockPanel.Dock="Right" Content="Add" Margin="6,0,0,0" Command="{Binding AddTagCommand}" />
+            <TextBox x:Name="TagBox" AutomationProperties.Name="New tag" Text="{Binding TagText, UpdateSourceTrigger=PropertyChanged}"
+                     PreviewKeyDown="OnTagPreviewKeyDown" LostKeyboardFocus="OnTagLostFocus" />
+        </DockPanel>
+        <Popup IsOpen="{Binding TagSuggestionsOpen, Mode=OneWay}" PlacementTarget="{Binding ElementName=TagBox}" Placement="Bottom"
+               StaysOpen="True" AllowsTransparency="True">
+            <Border Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource PopupBorderBrush}" BorderThickness="1" CornerRadius="{StaticResource ItemCornerRadius}" Padding="2" MinWidth="180">
+                <!-- Not focusable, as the ICAO suggestions in the header: the row is taken from under the pointer on press. -->
+                <ListBox ItemsSource="{Binding TagSuggestions}" SelectedItem="{Binding SelectedTagSuggestion}" Focusable="False"
+                         PreviewMouseLeftButtonDown="OnTagSuggestionPress">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                            <Setter Property="Focusable" Value="False" />
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                </ListBox>
+            </Border>
+        </Popup>
+    </StackPanel>
+</UserControl>

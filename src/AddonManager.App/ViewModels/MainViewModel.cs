@@ -40,7 +40,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private IReadOnlyList<string> bannerLines = [];
 
-    /// <summary>Filters the cards of the current tab by code, name and creator; kept when the tab or section changes.</summary>
+    /// <summary>Filters the cards of the current tab by code, tag, name and creator; kept when the tab or section changes.</summary>
     [ObservableProperty]
     private string searchText = "";
 
@@ -438,12 +438,12 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    /// <summary>Whether a card answers the search: any of its codes, its name, or the creator it shows. An empty search takes every card.</summary>
+    /// <summary>Whether a card answers the search: any of its codes or tags, its name, or the creator it shows. An empty search takes every card.</summary>
     private static bool Matches(Card card, string term)
     {
         bool Has(string? value) => value?.Contains(term, StringComparison.OrdinalIgnoreCase) == true;
         return term.Length == 0 || Has(card.Name) || Has(CardCredit.Of(card).Creator)
-            || card.Codes.Any(c => Has(c.Value)) || card.TypeDesignators.Any(Has);
+            || card.Codes.Any(c => Has(c.Value)) || card.TypeDesignators.Any(Has) || card.Tags.Any(Has);
     }
 
     private async Task LoadImageAsync(CardViewModel vm, string path)

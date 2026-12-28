@@ -10,6 +10,7 @@ public partial class AirportDialog : UserControl
     public AirportDialog()
     {
         InitializeComponent();
+        DialogFocus.Hold(this);
         // As in the card dialog: a click inside the panel must not reach the overlay, which closes it.
         MouseLeftButtonDown += (_, e) =>
         {

@@ -10,6 +10,8 @@ namespace AddonManager.App.ViewModels;
 /// <summary>The SimBrief flight (#45): getting it, what its panel opens, and turning on what it lacks.</summary>
 public sealed partial class MainViewModel
 {
+    public const string SimAlreadyRunsText = "MSFS is already running.";
+
     public const string NoSimBriefNameText = "Add your Navigraph alias or Pilot ID under SimBrief in Settings.";
 
     /// <summary>The flight on the World Map, or <c>null</c>. It is never stored.</summary>
@@ -67,6 +69,30 @@ public sealed partial class MainViewModel
         Apply(session.Current);
         if (refused is not null)
             ShowNotice(refused);
+    }
+
+    /// <summary>Starts MSFS (#68), after a change under way has finished, so it never starts in the middle of one. The app stays open.</summary>
+    [RelayCommand]
+    private async Task StartSim()
+    {
+        ClearNotice();
+        if (session.Paths is not { } paths)
+            return;
+        await session.ChangesDoneAsync();
+        if (session.IsSimRunning)
+        {
+            ShowNotice(SimAlreadyRunsText);
+            return;
+        }
+
+        try
+        {
+            services.OpenLink(paths.StartLink);
+        }
+        catch (Exception e)
+        {
+            ShowNotice($"MSFS could not be started: {e.Message}");
+        }
     }
 
     [RelayCommand]

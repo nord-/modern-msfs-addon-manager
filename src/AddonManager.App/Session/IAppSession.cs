@@ -87,6 +87,9 @@ public interface IAppSession
     /// <summary>The folders outside <paramref name="libraries"/> that Community links into, read now; empty when Community cannot be read.</summary>
     IReadOnlyList<LinkedFolder> LinkedFolders(IReadOnlyList<string> libraries);
 
+    /// <summary>Completes when no change of the links in Community or of the GSX folder is under way.</summary>
+    Task ChangesDoneAsync();
+
     /// <summary>Whether MSFS runs right now; false before the install is known.</summary>
     bool IsSimRunning { get; }
 

@@ -3,6 +3,7 @@ using AddonManager.App.Session;
 using AddonManager.App.ViewModels;
 using AddonManager.Core.Cards;
 using AddonManager.Infrastructure;
+using AddonManager.Sim2020;
 using static AddonManager.App.Tests.ViewModels.Boards;
 using static AddonManager.App.Tests.ViewModels.FlightBoards;
 
@@ -13,6 +14,7 @@ public sealed class MainViewModelFlightTests
     private readonly FakeSession session = new();
     private readonly List<string> asked = [];
     private readonly List<string> opened = [];
+    private Action<string>? onOpen;
     private Task<SimBriefResult> answer = Task.FromResult(new SimBriefResult(Plan(), null));
 
     public MainViewModelFlightTests() => session.State.SimBriefName = "some-pilot";
@@ -20,7 +22,11 @@ public sealed class MainViewModelFlightTests
     private MainViewModel Create(Board? board = null)
     {
         var vm = new MainViewModel(session, a => a(),
-            new DialogServices((_, _, _) => Task.FromResult(true), _ => Task.FromResult<ImageSource?>(null), () => null, opened.Add),
+            new DialogServices((_, _, _) => Task.FromResult(true), _ => Task.FromResult<ImageSource?>(null), () => null, link =>
+            {
+                opened.Add(link);
+                onOpen?.Invoke(link);
+            }),
             name =>
             {
                 asked.Add(name);
@@ -41,6 +47,61 @@ public sealed class MainViewModelFlightTests
     /// <summary>ESSA's add-on on card 1 and its one profile, both off.</summary>
     private static Board AllOff() => Board(Card(1, "ESSA Arlanda", codes: ["ESSA"], image: @"C:\essa.png"))
         .With(Facts("ESSA", addOns: [1], card: 1, profiles: Profile(@"C:\GSX\essa.off", off: true)));
+
+    private static readonly SimPaths Steam = new(null, @"C:\P", @"C:\P\Community", @"C:\P\Official\Steam");
+
+    [Fact]
+    public void Start_msfs_opens_the_start_link()
+    {
+        session.Paths = Steam;
+        var vm = Create();
+
+        vm.StartSimCommand.Execute(null);
+
+        Assert.Equal([Steam.StartLink], opened);
+        Assert.Empty(vm.BannerLines);
+    }
+
+    [Fact]
+    public async Task Start_msfs_waits_for_a_change_under_way()
+    {
+        session.Paths = Steam;
+        var change = new TaskCompletionSource();
+        session.ChangesDone = change.Task;
+        var vm = Create();
+
+        var start = vm.StartSimCommand.ExecuteAsync(null);
+        Assert.Empty(opened);
+
+        change.SetResult();
+        await start;
+        Assert.Equal([Steam.StartLink], opened);
+    }
+
+    [Fact]
+    public void Start_msfs_while_it_runs_says_so()
+    {
+        session.Paths = Steam;
+        session.IsSimRunning = true;
+        var vm = Create();
+
+        vm.StartSimCommand.Execute(null);
+
+        Assert.Empty(opened);
+        Assert.Equal([MainViewModel.SimAlreadyRunsText], vm.BannerLines);
+    }
+
+    [Fact]
+    public void A_start_that_fails_is_shown()
+    {
+        session.Paths = Steam;
+        onOpen = _ => throw new InvalidOperationException("no Steam");
+        var vm = Create();
+
+        vm.StartSimCommand.Execute(null);
+
+        Assert.Equal(["MSFS could not be started: no Steam"], vm.BannerLines);
+    }
 
     [Fact]
     public async Task Without_a_name_nothing_is_asked()

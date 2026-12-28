@@ -66,6 +66,11 @@ internal sealed class FakeSession : IAppSession
 
     public bool IsSimRunning { get; set; }
 
+    /// <summary>What <c>ChangesDoneAsync</c> returns.</summary>
+    public Task ChangesDone { get; set; } = Task.CompletedTask;
+
+    public Task ChangesDoneAsync() => ChangesDone;
+
     /// <summary>What <c>LibraryRefusal</c> returns; a test can return the "can't be read" text.</summary>
     public Func<string, string?>? Refuse { get; set; }
 

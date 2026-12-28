@@ -120,7 +120,10 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     private void Open(CardRef card, Board board)
-        => CardDialog = new CardDialogViewModel(session, board, card, services, ShowNotice, ClearNotice);
+    {
+        CardDialog = new CardDialogViewModel(session, board, card, services, ShowNotice, ClearNotice);
+        _ = CardDialog.RefreshOpenedAsync();
+    }
 
     /// <summary>A click on the World Map: the ring's card, or the read-only dialog for an airport without one.</summary>
     private void OpenRing(AirportRing ring)

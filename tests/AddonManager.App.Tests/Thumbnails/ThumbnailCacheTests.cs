@@ -99,4 +99,19 @@ public class ThumbnailCacheTests
         Assert.Null(whileLocked);
         Assert.NotNull(await cache.LoadAsync(path));
     }
+
+    [Fact]
+    public async Task A_replaced_file_is_loaded_again()
+    {
+        using var temp = new TempFolder();
+        var path = WriteJpeg(temp);
+        var cache = new ThumbnailCache();
+        var first = await cache.LoadAsync(path);
+
+        File.SetLastWriteTimeUtc(path, File.GetLastWriteTimeUtc(path).AddSeconds(1));
+        var second = await cache.LoadAsync(path);
+
+        Assert.NotNull(second);
+        Assert.NotSame(first, second);
+    }
 }

@@ -148,6 +148,21 @@ public sealed class ScanServiceTests : IDisposable
         Assert.Equal(TargetCount, second.Content.Reused);
     }
 
+    [Fact]
+    public async Task Rereading_one_package_touches_no_other_row_of_the_cache()
+    {
+        var input = (await Bounded(service.RunAsync(state, false))).ToBoardInput();
+        var reads = reader.ReadCalls;
+
+        var unchanged = service.Reread(input.Index.CopiesOf(new PackageName("p1")), input.Contents, full: false);
+        var full = service.Reread(input.Index.CopiesOf(new PackageName("p1")), input.Contents, full: true);
+
+        Assert.Equal((0, 1), (unchanged.Content.Read, full.Content.Read));
+        Assert.Equal(reads + 1, reader.ReadCalls);
+        Assert.Equal(TargetCount, cache.LoadAll().Count);
+        Assert.Equal(input.Contents.Select(c => c.Path), input.WithReread(full).Contents.Select(c => c.Path));
+    }
+
     private static PackageMemo MemoAt(string path)
         => new(path, PackageSource.Library, "x", null, null, null, [], []);
 

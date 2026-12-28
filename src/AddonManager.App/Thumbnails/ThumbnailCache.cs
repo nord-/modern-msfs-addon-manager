@@ -14,7 +14,7 @@ public sealed class ThumbnailCache
 {
     private const int DecodeWidth = 320;
 
-    private readonly ConcurrentDictionary<string, ImageSource> loaded = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, (ImageSource Image, (DateTime, long) Stamp)> loaded = new(StringComparer.OrdinalIgnoreCase);
 
     public Task<ImageSource?> LoadAsync(string? path)
     {
@@ -24,19 +24,33 @@ public sealed class ThumbnailCache
         var key = PathNormalizer.Normalize(path);
         return Task.Run(() =>
         {
-            if (loaded.TryGetValue(key, out var cached))
+            // Checked here, never on the UI thread: a sleeping network share can block the file system for seconds.
+            var stamp = Stamp(path);
+            if (loaded.TryGetValue(key, out var cached) && cached.Stamp == stamp)
+                return cached.Image;
+            if (stamp is null || Read(path) is not { } image)
             {
-                // Checked here, never on the UI thread: a sleeping network share can block File.Exists for seconds.
-                if (File.Exists(path))
-                    return cached;
                 loaded.TryRemove(key, out _);
                 return null;
             }
 
-            var image = Read(path);
             // Two loads of one path that overlap end on the same instance.
-            return image is null ? null : loaded.GetOrAdd(key, image);
+            return loaded.AddOrUpdate(key, (image, stamp.Value), (_, old) => old.Stamp == stamp ? old : (image, stamp.Value)).Image;
         });
+    }
+
+    /// <summary>When the file was written and how big it is; <c>null</c> when it cannot be seen.</summary>
+    private static (DateTime, long)? Stamp(string path)
+    {
+        try
+        {
+            var file = new FileInfo(path);
+            return file.Exists ? (file.LastWriteTimeUtc, file.Length) : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     private static ImageSource? Read(string path)

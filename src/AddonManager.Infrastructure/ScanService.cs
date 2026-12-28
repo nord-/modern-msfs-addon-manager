@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using AddonManager.Core.Cards;
 using AddonManager.Core.Community;
 using AddonManager.Core.Content;
 using AddonManager.Core.Gsx;
@@ -131,6 +132,46 @@ public sealed class ScanService(IPackageContentReader reader, IScanCache cache, 
 
         // Read last, so a profile copied while the run was scanning is seen by the next run's board and not lost between two reads (plan 4, D2).
         return new ScanOutcome(discovery, content, analysis, watch.Elapsed) { Gsx = ReadGsx(request.ShowGsx) };
+    }
+
+    /// <summary>
+    /// Reads these copies again on the caller's thread, without a run (#47): with <paramref name="full"/> all of them, else the changed ones.
+    /// A copy whose Library does not answer is left out, so it stays as it was.
+    /// </summary>
+    /// <param name="known">The contents of the latest scan.</param>
+    public PackageReread Reread(IEnumerable<PackageCopy> copies, IReadOnlyList<PackageContent> known, bool full)
+    {
+        var looked = new List<PackageCopy>();
+        var found = new List<PackageCopy>();
+        foreach (var copy in copies.Where(c => Directory.Exists(c.Library.Path)))
+        {
+            var manifest = Path.Combine(copy.Path, "manifest.json");
+            try
+            {
+                // Unlike File.Exists, it tells a file that is gone from one that may not be looked at.
+                File.GetAttributes(manifest);
+                found.Add(copy with { Manifest = ManifestReader.Read(manifest) });
+            }
+            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+            {
+                // Gone: looked at and not found.
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                continue;
+            }
+
+            looked.Add(copy);
+        }
+
+        var paths = looked.Select(c => PathNormalizer.Normalize(c.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        // Only the rows of these copies: the scanner removes every row it is given that has no target.
+        var content = new ContentScanner(reader, cache).Scan(
+            [.. found.Select(c => new ScanTarget(c.Name, PathNormalizer.Normalize(c.Path), PackageSource.Library, c.Manifest))],
+            [.. known.Where(c => paths.Contains(PathNormalizer.Normalize(c.Path)))],
+            [], full, null, disposal.Token);
+        return new PackageReread(looked, found, content);
     }
 
     /// <summary>Reads the GSX folder now; with GSX turned off it is not touched and counts as missing (#36).</summary>

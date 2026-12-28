@@ -118,6 +118,18 @@ internal sealed class FakeSession : IAppSession
         return Task.FromResult(ShowGsxMessage);
     }
 
+    /// <summary>The card and mode of each <c>RefreshCardAsync</c> call.</summary>
+    public List<(CardRef Card, bool Full)> Refreshed { get; } = [];
+
+    /// <summary>What <c>RefreshCardAsync</c> returns.</summary>
+    public string? RefreshMessage { get; set; }
+
+    public Task<string?> RefreshCardAsync(CardRef card, bool full)
+    {
+        Refreshed.Add((card, full));
+        return Task.FromResult(RefreshMessage);
+    }
+
     /// <summary>The card of each <c>SwitchCardAsync</c> call.</summary>
     public List<CardRef> Switched { get; } = [];
 

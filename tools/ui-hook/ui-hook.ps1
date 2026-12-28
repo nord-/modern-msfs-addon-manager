@@ -23,7 +23,7 @@ function Start-HookedApp([Parameter(Mandatory)][string]$DataDir, [int]$WaitSecon
 
     $script:UiHookDir = (New-Item -ItemType Directory -Force "$env:TEMP\ui-hook-$PID").FullName
     Remove-Item "$UiHookDir\*"
-    $env:DOTNET_STARTUP_HOOKS = "$UiHookRoot\tools\ui-hook\bin\Debug\net10.0-windows\UiHook.dll"
+    $env:DOTNET_STARTUP_HOOKS = "$UiHookRoot\tools\ui-hook\bin\Debug\net11.0-windows\UiHook.dll"
     $env:UI_HOOK_DIR = $UiHookDir
     $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=$UiHookPort"
     try {

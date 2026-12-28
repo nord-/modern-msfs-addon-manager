@@ -98,7 +98,7 @@ flightsim.to/addon/105454 (DaveGaming, v1.0.4, gratis, källkod på GitHub, bety
 
 ## Krav (beslutade)
 
-- **Plattform:** .NET 10 som minimum (.NET 11 släpps snart – sikta på att kunna lyfta).
+- **Plattform:** .NET 11 (Rickard, 2026-12-28, #54; tidigare .NET 10).
 - **Repo:** https://github.com/nord-/modern-msfs-addon-manager (publikt, MIT).
 - **MSFS 2020: must have.**
 - **Snabb start är ett fokus.** All skanning av kataloger och BGL-filer sker på en bakgrundstråd. Gränssnittet ska gå att använda direkt.
@@ -161,10 +161,10 @@ Termerna definieras i [GLOSSARY.md](GLOSSARY.md).
 - Thumbnails tas från paketets egna filer, med platshållare per typ som reserv.
 
 **Teknik och leverans**
-- C# / .NET 10, WPF + WPF-UI, karta med WebView2 + Leaflet och tiles utan API-nyckel.
+- C# / .NET 11, WPF + WPF-UI, karta med WebView2 + Leaflet och tiles utan API-nyckel.
 - Gränssnittet är **bara på engelska**, utan stöd för flera språk.
 - **Bara mörkt tema.**
-- Distribueras som **framework-dependent single-file exe** via GitHub Releases. .NET 10 Desktop Runtime följer inte med. Saknas den visar .NET:s egen startfil en dialog med länk till nedladdning från Microsoft. Appen visar en notis när det finns en ny release, men uppdaterar sig inte automatiskt.
+- Distribueras som **framework-dependent single-file exe** via GitHub Releases. .NET 11 Desktop Runtime följer inte med. Saknas den visar .NET:s egen startfil en dialog med länk till nedladdning från Microsoft. Appen visar en notis när det finns en ny release, men uppdaterar sig inte automatiskt.
 
 **Utanför MVP:n**
 - MSFS 2024 (men sim-specifika delar ska gå att byta).

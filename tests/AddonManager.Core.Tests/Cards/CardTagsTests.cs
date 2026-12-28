@@ -100,4 +100,23 @@ public sealed class CardTagsTests
 
         Assert.Equal(["EUROPE"], w.State.FindCard(id)!.RemovedTags);
     }
+
+    [Fact]
+    public void A_tag_removed_everywhere_leaves_every_card_and_comes_back_only_with_a_new_add_on_in_its_folder()
+    {
+        Add("europe", "essa-x", "ESSA");
+        Add("asia", "rjtt-x", "RJTT");
+        editor.AddTag(w.State, CardOf("rjtt-x").Id, "Europe");
+
+        editor.RemoveTagEverywhere(w.State, BoardBuilder.Build(w.State, w.Input()), "EUROPE");
+
+        Assert.Equal("", Tags("essa-x"));
+        Assert.Equal("asia", Tags("rjtt-x"));
+        // Only the folder's card has to remember it.
+        Assert.Empty(w.State.FindCard(CardOf("rjtt-x").Id)!.RemovedTags);
+
+        Add("europe", "ekch-x", "EKCH");
+        Assert.Equal("", Tags("essa-x"));
+        Assert.Equal("europe", Tags("ekch-x"));
+    }
 }

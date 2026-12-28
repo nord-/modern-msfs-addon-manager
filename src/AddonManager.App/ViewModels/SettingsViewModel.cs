@@ -1,5 +1,6 @@
 using System.Reflection;
 using AddonManager.App.Session;
+using AddonManager.Core.Cards;
 using AddonManager.Core.Packages;
 using AddonManager.Sim2020;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -7,12 +8,14 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AddonManager.App.ViewModels;
 
-/// <summary>Settings: the Libraries, added and removed through the session, the folders Community links into, GSX on or off and About.</summary>
+/// <summary>Settings: the Libraries, added and removed through the session, the folders Community links into, GSX on or off, the tags and About.</summary>
 public sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly IAppSession session;
     private readonly Action<Action> post;
     private readonly Func<string?> pickFolder;
+    private readonly Func<string, string, bool, Task<bool>> confirm;
+    private Board? lastBoard;
     private IReadOnlyList<LibraryRoot>? lastLibraries;
     private SimPaths? lastPaths;
     private int queued;
@@ -30,6 +33,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private bool showGsx = true;
 
+    /// <summary>Every tag a card has, by name (#69).</summary>
+    [ObservableProperty]
+    private IReadOnlyList<string> tags = [];
+
     [ObservableProperty]
     private string databaseFile = "";
 
@@ -41,8 +48,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     private string? unsavedSimBriefName;
     private Task saving = Task.CompletedTask;
 
-    public SettingsViewModel(IAppSession session, Action<Action> post, Func<string?> pickFolder)
+    /// <param name="confirm">As <c>DialogServices.Confirm</c>.</param>
+    public SettingsViewModel(IAppSession session, Action<Action> post, Func<string?> pickFolder, Func<string, string, bool, Task<bool>> confirm)
     {
+        this.confirm = confirm;
         this.session = session;
         this.post = post;
         this.pickFolder = pickFolder;
@@ -68,6 +77,15 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private async Task RemoveAsync(string folder)
         => Message = await session.RemoveLibraryAsync(folder);
+
+    /// <summary>Removes a tag from every card, after a Yes: it cannot be undone.</summary>
+    [RelayCommand]
+    private async Task RemoveTagAsync(string tag)
+    {
+        var count = lastBoard is null ? 0 : CardTagsOf(lastBoard).Count(t => t.Contains(tag, StringComparer.OrdinalIgnoreCase));
+        if (await confirm("Remove tag", $"Remove the tag {tag} from {count} {(count == 1 ? "add-on" : "add-ons")}?", true))
+            Message = await session.RemoveTagEverywhereAsync(tag);
+    }
 
     /// <summary>The GSX switch, bound OneWay like a card's switch: it always raises the property, so a refused click snaps back.</summary>
     [RelayCommand]
@@ -118,9 +136,21 @@ public sealed partial class SettingsViewModel : ObservableObject
         });
     }
 
+    /// <summary>The tags of each card, also of one that is not shown.</summary>
+    private static IEnumerable<IReadOnlyList<string>> CardTagsOf(Board board) => board.Cards.Select(c => c.Tags).Concat(board.HiddenTags);
+
     private void Apply(SessionView view)
     {
         ShowGsx = view.Board?.ShowsGsx ?? true;
+        if (view.Board is { } board && !ReferenceEquals(board, lastBoard))
+        {
+            lastBoard = board;
+            string[] now = [.. CardTagsOf(board).SelectMany(t => t).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)];
+            // The same tags keep their rows, and with them the keyboard focus.
+            if (!now.SequenceEqual(Tags))
+                Tags = now;
+        }
+
         ShowSimBriefName();
         if (view.Phase == SessionPhase.Ready && unsavedSimBriefName is { } name)
         {

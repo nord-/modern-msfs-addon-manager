@@ -83,6 +83,13 @@ public sealed partial class AppSession
     public Task<string?> RemoveTagAsync(CardRef card, string tag)
         => Task.Run(() => Edit([card], (links, board, ids) => links.Editor.RemoveTag(State, board, ids[0], tag)));
 
+    public Task<string?> RemoveTagEverywhereAsync(string tag) => Task.Run(() => Change(links =>
+    {
+        if (view.Board is { } shown)
+            links.Editor.RemoveTagEverywhere(State, shown, tag);
+        return null;
+    }));
+
     public Task<string?> SplitAsync(CardRef card, PackageKey package)
         => Task.Run(() => Edit([card], (links, _, ids) => links.Editor.Split(State, ids[0], package)).Message);
 

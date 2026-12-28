@@ -61,7 +61,7 @@ public partial class App : Application
             url => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }));
         var main = new MainViewModel(session, post, services, SimBriefClient.Create().GetLatestAsync);
         var firstRun = new FirstRunViewModel(session, post, PickFolder);
-        var settings = new SettingsViewModel(session, post, PickFolder);
+        var settings = new SettingsViewModel(session, post, PickFolder, services.Confirm);
 
         // Beside the database file, so --data-dir covers WebView2's data and the window's place too.
         var dataFolder = Path.GetDirectoryName(Path.GetFullPath(databaseFile))!;

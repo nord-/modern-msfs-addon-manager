@@ -23,6 +23,9 @@ public sealed record Board(IReadOnlyList<Card> Cards)
     /// <summary>False when there is no GSX folder to read, so no profile can be said to be missing.</summary>
     public bool KnowsGsx { get; init; } = true;
 
+    /// <summary>The added tags of each stored card that is not shown, such as a profile-only card while GSX is off; Settings lists them too (#69).</summary>
+    public IReadOnlyList<IReadOnlyList<string>> HiddenTags { get; init; } = [];
+
     /// <summary>The built-in aircraft with a type designator, by Package name.</summary>
     public IReadOnlyList<BuiltInAircraft> BuiltInAircraft { get; init; } = [];
 

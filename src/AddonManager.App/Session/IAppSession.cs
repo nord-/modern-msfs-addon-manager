@@ -135,6 +135,9 @@ public interface IAppSession
     /// <summary>Removes a tag from the card, also one that comes from its folders, and remembers the removal.</summary>
     Task<string?> RemoveTagAsync(CardRef card, string tag);
 
+    /// <summary>Removes a tag from every card (#69), also while MSFS runs; a tag that comes from folders stays away from the cards there are now.</summary>
+    Task<string?> RemoveTagEverywhereAsync(string tag);
+
     /// <summary>Splits one Package off onto a new card of its own; also while MSFS runs, since no link changes.</summary>
     Task<string?> SplitAsync(CardRef card, PackageKey package);
 

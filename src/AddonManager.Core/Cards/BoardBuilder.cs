@@ -30,11 +30,13 @@ public static class BoardBuilder
 
         var board = new Board(Ordered(WithBuiltIns(cards, facts)));
         var airports = AirportFacts.Build(board, input);
+        var shown = board.Cards.Select(c => c.Id).ToHashSet();
         return board with
         {
             Airports = airports,
             Rings = AirportRings.Build(airports, input.GsxFolderFound),
             ShowsGsx = state.ShowGsx,
+            HiddenTags = [.. state.Cards.Where(r => !shown.Contains(r.Id) && r.AddedTags.Count > 0).Select(r => (IReadOnlyList<string>)[.. r.AddedTags])],
             KnowsGsx = input.GsxFolderFound,
             BuiltInAircraft = BuiltInAircraftOf(input),
         };

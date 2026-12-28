@@ -10,10 +10,16 @@ namespace AddonManager.App.Tests.ViewModels;
 public sealed class SettingsViewModelTests
 {
     private readonly FakeSession session = new();
+    private readonly List<string> prompts = [];
+    private bool answer = true;
     private string? picked;
 
     private SettingsViewModel Create(Action<Action>? post = null)
-        => new(session, post ?? (a => a()), () => picked);
+        => new(session, post ?? (a => a()), () => picked, (_, text, _) =>
+        {
+            prompts.Add(text);
+            return Task.FromResult(answer);
+        });
 
     private static SessionView Ready(IReadOnlyList<LibraryRoot> libraries, Core.Cards.Board? board = null)
         => new(SessionPhase.Ready, board ?? Board(), null, null) { Libraries = libraries };
@@ -33,6 +39,54 @@ public sealed class SettingsViewModelTests
         var vm = Create();
 
         Assert.Equal([@"D:\Both", @"D:\Scenery"], vm.Libraries);
+    }
+
+    private static Core.Cards.Board Tagged() => Board(
+        Card(1, "Arlanda") with { Tags = ["sweden", "Big"] }, Card(2, "Bromma") with { Tags = ["Sweden"] }, Card(3, "Jet", Core.Content.Category.Aircraft));
+
+    [Fact]
+    public void The_tags_of_every_card_are_listed_once_by_name_and_follow_the_board()
+    {
+        var vm = Create();
+        Show(Ready([], Tagged()));
+        Assert.Equal(["Big", "sweden"], vm.Tags);
+        var rows = vm.Tags;
+
+        Show(Ready([], Tagged()));
+        Assert.Same(rows, vm.Tags);
+
+        Show(Ready([], Board()));
+        Assert.Empty(vm.Tags);
+    }
+
+    [Fact]
+    public async Task A_tag_of_a_card_that_is_not_shown_is_listed_and_counted()
+    {
+        var vm = Create();
+        Show(Ready([], Tagged() with { HiddenTags = [["night"], ["Sweden"]] }));
+        Assert.Equal(["Big", "night", "sweden"], vm.Tags);
+
+        await vm.RemoveTagCommand.ExecuteAsync("sweden");
+
+        Assert.Equal("Remove the tag sweden from 3 add-ons?", prompts[^1]);
+    }
+
+    [Fact]
+    public async Task A_tag_is_removed_everywhere_only_after_a_yes()
+    {
+        var vm = Create();
+        Show(Ready([], Tagged()));
+        answer = false;
+        await vm.RemoveTagCommand.ExecuteAsync("sweden");
+        Assert.Empty(session.TagsRemovedEverywhere);
+
+        answer = true;
+        session.RemoveTagMessage = "userdata.db is locked";
+        await vm.RemoveTagCommand.ExecuteAsync("sweden");
+
+        Assert.Equal(["sweden"], session.TagsRemovedEverywhere);
+        Assert.Equal("Remove the tag sweden from 2 add-ons?", prompts[^1]);
+        Assert.Equal("userdata.db is locked", vm.Message);
     }
 
     [Fact]

@@ -139,10 +139,24 @@ public sealed class CardEditor(IUserStateStore store, TimeProvider clock)
     public void RemoveTag(UserState state, Board board, long card, string tag)
     {
         using var change = store.BeginChange();
-        var fromFolder = board.Cards.Any(c => c.Id == card && CardTags.Folders(c.Packages.Select(p => (p.Library, p.Path))).Contains(tag, StringComparer.OrdinalIgnoreCase));
-        Require(state, card).RemoveTag(tag, fromFolder);
+        Require(state, card).RemoveTag(tag, FromFolder(board, card, tag));
         store.Save(state);
     }
+
+    /// <summary>Removes a tag from every card (#69), as <see cref="RemoveTag"/> does from one; also from a card the board does not show.</summary>
+    public void RemoveTagEverywhere(UserState state, Board board, string tag)
+    {
+        using var change = store.BeginChange();
+        foreach (var record in state.Cards)
+        {
+            record.RemoveTag(tag, FromFolder(board, record.Id, tag));
+        }
+
+        store.Save(state);
+    }
+
+    private static bool FromFolder(Board board, long card, string tag)
+        => board.Find(card) is { } shown && CardTags.Folders(shown.Packages.Select(p => (p.Library, p.Path))).Contains(tag, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Adds an ICAO code to a Scenery card. Any 3 to 5 letters or digits are accepted, stored upper-case. An ICAO code another

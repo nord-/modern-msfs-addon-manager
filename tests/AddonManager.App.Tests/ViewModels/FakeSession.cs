@@ -309,6 +309,18 @@ internal sealed class FakeSession : IAppSession
         return Task.FromResult<string?>(null);
     }
 
+    /// <summary>The tag of each <c>RemoveTagEverywhereAsync</c> call.</summary>
+    public List<string> TagsRemovedEverywhere { get; } = [];
+
+    /// <summary>What <c>RemoveTagEverywhereAsync</c> returns.</summary>
+    public string? RemoveTagMessage { get; set; }
+
+    public Task<string?> RemoveTagEverywhereAsync(string tag)
+    {
+        TagsRemovedEverywhere.Add(tag);
+        return Task.FromResult(RemoveTagMessage);
+    }
+
     /// <summary>The card and Package of each <c>SplitAsync</c> call.</summary>
     public List<(CardRef Card, PackageKey Package)> Splits { get; } = [];
 

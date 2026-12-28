@@ -104,6 +104,9 @@ public sealed record CardPackage(
     /// <summary>The Package's thumbnail, also when it is not found (the last scanned value).</summary>
     public string? ThumbnailPath { get; init; }
 
+    /// <summary>A GSX profile that is turned off.</summary>
+    public bool Off { get; init; }
+
     /// <summary>A GSX profile's scenario; null for other Packages and when the file names none.</summary>
     public string? Scenario { get; init; }
 

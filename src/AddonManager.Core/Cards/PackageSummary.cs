@@ -48,6 +48,9 @@ public sealed record PackageSummary(
     /// <summary>The scenery a GSX profile says it is made for; null for other Packages.</summary>
     public string? Scenario { get; init; }
 
+    /// <summary>A GSX profile that is turned off.</summary>
+    public bool Off { get; init; }
+
     /// <summary>The Package's identity across kinds.</summary>
     public PackageKey Key => new(Kind, Name);
 

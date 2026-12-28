@@ -55,7 +55,7 @@ public static class BoardBuilder
             p.Codes,
             facts.IsOn(p),
             p.Presence == Presence.Found && p.Lock == LockReason.None && p.Copies.Count > 0,
-            p.Presence == Presence.NotFound) { ThumbnailPath = p.ThumbnailPath, Airports = p.Airports, Creator = p.Creator, Scenario = p.Scenario, OwnCodes = p.OwnCodes }).ToList();
+            p.Presence == Presence.NotFound) { ThumbnailPath = p.ThumbnailPath, Airports = p.Airports, Creator = p.Creator, Scenario = p.Scenario, Off = p.Off, OwnCodes = p.OwnCodes }).ToList();
 
         // Type designators are shown on Aircraft cards only (spec 6.4).
         IReadOnlyList<string> designators = layout.Section == Category.Aircraft

@@ -9,8 +9,8 @@ namespace AddonManager.Infrastructure;
 /// </summary>
 public static class GsxFolderReader
 {
-    /// <summary>Reads the <c>.ini</c> files at the top level of <paramref name="folder"/>; a folder that is missing or cannot be listed is <see cref="GsxFolderContent.Missing"/>.</summary>
-    public static GsxFolderContent Read(string folder) => Read(folder, f => Directory.EnumerateFiles(f, "*.ini"));
+    /// <summary>Reads the <c>.ini</c> and <c>.off</c> files at the top level of <paramref name="folder"/>; a folder that is missing or cannot be listed is <see cref="GsxFolderContent.Missing"/>.</summary>
+    public static GsxFolderContent Read(string folder) => Read(folder, f => Directory.EnumerateFiles(f, "*.ini").Concat(Directory.EnumerateFiles(f, "*" + GsxFileName.OffExtension)));
 
     internal static GsxFolderContent Read(string folder, Func<string, IEnumerable<string>> listFiles) => Read(folder, listFiles, ReadGeneral);
 

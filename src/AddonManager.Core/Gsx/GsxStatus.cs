@@ -19,14 +19,14 @@ public static class GsxStatus
 
     public static string SearchLink(AirportCode code) => SearchTemplate.Replace("{code}", code.Value.ToLowerInvariant());
 
-    /// <summary>The Found profile Packages at the code, whatever their card. None is Missing, one is Installed, more are Two profiles.</summary>
+    /// <summary>The Found profile Packages at the code, whatever their card. Those that are on are counted: none is Missing, one is Installed, more are Two profiles.</summary>
     public static GsxAirport For(AirportCode code, IReadOnlyList<PackageSummary> profiles)
     {
         var found = profiles
             .Where(p => p.Presence == Presence.Found && p.Codes.Contains(code))
             .OrderBy(p => p.Name.Value, Names)
             .ToList();
-        var status = found.Count switch
+        var status = found.Count(p => !p.Off) switch
         {
             0 => GsxMark.Missing,
             1 => GsxMark.Installed,

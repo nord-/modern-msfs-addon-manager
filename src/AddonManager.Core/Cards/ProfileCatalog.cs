@@ -13,7 +13,7 @@ public static class ProfileCatalog
     private static readonly StringComparer Names = StringComparer.OrdinalIgnoreCase;
 
     /// <summary>
-    /// A summary for every profile file that is a Package (its Airport is known, or it is already on a card), sorted by name. A profile exists only while its <c>.ini</c> file does: one whose
+    /// A summary for every profile file that is a Package (its Airport is known, or it is already on a card), sorted by name. A profile exists only while its <c>.ini</c> or <c>.off</c> file does: one whose
     /// file is gone is on no card and in no dialog, whether or not the GSX folder is there (Rickard 2026-12-14); its stored row is left as it is.
     /// A profile that is on a card stays a Package, whether or not its ICAO code is known. A file whose Airport the
     /// analysis does not know is not a Package: it is looked at again on every call, since a later scan can make the Airport known.
@@ -81,6 +81,7 @@ public static class ProfileCatalog
             Kind = PackageKind.GsxProfile,
             Creator = profile.Creator,
             Scenario = profile.Scenario,
+            Off = profile.Off,
         };
     }
 }

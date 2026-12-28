@@ -35,7 +35,6 @@ public sealed class GsxFileNameTests
     [InlineData("eham.ini.bak")]
     [InlineData("readme.txt")]
     [InlineData("gsx.cfg")]
-    [InlineData("lpma.off")]
     [InlineData("essa-orbx.py")]
     public void Ignores_other_extensions(string file)
         => Assert.False(GsxFileName.TryParse(file, out _));

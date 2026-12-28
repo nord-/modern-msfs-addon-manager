@@ -437,6 +437,7 @@ Settings visar Libraries per menysektion (Scenery, Aircraft, Other) med "Add Lib
 
 Designen står i `docs/superpowers/specs/2026-12-06-plan-5e-gui-design.md` (issue #25 och #30), framtagen med Rickard 2026-12-06 med skisser i brainstormingens följeslagare. Den förra plan 5e (resten av Settings, #29) blir plan 5f, och om den görs alls avgörs senare. Planen ersätter 5a D12 (GSX-märkets texter och etiketterna "Built-in" och "Next sim start"), plan 5b:s switchregel ("på när alla de är på") och "Ingen switch på väggen" i gränssnittsbesluten 2026-10-28. Settings, första start och felsidan ritas inte om utöver att de hamnar i det nya skalet.
 
+- **Menyn har samma bakgrund som innehållet (2026-12-26).** Rickard. Ersätter menyfärgen `#1B1B1B` nedan.
 - **BOB-utseendet.** Mörkt, lugnt, luftigt och rundat, inte Material. WPF-UI:s mörka tema ligger kvar, och en uppsättning resurser ovanpå håller färgerna och formerna: meny `#1B1B1B`, innehåll `#1F1F1F`, kort `#2A2A2A`, radie 7 px för menyrader och flikar och 14 px för kort och kortdialogen, pillfärgerna grön, bärnsten, röd, blå och grå samt stilarna för menyrad, flik, pill och kortets switch. Ingen färg eller radie upprepas i en vy som skrivs om. Värden som specen inte anger (bildhöjd, pillernas stil, gråtonerna i meny och flikar) väljs i planen och ligger i temat.
 - **Sidrubriken.** Skalets stora rubrik ersätter Settings egen rubrik "Settings". Scenery, Aircraft och Other får rubrik, en ikonknapp för Rescan (tooltip "Rescan (F5)") och en sammanfattningsrad ("214 add-ons in 4 libraries, 131 on"); ett kort utan switch räknas aldrig som på.
 - **En switch på varje kort.** Den är på när något av de paket som går att slå om är på (förut: alla). Ett klick på ett kort som är Mixed slår av allt, så Mixed till allt på tar två klick eller dialogen (Rickard, 2026-12-06 och 2026-12-07). Ett kort där inget går att slå om har ingen switch, eftersom MSFS kan läsa in det och en switch som visar "Off" vore fel; trafikljuset och dialogen visar varför (Rickard, 2026-12-07). Regeln är exakt `!CardSwitch.HasSwitchable`.
@@ -513,6 +514,27 @@ Rickards beslut 2026-12-26: för en fil som är **skadad eller inte vår** får 
 
 Följer av planen: en fil från före reworken döps om till `userdata.db.before-rework-<tid>`, inte raderas, så Libraries, kortnamn, bilder och sammanslagningar får göras om. CLI:n ersätter aldrig en fil utan ber om att appen körs en gång.
 
+## Beslut för kartan (2026-12-26, #51)
+
+Spec: `docs/superpowers/specs/2026-12-26-world-map-design.md`. ADR 0004.
+
+- **World Map är en egen menypunkt.** Ersätter vyväxlingen `Cards | Map` från 2026-10-28.
+- **Inbyggd och Marketplace är samma sak** (Rickard: "Inbyggd är väl samma sak som Marketplace?"). Ringen är blå för Marketplace, grön för ett tillägg som är på och grå för ett som är av, och streckad när GSX-profil saknas.
+- **Finns flygplatsen i Marketplace medan ett tillägg är på blir ringen gul.** Rickard: "Några scenery är utökningar av Marketplace, så det borde vara en varning, inte ett fel" och "Ingen varningstriangel men gör ringen gul". Kortväggen och dialogen får ingen ny varning.
+- **Generiska flygplatser visas inte,** utom när de har en GSX-profil; då räknas de som Marketplace. Ingen "Visa alla flygplatser" och ingen klustring (ersätter beslutet 2026-10-25). Innehållsfixturen ger 288 ringar, alla med position.
+- **Sökrutan hittar, den filtrerar inte:** på ICAO och flygplatsens namn, och kartan centreras vid val eller när bara en matchar.
+- **MapLibre + OpenFreeMap i stället för Leaflet.** Ingen betaltjänst; OpenFreeMap behöver dessutom ingen nyckel.
+
+## World Map är implementerad (2026-12-26)
+
+Menypunkten World Map (#51) är byggd enligt `docs/superpowers/specs/2026-12-26-world-map-design.md`: en ring per flygplats, klick öppnar kortdialogen (eller en skrivskyddad dialog för en Marketplace-flygplats utan kort), sökning på kod och namn, och en text i stället för kartan när WebView2 saknas. Den manuella kontrollen på simmaskinen återstår.
+
+Skillnader mot specen och planen:
+
+- **Vägar och järnvägar visas inte.** Rickard 2026-12-26: det var väldigt mycket vägar på kartan.
+- Den skrivskyddade dialogen visar raden "No GSX profile" bara när ringen är streckad, så utan GSX-mapp påstår den inget, precis som kortdialogen.
+- En söktext som är en exakt ICAO-kod centrerar kartan men låter listan stå öppen när fler flygplatser matchar, så att "Biarritz" går att välja efter "biar".
+
 ## Komponenter och bedömd svårighet
 
 | Del | Svårighet | Anteckning |
@@ -522,7 +544,7 @@ Följer av planen: en fil från före reworken döps om till `userdata.db.before
 | Bakgrundsskanning och cache | Medel | Inkrementell skanning, SQLite-cache, filbevakning, prioritetsordning. |
 | BGL-tolkning (flygplatser) | Medel–hög | Airport-poster ur Community-, Library- och Official-paket. Formatet är kartlagt (bl.a. Little Navmap, open source). |
 | Hierarki: Airport → Addons, flygplan → liveries | Medel | Kopplingsregler, manuella kopplingar. |
-| Karta | Medel | WebView2 + Leaflet, klustring av cirka 40 000 flygplatser. |
+| Karta | Medel | WebView2 + MapLibre, cirka 300 ringar utan klustring. |
 | GSX-profiler | Låg–medel | `.ini` och `.py`, profiler i scenery-mappar, dra och släpp. |
 | Djuplänkar för sök | Låg | URL-mallar. |
 | Snyggt gränssnitt | Medel | Tar mest tid i praktiken. |

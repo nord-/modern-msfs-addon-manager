@@ -43,6 +43,7 @@ C# / WPF + WPF-UI. Map via WebView2 + MapLibre GL JS with OpenFreeMap tiles that
 
 - A finished implementation plan always ends with pushing the branch and creating a pull request (Rickard, 2026-12-26); do not ask which way to finish.
 - Test headless by default, as far as it goes (Rickard, 2026-12-28): unit tests first; what only the running app can show is checked without mouse, keyboard or an unlocked desktop, always with `--data-dir`. Use `tools/ui-hook` (see its README) for WPF focus and keys, the map page, menu selection and screenshots. Simulated mouse or keyboard input only when nothing else can show it, and only after asking. Say what stayed unchecked.
+- Releases are automatic (#48): a push to `master` whose commits since the last `v*` tag include `feat`, `fix`, `perf`, a revert or a breaking change tags the next version and publishes the exe (`tools/next-version.ps1`, self-test with `-Test`). So the commit type decides whether a release is made.
 - Line endings are CRLF (`.gitattributes`: `* text=auto eol=crlf`).
 - `ANALYS.md` is Swedish; `README.md` is English.
 

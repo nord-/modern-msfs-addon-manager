@@ -80,6 +80,10 @@ A Scenery card with an ICAO code, on the Airports tab.
 A Scenery card with no ICAO code, such as mesh, landmarks, regions or photo scenery, on the Landscapes / Other tab.
 _Avoid_: Scenery (as a type), area, regional scenery
 
+**Flight**:
+The user's latest SimBrief flight plan, shown on the World Map until it is closed. There is at most one, and it is never stored.
+_Avoid_: Route, plan
+
 **Container**:
 The identity of an aircraft in the sim: the folder name under `SimObjects\Airplanes` that holds its `aircraft.cfg`. There is one Aircraft card per Container; a Package with several goes by its first by name.
 

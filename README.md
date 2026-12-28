@@ -23,6 +23,7 @@ Run it with `dotnet run --project src/AddonManager.App`. On first start the app 
 - Toggle addons on and off by linking packages into the Community folder (directory junctions). Your files stay where you put them.
 - Addons shown as cards under Scenery, Aircraft and Other, grouped per airport and per aircraft, which you can merge, move and rename.
 - World Map of the airports with scenery or a GSX profile: built in or add-on, on or off, with search by code and name. It is drawn with [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js) (BSD-3-Clause) on map data from [OpenFreeMap](https://openfreemap.org), © [OpenMapTiles](https://www.openmaptiles.org/), data from [OpenStreetMap](https://www.openstreetmap.org/copyright).
+- Your latest SimBrief flight on the World Map: whether both airports have scenery and a GSX profile and whether you have the aircraft, and one button that turns on what is off.
 - A GSX pill on each airport card (installed, missing or two profiles), with a search link for GSX profiles, and a switch per profile that turns it off (renamed to `.off`) and on again.
 - Find scenery for airports you don't have yet (links to flightsim.to and other stores).
 - A clean, modern user interface.

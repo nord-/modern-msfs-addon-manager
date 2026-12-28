@@ -567,6 +567,19 @@ Rickard godkände regler och skiss:
 - **En droppad profil som finns avstängd** ersätter den: `.off`-filen tas bort.
 - **UI:** en switch per profilrad i kortdialogen, avstängd rad nedtonad. Pillret räknar bara profiler som är på. "No GSX profile is on for X." när alla är av. Streckad ring på kartan när ingen profil är på.
 
+## SimBrief-flygning (2026-12-28, #45)
+
+Spec: [`docs/superpowers/specs/2026-12-28-simbrief-flight-design.md`](https://github.com/nord-/modern-msfs-addon-manager/blob/2977cf7e2a4c6034c102b4163c1ac795e55077b5/docs/superpowers/specs/2026-12-28-simbrief-flight-design.md). Rickards beslut:
+
+- **Aktivering per flygning ingår nu.** Ersätter att den låg utanför MVP:n. En knapp slår på det som saknas för flygningen, men bara när valet är självklart, och stänger aldrig av något.
+- **Flygningen visas på World Map**, inte på en egen sida som i BOB: en panel till vänster, rutten som storcirkel och de andra ringarna nedtonade.
+- **Ett avstängt tillägg slås inte på när flygplatsen finns i Marketplace.** Inbyggd scenery räcker.
+- **Söklänken för scenery** är `https://flightsim.to/airports?q={kod}`; Rickard har kontrollerat den i en webbläsare.
+
+Följer av SimBriefs villkor: planen hämtas bara när användaren trycker på knappen. Hur svaret läses bygger på Rickards eget repo MsfsOfpLog.
+
+Implementerat 2026-12-28 enligt specen; den manuella kontrollen med ett riktigt konto återstår.
+
 ## Komponenter och bedömd svårighet
 
 | Del | Svårighet | Anteckning |

@@ -1,6 +1,7 @@
 using AddonManager.App.Session;
 using AddonManager.Core.Cards;
 using AddonManager.Core.Gsx;
+using AddonManager.Core.Linking;
 using AddonManager.Core.Packages;
 using AddonManager.Infrastructure;
 
@@ -56,6 +57,48 @@ public sealed class AppSessionGsxTests : SessionHarness
         await Bounded(session.ShowGsxAsync(false));
 
         Assert.False(Assert.Single(session.Current.Board!.Rings).Dashed);
+    }
+
+    private string DroppedProfile(string name = "eham-new.ini")
+    {
+        var path = Path.Combine(machine.Root, name);
+        File.WriteAllText(path, "[general]\ncreator = Me\n[gate 1]\nparkingsystem = Marshaller\n");
+        return path;
+    }
+
+    [Fact]
+    public async Task A_dropped_profile_is_copied_and_shows_on_its_card_at_once_and_a_later_one_replaces_it()
+    {
+        var session = await EhamAsync();
+        machine.WriteGsx("eham-new.ini");
+
+        Assert.Null(await Bounded(session.ImportGsxAsync([DroppedProfile()])));
+
+        Assert.Equal(GsxMark.Installed, CardOf(session.Current, "eham-x").Gsx);
+        Assert.Equal("Me", Assert.Single(CardOf(session.Current, "eham-x").GsxAirports[0].Profiles).Creator);
+        Assert.Contains("creator = Me", File.ReadAllText(Path.Combine(machine.Gsx, "eham-new.ini")));
+        Assert.True(File.Exists(DroppedProfile()));
+    }
+
+    [Fact]
+    public async Task A_drop_is_refused_while_msfs_runs_with_gsx_off_and_without_a_gsx_folder_and_copies_nothing()
+    {
+        var session = await EhamAsync();
+        var profile = DroppedProfile();
+
+        sim.Running = true;
+        Assert.Equal(SimRunningException.Text, await Bounded(session.ImportGsxAsync([profile])));
+        Assert.Equal(GsxImporter.NotGsxText, await Bounded(session.ImportGsxAsync([machine.Community])));
+        sim.Running = false;
+
+        await Bounded(session.ShowGsxAsync(false));
+        Assert.StartsWith("GSX is turned off.", await Bounded(session.ImportGsxAsync([profile])));
+        await Bounded(session.ShowGsxAsync(true));
+        Assert.Empty(machine.ListGsx());
+
+        Directory.Delete(machine.Gsx);
+        Assert.Contains("there is no GSX folder", await Bounded(session.ImportGsxAsync([profile])));
+        Assert.False(Directory.Exists(machine.Gsx));
     }
 
     [Fact]

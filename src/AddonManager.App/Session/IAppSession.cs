@@ -54,6 +54,12 @@ public interface IAppSession
     /// </summary>
     Task<string?> ShowGsxAsync(bool show);
 
+    /// <summary>
+    /// Copies dropped GSX profiles, loose or in a zip, to the GSX folder, over files of the same name, and shows them on their cards without a
+    /// scan (#49). Returns the refusal or what was left out, or <c>null</c>. Outside the Ready phase it does nothing.
+    /// </summary>
+    Task<string?> ImportGsxAsync(IReadOnlyList<string> files);
+
     /// <summary>The folders outside <paramref name="libraries"/> that Community links into, read now; empty when Community cannot be read.</summary>
     IReadOnlyList<LinkedFolder> LinkedFolders(IReadOnlyList<string> libraries);
 

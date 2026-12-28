@@ -14,7 +14,7 @@ public sealed record AppLinks(ChangeApplier Applier, LibraryEditor Libraries, Pa
 
 /// <summary>
 /// The composition root: the only place the app creates services. It opens the user database and
-/// the scan service and reads Community; it creates the link writer only here, for <see cref="ChangeApplier"/>, and never a GSX writer.
+/// the scan service and reads Community; it creates the link writer only here, for <see cref="ChangeApplier"/>.
 /// </summary>
 public sealed class AppServices : IDisposable
 {

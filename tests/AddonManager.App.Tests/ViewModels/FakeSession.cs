@@ -130,6 +130,18 @@ internal sealed class FakeSession : IAppSession
         return Task.FromResult(RefreshMessage);
     }
 
+    /// <summary>The files of each <c>ImportGsxAsync</c> call.</summary>
+    public List<IReadOnlyList<string>> Imported { get; } = [];
+
+    /// <summary>What <c>ImportGsxAsync</c> returns.</summary>
+    public string? ImportMessage { get; set; }
+
+    public Task<string?> ImportGsxAsync(IReadOnlyList<string> files)
+    {
+        Imported.Add(files);
+        return Task.FromResult(ImportMessage);
+    }
+
     /// <summary>The card of each <c>SwitchCardAsync</c> call.</summary>
     public List<CardRef> Switched { get; } = [];
 

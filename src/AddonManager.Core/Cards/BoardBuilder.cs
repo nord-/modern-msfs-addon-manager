@@ -43,11 +43,8 @@ public static class BoardBuilder
     private static List<BuiltInAircraft> BuiltInAircraftOf(BoardInput input)
         => [.. input.Analysis.Aircraft.BuiltIns
             .OrderBy(c => c.Name.Value, Names)
-            .Select(c => new BuiltInAircraft(PartOf(c, null), DesignatorsOf(c)))
+            .Select(c => new BuiltInAircraft(PartOf(c, null), AircraftIndex.ProvidedDesignators(c)))
             .Where(a => a.TypeDesignators.Count > 0)];
-
-    private static List<string> DesignatorsOf(PackageContent content)
-        => [.. content.AircraftConfigs.Select(c => c.TypeDesignator).OfType<string>().Distinct(Names).Order(Names)];
 
     private static List<PackageSummary> PackagesOf(IEnumerable<PackageKey> keys, IReadOnlyDictionary<PackageName, PackageSummary> summaries, IReadOnlyList<PackageSummary> profiles)
         => [.. ProfileCatalog.Resolve(keys, summaries, profiles)
@@ -72,7 +69,7 @@ public static class BoardBuilder
             p.Codes,
             facts.IsOn(p),
             p.Presence == Presence.Found && p.Lock == LockReason.None && p.Copies.Count > 0,
-            p.Presence == Presence.NotFound) { ThumbnailPath = p.ThumbnailPath, Airports = p.Airports, Creator = p.Creator, Scenario = p.Scenario, Off = p.Off, OwnCodes = p.OwnCodes, TypeDesignators = p.TypeDesignators }).ToList();
+            p.Presence == Presence.NotFound) { ThumbnailPath = p.ThumbnailPath, Airports = p.Airports, Creator = p.Creator, Scenario = p.Scenario, Off = p.Off, OwnCodes = p.OwnCodes, TypeDesignators = facts.ProvidedDesignatorsOf(p) }).ToList();
 
         // Type designators are shown on Aircraft cards only (spec 6.4).
         IReadOnlyList<string> designators = layout.Section == Category.Aircraft
@@ -184,15 +181,21 @@ public static class BoardBuilder
     {
         private readonly IReadOnlyDictionary<PackageName, PackageSummary> summaries;
         private readonly IReadOnlyList<PackageSummary> gsxProfiles;
+        private readonly Dictionary<string, PackageContent> contents;
 
         public Facts(BoardInput input, IReadOnlyDictionary<PackageName, PackageSummary> summaries, IReadOnlyList<PackageSummary> gsxProfiles)
         {
             Input = input;
             this.summaries = summaries;
             this.gsxProfiles = gsxProfiles;
+            contents = input.Contents.DistinctBy(c => c.Path, Names).ToDictionary(c => c.Path, Names);
         }
 
         public BoardInput Input { get; }
+
+        /// <summary>What a flight's type is matched against; a Package whose content isn't read keeps the designators it was last seen with.</summary>
+        public IReadOnlyList<string> ProvidedDesignatorsOf(PackageSummary p)
+            => contents.TryGetValue(p.Path, out var content) ? AircraftIndex.ProvidedDesignators(content) : p.TypeDesignators;
 
         /// <summary>A Package is on when a link in Community points to one of its copies, whichever tool made the link (spec 5); a locked Package is never on.</summary>
         public bool IsOn(PackageSummary p) => p.Lock == LockReason.None && CommunityLinks.IsOn(Input.Community, p.Name);

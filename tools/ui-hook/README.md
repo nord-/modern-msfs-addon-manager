@@ -21,4 +21,4 @@ finally { Stop-HookedApp }
 
 `Send-Hook` takes `state`, `focus <TypeName>`, `tab`, `shifttab`, `key <Key>`, `open-card` (the first card on the page), `drop <TypeName> <file>` (a file dropped on that control) and `flight <file>` (shows the SimBrief answer in the file, such as `flight.json`, without calling SimBrief).
 
-The data folder has its own `userdata.db`, but Community is the real one: do not turn a switch on or off, or press "Turn on" in the flight panel. So is the GSX folder: do not drop a GSX profile.
+The data folder has its own `userdata.db`, but Community is the real one: do not turn a switch on or off, or press "Turn on" in the flight panel, "Enable all" or "Disable all". So is the GSX folder: do not drop a GSX profile.

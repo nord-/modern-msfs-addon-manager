@@ -580,6 +580,17 @@ Följer av SimBriefs villkor: planen hämtas bara när användaren trycker på k
 
 Implementerat 2026-12-28 enligt specen; den manuella kontrollen med ett riktigt konto återstår.
 
+## Fönster, filter, alla av/på, starta MSFS och taggar (2026-12-29, #65–#69)
+
+Byggda i en gemensam PR; den manuella kontrollen återstår. Rickards beslut:
+
+- **Fönstrets storlek och läge** (#65) sparas när appen stängs, i `window.json` bredvid databasen.
+- **Filter** (#66): Enter i sökrutan sparar texten som ett piller. Varje sektion har sina egna filter, och ett kort måste matcha alla.
+- **"Enable all" och "Disable all"** (#67) gäller korten som visas, efter filter, och frågar först.
+- **"Start MSFS"** (#68) ligger i flygpanelen. Microsoft Store-varianten är inte provad, eftersom Rickards MSFS kommer från Steam.
+- **Taggar i Settings** (#69): × tar bort taggen från alla kort. Ett nytt tillägg i en mapp med det namnet får den igen.
+- **Nästa release är 1.0.** En commit med raden `Release-As: 1.0.0` bestämmer versionen (`tools/next-version.ps1`), eftersom commit-typerna aldrig höjer major före 1.0.
+
 ## Komponenter och bedömd svårighet
 
 | Del | Svårighet | Anteckning |

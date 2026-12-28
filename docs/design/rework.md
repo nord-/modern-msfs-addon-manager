@@ -36,12 +36,15 @@ First run is a start with no Libraries [rule 99, simpler].
 - Left menu in BOB's style with icons: the app name on top, then Scenery, Aircraft, Other, and Settings at the bottom [R #25, R 2026-10-28].
 - Banner under the page heading: only errors and "MSFS is running. Close it to change add-ons." [K ok, rules 78, 112].
 - F5 rescans. There is no rescan button [R 2026-12-08]; one card has its own Refresh (2.5).
+- The window opens where it was closed, in the same size and maximized or not; when its title bar would be on no screen it opens centered in its default size [R #65, R 2026-12-29].
 - GSX profile files, or a .zip that holds them, can be dropped anywhere in the window, also on the map and on an open dialog (6) [R #49, R 2026-12-28].
 
 ### 2.4 Card wall
 
 - Page heading is the menu section's name. No summary line [R 2026-12-08, rule 113].
 - Search box at the top right: filters the cards of the current tab by code, name, creator [R 2026-12-08] and tags [R #50].
+- Enter in the search box makes the text a filter: a pill under the tabs, with × to remove it. Each menu section has its own filters; they are saved and apply at the next start. A card shows when it answers every filter and the text in the box [R #66, R 2026-12-29].
+- "Enable all" and "Disable all", to the right of the tabs, turn the cards shown now on or off (the section and tab, after the filters and the text) in one change. They ask first and say how many cards change; a button with nothing to change is disabled [R #67, R 2026-12-29].
 - Tabs only in Scenery: "Airports" (cards with an ICAO code) and "Landscapes / Other" (all other cards). Aircraft and Other have no tabs [R 2026-12-08, rule 33]. Holding a dragged card over a tab for half a second switches to it, so the card can be dropped on a card there [R 2026-12-26].
 - Order: cards with a code by their (first) code, then cards without a code by name [K ok, rule 117].
 - A card shows, top to bottom:
@@ -80,6 +83,7 @@ Opened by a click on a card.
 - Section "GSX": the switch "Show GSX profiles", on by default. Off: no GSX pills, no GSX sections in the dialogs, no dashed rings on the map, and the GSX folder is not read. The change needs no scan [R #36, R 2026-12-28].
 - Section "About": the version number and the path of the database file, read only [K ok, rule 105].
 - Section "SimBrief": one field, "Navigraph alias or Pilot ID", saved when it is left or on Enter; empty removes it. What it is for is in the [SimBrief flight design](https://github.com/nord-/modern-msfs-addon-manager/blob/2977cf7e2a4c6034c102b4163c1ac795e55077b5/docs/superpowers/specs/2026-12-28-simbrief-flight-design.md) [R #45, R 2026-12-28].
+- Section "Tags": every tag a card has, also a card that is not shown (a profile-only card while GSX is off), in a column, each with ×, which asks first and then removes the tag from every card. A folder tag stays away from the cards there are; a new add-on in such a folder gets it (4.5) [R #69, R 2026-12-29].
 - Nothing else: no Packages root, no Not shown list, no Community list, no search templates, no thresholds or lists, no update notice [R 2026-12-08].
 
 ## 3. Libraries and scanning
@@ -185,12 +189,13 @@ One card per Package.
 
 - The sim is recognised by one process name [R rule 80].
 - While it runs every change is refused: switches, Use this copy, Remove, Add and Remove of a Library, and adding a GSX profile or switching one. The banner says "MSFS is running. Close it to change add-ons." and a switch snaps back [derived rule 79, K ok rule 78]. There is no Pending: nothing is queued for when the sim closes [R 5b, rule 75].
-- What touches neither Community nor the GSX folder works also then: names, images, codes, tags, merge, move, split, Refresh and "Show GSX profiles", and getting a SimBrief flight and saving the SimBrief name; "Turn on" in the flight panel is refused [R #45, R 2026-12-28].
+- What touches neither Community nor the GSX folder works also then: names, images, codes, tags, merge, move, split, Refresh and "Show GSX profiles", and getting a SimBrief flight and saving the SimBrief name; "Turn on" in the flight panel is refused [R #45, R 2026-12-28]. So do the filters and removing a tag everywhere; "Enable all" and "Disable all" are refused before they ask [R 2026-12-29].
+- "Start MSFS" at the bottom of the flight panel starts the sim, from Steam or the Microsoft Store by where `UserCfg.opt` was found (the Official folder for a picked Packages root); a change under way finishes first; while it runs the banner says "MSFS is already running." The app stays open [R #68, R 2026-12-29].
 
 ## 8. Start, storage and the CLI
 
 - One instance per signed-in user (`Local\` event). A second start brings the open window forward and exits [K ok, rule 102].
-- One SQLite file for everything, `%LOCALAPPDATA%\ModernMsfsAddonManager\userdata.db`; `--data-dir <folder>` uses `<folder>\userdata.db` [R rule 110, K ok rule 105].
+- One SQLite file for everything, `%LOCALAPPDATA%\ModernMsfsAddonManager\userdata.db`; `--data-dir <folder>` uses `<folder>\userdata.db` [R rule 110, K ok rule 105]. The window's place is in `window.json` beside it, since the window shows before the database is opened [R #65].
 - One schema version. When the cache tables change they are dropped and rebuilt by the next scan; a migration of user tables is built when one is needed [rule 107, simpler]. Version 3 adds the table of tags (4.5) and keeps every row; an older build cannot open the file afterwards.
 - A file that cannot be opened, or is locked, shows the error; the app does not wait, repair or fall back to memory [rules 108, 109, simpler]. For a file that is damaged or not ours the error page offers to delete it and start over, and deletes nothing without a Yes [R 2026-12-26].
 - The rework starts over: an existing `userdata.db` from before the rework is replaced, with no migration [R 2026-12-08]. It is kept under the name `userdata.db.before-rework-<time>`.

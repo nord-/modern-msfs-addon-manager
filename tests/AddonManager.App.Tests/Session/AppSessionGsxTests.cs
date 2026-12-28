@@ -112,4 +112,65 @@ public sealed class AppSessionGsxTests : SessionHarness
         Assert.True(session.State.ShowGsx);
         Assert.Equal(GsxMark.Missing, CardOf(session.Current, "eham-x").Gsx);
     }
+
+    [Fact]
+    public async Task A_profile_turned_off_is_still_listed_but_not_counted_and_can_be_turned_on_again()
+    {
+        machine.WriteGsx("EHAM-Test.ini");
+        var session = await EhamAsync();
+        var ini = Path.Combine(machine.Gsx, "EHAM-Test.ini");
+        var off = Path.Combine(machine.Gsx, "EHAM-Test.off");
+
+        Assert.Null(await Bounded(session.SetGsxProfileAsync(ini, false)));
+
+        var card = CardOf(session.Current, "eham-x");
+        Assert.Equal((false, true), (File.Exists(ini), File.Exists(off)));
+        Assert.Equal(GsxMark.Missing, card.Gsx);
+        Assert.True(Assert.Single(card.GsxAirports[0].Profiles).Off);
+        Assert.True(Assert.Single(session.Current.Board!.Rings).Dashed);
+
+        sim.Running = true;
+        Assert.Equal(SimRunningException.Text, await Bounded(session.SetGsxProfileAsync(off, true)));
+        Assert.True(File.Exists(off));
+        sim.Running = false;
+
+        Assert.Null(await Bounded(session.SetGsxProfileAsync(off, true)));
+        Assert.Equal(GsxMark.Installed, CardOf(session.Current, "eham-x").Gsx);
+    }
+
+    [Fact]
+    public async Task A_switch_that_cannot_be_stored_leaves_the_file_as_it_was()
+    {
+        machine.WriteGsx("EHAM-Test.ini");
+        var session = await EhamAsync(flakyStore: true);
+        var ini = Path.Combine(machine.Gsx, "EHAM-Test.ini");
+        var off = Path.Combine(machine.Gsx, "EHAM-Test.off");
+
+        store!.FailBeginCall = store.BeginCalls + 1;
+        Assert.NotNull(await Bounded(session.SetGsxProfileAsync(ini, false)));
+        Assert.Equal((true, false), (File.Exists(ini), File.Exists(off)));
+
+        // A profile that came in from outside makes the switch save, and the save fails after the rename.
+        machine.WriteGsx("EHAM-Other.ini");
+        store.ArmSaveFailure(new UserDataException("The disk said no.", machine.DatabaseFile));
+        Assert.Equal("The disk said no.", await Bounded(session.SetGsxProfileAsync(ini, false)));
+        Assert.Equal((true, false), (File.Exists(ini), File.Exists(off)));
+    }
+
+    [Fact]
+    public async Task A_switch_never_overwrites_a_file_and_a_dropped_profile_replaces_one_that_is_off()
+    {
+        machine.WriteGsx("eham-new.ini");
+        var session = await EhamAsync();
+        var ini = Path.Combine(machine.Gsx, "eham-new.ini");
+        var off = Path.Combine(machine.Gsx, "eham-new.off");
+        File.WriteAllText(off, "kept");
+
+        Assert.Contains("already in the GSX folder", await Bounded(session.SetGsxProfileAsync(ini, false)));
+        Assert.Equal("kept", File.ReadAllText(off));
+        Assert.True(File.Exists(ini));
+
+        Assert.Null(await Bounded(session.ImportGsxAsync([DroppedProfile()])));
+        Assert.False(File.Exists(off));
+    }
 }

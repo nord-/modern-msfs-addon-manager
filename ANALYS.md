@@ -557,6 +557,16 @@ Rickards beslut:
 - **Ingen skrivbordsgenväg** och inget installationsprogram: en lös single-file exe (`win-x64`, framework-dependent).
 - **Ikonen är en landningsbana** i perspektiv, ritad av `tools/draw-icon.ps1`.
 
+## GSX-profiler på och av (2026-12-28, #53)
+
+Rickard godkände regler och skiss:
+
+- **Av = filen byter namn** från `<namn>.ini` till `<namn>.off`, på = tillbaka. Inget skrivs någonsin över: finns den andra filen redan vägrar appen och säger varför i bannern.
+- **Vägras medan MSFS körs**, som alla ändringar.
+- **`.py`-filer lämnas orörda.** Att GSX bara läser dem tillsammans med sin `.ini` är inte verifierat.
+- **En droppad profil som finns avstängd** ersätter den: `.off`-filen tas bort.
+- **UI:** en switch per profilrad i kortdialogen, avstängd rad nedtonad. Pillret räknar bara profiler som är på. "No GSX profile is on for X." när alla är av. Streckad ring på kartan när ingen profil är på.
+
 ## Komponenter och bedömd svårighet
 
 | Del | Svårighet | Anteckning |

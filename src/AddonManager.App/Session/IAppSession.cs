@@ -60,6 +60,12 @@ public interface IAppSession
     /// </summary>
     Task<string?> ImportGsxAsync(IReadOnlyList<string> files);
 
+    /// <summary>
+    /// Turns the GSX profile file at <paramref name="path"/> on or off (#53) and shows it on its cards without a scan. Refused while MSFS
+    /// runs. Returns the refusal, or <c>null</c>.
+    /// </summary>
+    Task<string?> SetGsxProfileAsync(string path, bool on);
+
     /// <summary>The folders outside <paramref name="libraries"/> that Community links into, read now; empty when Community cannot be read.</summary>
     IReadOnlyList<LinkedFolder> LinkedFolders(IReadOnlyList<string> libraries);
 

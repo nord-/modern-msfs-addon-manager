@@ -50,6 +50,7 @@ public sealed partial class CardDialogViewModel : ObservableObject
         PickSuggestionCommand = new AsyncRelayCommand<Airport>(PickSuggestionAsync);
         RemoveCodeCommand = new AsyncRelayCommand<AirportCode>(RemoveCodeAsync);
         SearchCommand = new RelayCommand(Search);
+        ToggleProfileCommand = new AsyncRelayCommand<GsxProfileRow>(row => SendAsync(() => session.SetGsxProfileAsync(row!.Path, !row.On)));
         AddTagCommand = new AsyncRelayCommand(() => AddTagAsync(SelectedTagSuggestion ?? TagText));
         PickTagCommand = new AsyncRelayCommand<string>(AddTagAsync);
         RemoveTagCommand = new AsyncRelayCommand<string>(tag => SendAsync(() => session.RemoveTagAsync(cardRef, tag!)));
@@ -82,6 +83,9 @@ public sealed partial class CardDialogViewModel : ObservableObject
 
     /// <summary>The refresh button: reads everything on the card again (#47).</summary>
     public IAsyncRelayCommand RefreshCommand { get; }
+
+    /// <summary>The switch of a GSX profile row (#53).</summary>
+    public IAsyncRelayCommand<GsxProfileRow> ToggleProfileCommand { get; }
 
     /// <summary>Opens the GSX search link of the card's first code.</summary>
     public IRelayCommand SearchCommand { get; }

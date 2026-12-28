@@ -37,7 +37,7 @@ A folder on disk the user registers as a home for Packages. Packages can sit at 
 _Avoid_: Addon folder, repository, store, Library type
 
 **Two profiles**:
-The GSX status of an Airport that has two or more `.ini` profiles in the GSX folder for its ICAO code. The card's GSX pill is amber.
+The GSX status of an Airport that has two or more `.ini` profiles in the GSX folder for its ICAO code; a profile that is turned off (`.off`) is not one of them. The card's GSX pill is amber.
 
 **Community**:
 The sim's Community folder. A Package is loaded from here when an entry in Community points to it.

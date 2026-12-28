@@ -130,6 +130,15 @@ internal sealed class FakeSession : IAppSession
         return Task.FromResult(RefreshMessage);
     }
 
+    /// <summary>The arguments of each <c>SetGsxProfileAsync</c> call.</summary>
+    public List<(string Path, bool On)> ProfilesSet { get; } = [];
+
+    public Task<string?> SetGsxProfileAsync(string path, bool on)
+    {
+        ProfilesSet.Add((path, on));
+        return Task.FromResult<string?>(null);
+    }
+
     /// <summary>The files of each <c>ImportGsxAsync</c> call.</summary>
     public List<IReadOnlyList<string>> Imported { get; } = [];
 

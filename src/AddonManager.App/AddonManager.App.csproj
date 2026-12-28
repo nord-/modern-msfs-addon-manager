@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows10.0.17763.0</TargetFramework>
     <UseWPF>true</UseWPF>
   </PropertyGroup>
 
@@ -17,6 +17,12 @@
   <ItemGroup>
     <PackageReference Include="WPF-UI" Version="4.3.0" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The World Map page and MapLibre, served from inside the exe by MapAssets. -->
+    <EmbeddedResource Include="Map\**\*.html;Map\**\*.css;Map\**\*.js;Map\**\*.mjs;Map\**\*.txt" LogicalName="map/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

@@ -820,6 +820,106 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
+    public void A_ring_with_a_card_opens_the_card_dialog()
+    {
+        var vm = Create();
+        Show(Ready(Board(Card(1, "A", codes: ["ESSA"])) with { Rings = [Ring("ESSA", cardId: 1)] }));
+
+        vm.Map.Click("ESSA");
+
+        Assert.NotNull(vm.CardDialog);
+        Assert.Null(vm.AirportDialog);
+    }
+
+    [Fact]
+    public void A_ring_without_a_card_opens_the_read_only_dialog()
+    {
+        var vm = Create();
+        Show(Ready(Board() with { Rings = [Ring("LFCS")] }));
+
+        vm.Map.Click("LFCS");
+
+        Assert.Null(vm.CardDialog);
+        Assert.Equal("LFCS", vm.AirportDialog?.Code.Value);
+    }
+
+    [Fact]
+    public async Task Close_and_esc_close_the_read_only_dialog()
+    {
+        var vm = Create();
+        Show(Ready(Board() with { Rings = [Ring("LFCS")] }));
+
+        vm.Map.Click("LFCS");
+        await vm.CloseCardCommand.ExecuteAsync(null);
+        Assert.Null(vm.AirportDialog);
+
+        vm.Map.Click("LFCS");
+        vm.DiscardCardCommand.Execute(null);
+        Assert.Null(vm.AirportDialog);
+    }
+
+    [Fact]
+    public void A_scan_closes_the_read_only_dialog()
+    {
+        var vm = Create();
+        var board = Board() with { Rings = [Ring("LFCS")] };
+        Show(Ready(board));
+        vm.Map.Click("LFCS");
+
+        Show(Ready(board) with { Phase = SessionPhase.Scanning });
+
+        Assert.Null(vm.AirportDialog);
+    }
+
+    [Fact]
+    public void A_new_board_reaches_the_map()
+    {
+        var vm = Create();
+        var board = Board() with { Rings = [Ring("LFCS")] };
+
+        Show(Ready(board));
+
+        Assert.Same(board.Rings, vm.Map.Rings);
+    }
+
+    [Fact]
+    public void A_ring_opens_nothing_while_a_dialog_is_open()
+    {
+        // The clicked ring keeps the keyboard focus behind the scrim, so Enter and Tab still reach the map.
+        var vm = Create();
+        Show(Ready(Board(Card(1, "A", codes: ["ESSA"])) with { Rings = [Ring("ESSA", cardId: 1), Ring("LFCS")] }));
+
+        vm.Map.Click("LFCS");
+        vm.Map.Click("ESSA");
+        Assert.Null(vm.CardDialog);
+
+        vm.DiscardCardCommand.Execute(null);
+        vm.Map.Click("ESSA");
+        var open = vm.CardDialog;
+        vm.Map.Click("ESSA");
+        vm.Map.Click("LFCS");
+
+        Assert.Same(open, vm.CardDialog);
+        Assert.Null(vm.AirportDialog);
+    }
+
+    [Fact]
+    public void World_map_has_its_own_page()
+    {
+        var vm = Create();
+        Show(Ready(Board(Card(1, "A", codes: ["ESSA"]))));
+
+        vm.SelectedMenu = MenuSection.WorldMap;
+
+        Assert.True(vm.ShowMap);
+        Assert.False(vm.ShowWall);
+        Assert.False(vm.ShowSettings);
+        Assert.Equal("World Map", vm.PageTitle);
+        Assert.Empty(vm.Tabs);
+        Assert.False(vm.CanDropOnSection(new CardViewModel(session.Current.Board!.Cards[0], null, false, _ => Task.CompletedTask, _ => Task.CompletedTask), MenuSection.WorldMap));
+    }
+
+    [Fact]
     public async Task A_wall_switch_click_clears_the_notice_and_sends_the_card()
     {
         var vm = Create();

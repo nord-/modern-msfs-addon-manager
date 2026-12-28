@@ -103,7 +103,7 @@ public sealed partial class CardDialogViewModel : ObservableObject
                     Rows.Add(new PackageRowViewModel(package, copy));
         }
 
-        BuiltIns = [.. found.BuiltIns.Select(b => new BuiltInRow(b.DisplayName, CardText.Join(b.Creator, CardText.Version(b.Version), "built in")))];
+        BuiltIns = [.. found.BuiltIns.Select(BuiltInRow.Of)];
         Gsx = GsxSectionViewModel.Build(found);
         Refresh();
         return true;

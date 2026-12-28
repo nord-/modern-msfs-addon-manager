@@ -19,7 +19,8 @@ internal static class DialogFocus
                 // WPF reports no keyboard focus while a WebView2 holds it; the logical focus still names it.
                 before = Keyboard.FocusedElement ?? FocusManager.GetFocusedElement(Window.GetWindow(dialog));
                 // Only after layout: earlier, a WebView2 that holds the focus keeps it.
-                dialog.Dispatcher.BeginInvoke(DispatcherPriority.Input, () => Keyboard.Focus(dialog));
+                // On the first control, not the panel: Shift+Tab from the panel itself leaves it.
+                dialog.Dispatcher.BeginInvoke(DispatcherPriority.Input, () => dialog.MoveFocus(new TraversalRequest(FocusNavigationDirection.First)));
             }
             else
             {

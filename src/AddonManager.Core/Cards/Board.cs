@@ -17,6 +17,15 @@ public sealed record Board(IReadOnlyList<Card> Cards)
     /// <summary>False when the user turned GSX off (#36): nothing about GSX is shown, not even that a profile is missing.</summary>
     public bool ShowsGsx { get; init; } = true;
 
+    /// <summary>What the app has per ICAO code; the rings and the flight read the same facts.</summary>
+    public IReadOnlyDictionary<AirportCode, AirportFacts> Airports { get; init; } = new Dictionary<AirportCode, AirportFacts>();
+
+    /// <summary>False when there is no GSX folder to read, so no profile can be said to be missing.</summary>
+    public bool KnowsGsx { get; init; } = true;
+
+    /// <summary>The built-in aircraft with a type designator, by Package name.</summary>
+    public IReadOnlyList<BuiltInAircraft> BuiltInAircraft { get; init; } = [];
+
     /// <summary>The cards of a section and tab, in display order.</summary>
     public IEnumerable<Card> On(Category section, CardTab tab) => Cards.Where(c => c.Section == section && c.Tab == tab);
 
@@ -103,6 +112,9 @@ public sealed record CardPackage(
 
     /// <summary>The Package's thumbnail, also when it is not found (the last scanned value).</summary>
     public string? ThumbnailPath { get; init; }
+
+    /// <summary>The type designators of the Package's own aircraft configs.</summary>
+    public IReadOnlyList<string> TypeDesignators { get; init; } = [];
 
     /// <summary>A GSX profile that is turned off.</summary>
     public bool Off { get; init; }

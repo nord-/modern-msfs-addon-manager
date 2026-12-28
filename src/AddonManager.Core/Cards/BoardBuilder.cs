@@ -29,8 +29,25 @@ public static class BoardBuilder
         }
 
         var board = new Board(Ordered(WithBuiltIns(cards, facts)));
-        return board with { Rings = AirportRings.Build(board, input), ShowsGsx = state.ShowGsx };
+        var airports = AirportFacts.Build(board, input);
+        return board with
+        {
+            Airports = airports,
+            Rings = AirportRings.Build(airports, input.GsxFolderFound),
+            ShowsGsx = state.ShowGsx,
+            KnowsGsx = input.GsxFolderFound,
+            BuiltInAircraft = BuiltInAircraftOf(input),
+        };
     }
+
+    private static List<BuiltInAircraft> BuiltInAircraftOf(BoardInput input)
+        => [.. input.Analysis.Aircraft.BuiltIns
+            .OrderBy(c => c.Name.Value, Names)
+            .Select(c => new BuiltInAircraft(PartOf(c, null), DesignatorsOf(c)))
+            .Where(a => a.TypeDesignators.Count > 0)];
+
+    private static List<string> DesignatorsOf(PackageContent content)
+        => [.. content.AircraftConfigs.Select(c => c.TypeDesignator).OfType<string>().Distinct(Names).Order(Names)];
 
     private static List<PackageSummary> PackagesOf(IEnumerable<PackageKey> keys, IReadOnlyDictionary<PackageName, PackageSummary> summaries, IReadOnlyList<PackageSummary> profiles)
         => [.. ProfileCatalog.Resolve(keys, summaries, profiles)
@@ -55,7 +72,7 @@ public static class BoardBuilder
             p.Codes,
             facts.IsOn(p),
             p.Presence == Presence.Found && p.Lock == LockReason.None && p.Copies.Count > 0,
-            p.Presence == Presence.NotFound) { ThumbnailPath = p.ThumbnailPath, Airports = p.Airports, Creator = p.Creator, Scenario = p.Scenario, Off = p.Off, OwnCodes = p.OwnCodes }).ToList();
+            p.Presence == Presence.NotFound) { ThumbnailPath = p.ThumbnailPath, Airports = p.Airports, Creator = p.Creator, Scenario = p.Scenario, Off = p.Off, OwnCodes = p.OwnCodes, TypeDesignators = p.TypeDesignators }).ToList();
 
         // Type designators are shown on Aircraft cards only (spec 6.4).
         IReadOnlyList<string> designators = layout.Section == Category.Aircraft

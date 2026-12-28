@@ -14,18 +14,11 @@ public sealed class AirportRingsTests
         return w;
     }
 
-    private static AirportRecord At(string code, string? name = null) => Rec(code, name, 59, 17);
+    private static void Generic(World w, params string[] codes) => w.Generic(codes);
 
-    // More codes than MaxAirportCodes: no links, but still a source of positions.
-    private static void Generic(World w, params string[] codes)
-        => w.SimManaged(Scenery("fs-base", fullRecords:
-            [.. codes.Concat(Enumerable.Range(0, ContentSettings.MaxAirportCodes + 1).Select(i => $"ZZ{i:00}")).Select(c => At(c))]));
+    private static void Marketplace(World w, string code, string name = "asobo-airport") => w.Marketplace(code, name);
 
-    private static void Marketplace(World w, string code, string name = "asobo-airport")
-        => w.SimManaged(Scenery(name, creator: "Asobo", fullRecords: [At(code, "Arlanda")]));
-
-    private static void AddOn(World w, string name, params string[] codes)
-        => w.Add(Scenery(name, fullRecords: [.. codes.Select(c => At(c))]));
+    private static void AddOn(World w, string name, params string[] codes) => w.AddOn(name, codes);
 
     private static IReadOnlyList<AirportRing> Rings(World w) => BoardBuilder.Build(w.State, w.Input()).Rings;
 
@@ -212,7 +205,7 @@ public sealed class AirportRingsTests
     public void A_marketplace_airport_without_a_card_has_no_card_id_and_lists_its_packages()
     {
         var w = NewWorld();
-        var content = Scenery("asobo-airport", creator: "Asobo", fullRecords: [At("ESSA", "Arlanda")]);
+        var content = Scenery("asobo-airport", creator: "Asobo", fullRecords: [World.At("ESSA", "Arlanda")]);
         w.SimManaged(content with { Manifest = content.Manifest with { PackageVersion = "1.0.0" } });
 
         var ring = Ring(w, "ESSA")!;

@@ -27,6 +27,26 @@
                         AutomationProperties.Name="Navigraph alias or Pilot ID"
                         LostKeyboardFocus="OnSimBriefNameLeft" KeyDown="OnSimBriefNameKey" />
 
+            <TextBlock Text="Tags" FontSize="16" FontWeight="SemiBold" />
+            <TextBlock Text="Removing a tag takes it off every add-on. A new add-on in a folder with that name gets it again." TextWrapping="Wrap"
+                       Foreground="{StaticResource DimmedTextBrush}" Margin="0,4,0,4" />
+            <ItemsControl ItemsSource="{Binding Tags}" Focusable="False" Width="240" HorizontalAlignment="Left" Margin="0,0,0,16">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Background="{StaticResource CardBorderBrush}" CornerRadius="{StaticResource ItemCornerRadius}" Padding="8,2,2,2" Margin="0,4,0,0">
+                            <DockPanel>
+                                <ui:Button DockPanel.Dock="Right" Content="&#x00D7;" Padding="6,0" Margin="4,0,0,0" ToolTip="Remove from every add-on"
+                                           AutomationProperties.Name="{Binding StringFormat=Remove tag {0}}"
+                                           Appearance="Transparent" BorderThickness="0"
+                                           Command="{Binding DataContext.RemoveTagCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                           CommandParameter="{Binding}" />
+                                <TextBlock Text="{Binding}" ToolTip="{Binding}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
             <TextBlock Text="About" FontSize="16" FontWeight="SemiBold" />
             <TextBlock Text="{Binding Version, Mode=OneWay}" Margin="0,4,0,0" />
             <TextBlock Text="{Binding DatabaseFile}" Margin="0,4,0,16" TextWrapping="Wrap" />

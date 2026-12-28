@@ -22,6 +22,24 @@ public sealed class AppSessionGsxTests : SessionHarness
     }
 
     [Fact]
+    public async Task Turned_off_a_tag_of_a_profile_card_is_still_on_the_board_and_can_be_removed()
+    {
+        machine.WriteGsx("EHAM-Test.ini");
+        var session = await EhamAsync();
+        // Its Library goes, and the card is left with the profile alone.
+        Assert.Null(await Bounded(session.RemoveLibraryAsync(session.State.Libraries[0].Path)));
+        var profileCard = Assert.Single(session.Current.Board!.Cards);
+        Assert.All(profileCard.Packages, p => Assert.Equal(PackageKind.GsxProfile, p.Kind));
+        Assert.Null(await Bounded(session.AddTagAsync(CardRef.Of(profileCard), "night")));
+
+        Assert.Null(await Bounded(session.ShowGsxAsync(false)));
+        Assert.Equal([["night"]], session.Current.Board!.HiddenTags);
+
+        Assert.Null(await Bounded(session.RemoveTagEverywhereAsync("night")));
+        Assert.Empty(session.Current.Board!.HiddenTags);
+    }
+
+    [Fact]
     public async Task Turned_off_nothing_about_gsx_is_on_the_board_and_turned_on_again_it_is_back()
     {
         machine.WriteGsx("EHAM-Test.ini");

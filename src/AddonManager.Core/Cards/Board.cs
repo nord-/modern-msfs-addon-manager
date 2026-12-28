@@ -11,6 +11,9 @@ public sealed record Board(IReadOnlyList<Card> Cards)
 {
     private static readonly StringComparer Names = StringComparer.OrdinalIgnoreCase;
 
+    /// <summary>The rings of the World Map, sorted by ICAO code.</summary>
+    public IReadOnlyList<AirportRing> Rings { get; init; } = [];
+
     /// <summary>The cards of a section and tab, in display order.</summary>
     public IEnumerable<Card> On(Category section, CardTab tab) => Cards.Where(c => c.Section == section && c.Tab == tab);
 
@@ -100,4 +103,7 @@ public sealed record CardPackage(
 
     /// <summary>The records (name and position) of the Airports among <see cref="Codes"/>, also when not found.</summary>
     public IReadOnlyList<AirportRecord> Airports { get; init; } = [];
+
+    /// <summary>The ICAO codes the Package's own content (or profile file name) gives it, without the card's.</summary>
+    public IReadOnlyList<AirportCode> OwnCodes { get; init; } = [];
 }

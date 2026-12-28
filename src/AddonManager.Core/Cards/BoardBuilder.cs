@@ -28,7 +28,8 @@ public static class BoardBuilder
             }
         }
 
-        return new Board(Ordered(WithBuiltIns(cards, facts)));
+        var board = new Board(Ordered(WithBuiltIns(cards, facts)));
+        return board with { Rings = AirportRings.Build(board, input) };
     }
 
     private static List<PackageSummary> PackagesOf(IEnumerable<PackageKey> keys, IReadOnlyDictionary<PackageName, PackageSummary> summaries, IReadOnlyList<PackageSummary> profiles)
@@ -54,7 +55,7 @@ public static class BoardBuilder
             p.Codes,
             facts.IsOn(p),
             p.Presence == Presence.Found && p.Lock == LockReason.None && p.Copies.Count > 0,
-            p.Presence == Presence.NotFound) { ThumbnailPath = p.ThumbnailPath, Airports = p.Airports, Creator = p.Creator, Scenario = p.Scenario }).ToList();
+            p.Presence == Presence.NotFound) { ThumbnailPath = p.ThumbnailPath, Airports = p.Airports, Creator = p.Creator, Scenario = p.Scenario, OwnCodes = p.OwnCodes }).ToList();
 
         // Type designators are shown on Aircraft cards only (spec 6.4).
         IReadOnlyList<string> designators = layout.Section == Category.Aircraft
@@ -102,12 +103,11 @@ public static class BoardBuilder
         var designators = cards.Select(c => c.TypeDesignators.ToList()).ToList();
         var board = new Board(cards);
 
-        var airports = facts.SimManagedLinks().GroupBy(l => (l.Package.Path.ToUpperInvariant(), l.Code)).Select(g => g.First());
-        foreach (var link in airports)
+        foreach (var link in SimManagedAirportLinks(facts.Input))
         {
             foreach (var target in board.CardsAt(link.Code))
             {
-                parts[cards.FindIndex(c => ReferenceEquals(c, target))].Add(Part(link.Package, link.Code));
+                parts[cards.FindIndex(c => ReferenceEquals(c, target))].Add(PartOf(link.Package, link.Code));
             }
         }
 
@@ -122,7 +122,7 @@ public static class BoardBuilder
             {
                 if (package.Aircraft is { Kind: AircraftPlaceKind.BuiltIn } place && facts.Input.Analysis.Aircraft.BuiltIn(place.Name) is { } aircraft)
                 {
-                    parts[i].Add(Part(aircraft, null));
+                    parts[i].Add(PartOf(aircraft, null));
                     designators[i].AddRange(aircraft.AircraftConfigs.Select(c => c.TypeDesignator).OfType<string>());
                 }
             }
@@ -134,14 +134,22 @@ public static class BoardBuilder
             BuiltIns = [.. parts[i].DistinctBy(p => (p.Name, p.Code))
                 .OrderBy(p => p.Name.Value, Names).ThenBy(p => p.Code?.Value ?? "", StringComparer.Ordinal)],
         })];
-
-        static BuiltInPart Part(PackageContent content, AirportCode? code)
-            => new(content.Name, CardLayout.TitleOrName(content), code)
-            {
-                Creator = content.Manifest.Creator,
-                Version = content.Manifest.PackageVersion,
-            };
     }
+
+    /// <summary>The real links of Sim-managed packages (official content and Marketplace), one per package and ICAO code.</summary>
+    internal static IEnumerable<AirportLink> SimManagedAirportLinks(BoardInput input)
+        => AirportCatalog.RealLinks(input.Analysis.AirportLinks).SelectMany(g => g)
+            .Where(l => l.Package.Source == PackageSource.SimManaged)
+            .GroupBy(l => (l.Package.Path.ToUpperInvariant(), l.Code))
+            .Select(g => g.First());
+
+    /// <summary>How a Sim-managed package shows on a card and on the World Map.</summary>
+    internal static BuiltInPart PartOf(PackageContent content, AirportCode? code)
+        => new(content.Name, CardLayout.TitleOrName(content), code)
+        {
+            Creator = content.Manifest.Creator,
+            Version = content.Manifest.PackageVersion,
+        };
 
     /// <summary>Section, tab, then the cards with a code by that code, then the rest by name. Ties go by name, then card id, never by input order.</summary>
     private static List<Card> Ordered(IEnumerable<Card> cards)
@@ -170,9 +178,6 @@ public static class BoardBuilder
 
         /// <summary>A Package is on when a link in Community points to one of its copies, whichever tool made the link (spec 5); a locked Package is never on.</summary>
         public bool IsOn(PackageSummary p) => p.Lock == LockReason.None && CommunityLinks.IsOn(Input.Community, p.Name);
-
-        public IEnumerable<AirportLink> SimManagedLinks()
-            => AirportCatalog.RealLinks(Input.Analysis.AirportLinks).SelectMany(g => g).Where(l => l.Package.Source == PackageSource.SimManaged);
 
         /// <summary>The GSX facts of each ICAO code of a card, in the card's order; none for a card without ICAO codes.</summary>
         public IReadOnlyList<GsxAirport> GsxAirportsOf(IReadOnlyList<AirportCode> codes)

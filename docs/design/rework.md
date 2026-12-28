@@ -52,7 +52,7 @@ First run is a start with no Libraries [rule 99, simpler].
   - "⚠ Duplicates" in yellow when the card holds two or more copies of one Package (3.3) [R 2026-12-08];
   - the foot: the switch on the left, the pills right-aligned [R 2026-12-08].
 - The switch [R rules 118–120]: on when any switchable Package of the card is on; a click on a card that is partly on turns all off; no switch when nothing on the card can be switched. A refused click goes to the banner and the switch snaps back [K ok, rule 78].
-- Pills, from the right: GSX, text only, green with one profile, amber with more than one, red with none (6) [R rules 92, 93]; MARKETPLACE only on a card that holds nothing but built-in parts and GSX profiles, with at least one built-in part [R rule 122]; then the card's tags in grey (4.5), wrapping upward [R #50, R 2026-12-28], at most three lines.
+- Pills, from the right: GSX, text only, green with one profile that is on, amber with more than one, red with none (6) [R rules 92, 93]; MARKETPLACE only on a card that holds nothing but built-in parts and GSX profiles, with at least one built-in part [R rule 122]; then the card's tags in grey (4.5), wrapping upward [R #50, R 2026-12-28], at most three lines.
 - A card whose Packages are all Not found shows "Not found" and a Remove button instead of the switch [R rule 50].
 - Drag a card onto another card to merge (asks first), onto a menu section to move (never asks) [R rules 48, 53, 54]. A card cannot be dragged to a tab, since the tab follows the code [rule 29, simpler].
 
@@ -70,8 +70,8 @@ Opened by a click on a card.
   - copies of one Package: the copy in use reads "In use", every other copy has "Use this copy", and the dialog says "Only one can be on." [R 2026-12-08]. "Use this copy" is shown only while the Package is on, since no choice is stored [R 2026-12-26].
 - Section "GSX", on every card with an ICAO code:
   - the heading "GSX" with no pill, and a magnifier button (tooltip "Search flightsim.to") that opens `https://flightsim.to/miscellaneous/gsx-pro?q=<first code>` [R #30, R 2026-12-08];
-  - one row per profile: its file name, and "by <creator> · v<version> · for <scenario>" on one line, cut with "…" at the row's width, the full line as a tooltip; no path [R 2026-12-08, tooltip K ok];
-  - "No GSX profile for <code>." as plain yellow text with no frame, once per code without a profile [R 2026-12-08].
+  - one row per profile: a switch that turns it on and off (6), dimmed while off [R #53, R 2026-12-28], its file name, and "by <creator> · v<version> · for <scenario>" on one line, cut with "…" at the row's width, the full line as a tooltip; no path [R 2026-12-08, tooltip K ok];
+  - "No GSX profile for <code>." as plain yellow text with no frame, once per code without a profile [R 2026-12-08]; "No GSX profile is on for <code>." when the code's profiles are all off [R #53, R 2026-12-28].
 
 ### 2.6 Settings
 
@@ -169,12 +169,13 @@ One card per Package.
 
 ## 6. GSX
 
-- Only `%APPDATA%\Virtuali\GSX\MSFS\*.ini` is read. No profiles inside scenery folders, no `.off`, no `.py` [R 2026-12-08, rules 81, 83, 82].
+- Only `%APPDATA%\Virtuali\GSX\MSFS\*.ini` and `*.off` are read; `.off` is a profile that is turned off. No profiles inside scenery folders, no `.py` [R 2026-12-08, R #53, rules 81, 83, 82].
 - A profile's code is the leading 3–4 letters or digits of its file name, followed by `-`, `_`, `.` or the end of the name, case-insensitive [R CLAUDE.md].
-- A profile is a Package and goes to the card of its airport, creating one when needed [R rule 91]. A profile whose code is no known airport (in no scanned or built-in Package) gives no card [rule 89, simpler]. Profiles cannot be switched and do not count for the card's switch [derived, rule 90].
+- A profile is a Package and goes to the card of its airport, creating one when needed [R rule 91]. A profile whose code is no known airport (in no scanned or built-in Package) gives no card [rule 89, simpler]. Profiles do not count for the card's switch [derived, rule 90]. A profile that is off stays a Package on its card, but does not count for the pill, and a ring on the map is dashed when no profile there is on [R #53, R 2026-12-28].
 - In the `[general]` section, `creator`, `version` and `scenario` are read; keys case-insensitive, values trimmed; a missing or blank key is not shown. `notes` is not read [R 2026-12-08, K ok].
-- The app may write in the GSX folder, for drag and drop of a profile (#49) and for turning a single profile on and off (#53, not specified yet) [R 2026-12-26].
-- Dropped files [R #49, R 2026-12-28]: a profile is an `.ini` with a `[general]` section and parking positions; it is copied together with the `.py` files dropped with it, or beside it in the same folder of the .zip. A file with the same name is always overwritten, without a question. The dropped files are left where they are.
+- The app may write in the GSX folder, for drag and drop of a profile (#49) and for turning a single profile on and off (#53) [R 2026-12-26].
+- A profile's switch renames `<name>.ini` to `<name>.off` and back [R #53, R 2026-12-28]. It never overwrites: when the other file exists, nothing is renamed and the banner says why. `.py` files are not touched.
+- Dropped files [R #49, R 2026-12-28]: a profile is an `.ini` with a `[general]` section and parking positions; it is copied together with the `.py` files dropped with it, or beside it in the same folder of the .zip. A file with the same name is always overwritten, without a question, and a dropped profile removes its turned-off `.off` so the new one replaces it [R #53]. The dropped files are left where they are.
 - Nothing is copied, and the banner says why, when there is no profile among the files, two have the same name, a name does not start with an ICAO code, a file cannot be read or is over 20 MB, the drop unpacks to more than 100 MB or 200 files, GSX is turned off, or there is no GSX folder. Other loose files dropped with a profile are left out and named in the banner.
 - No GSX folder: no GSX pills; nothing else changes [rule 85, simpler].
 - The pill: see 2.4. The dialog: see 2.5.
@@ -182,7 +183,7 @@ One card per Package.
 ## 7. While MSFS runs
 
 - The sim is recognised by one process name [R rule 80].
-- While it runs every change is refused: switches, Use this copy, Remove, Add and Remove of a Library, and adding a GSX profile. The banner says "MSFS is running. Close it to change add-ons." and a switch snaps back [derived rule 79, K ok rule 78]. There is no Pending: nothing is queued for when the sim closes [R 5b, rule 75].
+- While it runs every change is refused: switches, Use this copy, Remove, Add and Remove of a Library, and adding a GSX profile or switching one. The banner says "MSFS is running. Close it to change add-ons." and a switch snaps back [derived rule 79, K ok rule 78]. There is no Pending: nothing is queued for when the sim closes [R 5b, rule 75].
 - What touches neither Community nor the GSX folder works also then: names, images, codes, tags, merge, move, split, Refresh and "Show GSX profiles".
 
 ## 8. Start, storage and the CLI
@@ -307,14 +308,14 @@ Outcome: **keep** (decided by Rickard before, still holds), **yes** (approved 20
 | 80 | Sim recognised by one process name | keep | R before #35 |
 | 81 | Shipped profiles | no | R 2026-12-08 |
 | 82 | `.py` files | no; only copied with a dropped profile (6, #49) | R 5c, R 2026-12-28 |
-| 83 | `.off` files | no | R 2026-12-08 |
+| 83 | `.off` files | yes: a profile that is turned off | R #53, R 2026-12-28 |
 | 84 | "GSX files not recognised" list | no: in no approved mockup | 2026-12-08 |
 | 85 | "GSX folder missing" | simpler: no pills | R 2026-12-08 |
 | 86 | "Two GSX profiles" line | no | R 2026-12-08 (dialog) |
 | 87 | "No GSX profile for X." | yes, plain yellow text | R 2026-12-08 |
 | 88 | Profile creator | yes, with version and scenario | R 2026-12-08 |
 | 89 | Unknown code gives a card | simpler: no card | R 2026-12-08 |
-| 90 | GSX profiles locked, not counted | derived | from 5c |
+| 90 | GSX profiles locked, not counted | derived: not counted for the card's switch; a profile has its own switch (6) | from 5c, R #53 |
 | 91 | A GSX profile is a Package | keep | R before #35 |
 | 92 | GSX pill green/amber/red | keep | R #25 |
 | 93 | GSX pill text only | keep | R 2026-12-07 |

@@ -8,21 +8,34 @@
         <local:PresentToVisibilityConverter x:Key="Present" />
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
     </UserControl.Resources>
-    <!-- Display only, apart from the search button; collapsed when the card has neither a code nor a profile. -->
+    <!-- The search button and a switch per profile; collapsed when the card has neither a code nor a profile. -->
     <StackPanel Visibility="{Binding Gsx.IsVisible, Converter={StaticResource BoolToVisibility}}">
         <DockPanel Margin="0,0,0,6">
             <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon Search24}" ToolTip="Search flightsim.to" Command="{Binding SearchCommand}"
                        Visibility="{Binding Gsx.SearchLink, Converter={StaticResource Present}}" />
             <TextBlock Text="GSX" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" />
         </DockPanel>
-        <ItemsControl ItemsSource="{Binding Gsx.Rows}">
+        <ItemsControl x:Name="Rows" ItemsSource="{Binding Gsx.Rows}">
             <ItemsControl.Resources>
                 <DataTemplate DataType="{x:Type vm:GsxProfileRow}">
-                    <StackPanel Margin="0,0,0,6">
-                        <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
-                        <TextBlock Text="{Binding Detail}" ToolTip="{Binding Detail}" TextTrimming="CharacterEllipsis"
-                                   Foreground="{StaticResource DimmedTextBrush}" Visibility="{Binding Detail, Converter={StaticResource Present}}" />
-                    </StackPanel>
+                    <DockPanel Margin="0,0,0,6">
+                        <ui:ToggleSwitch DockPanel.Dock="Left" Margin="0,0,10,0" VerticalAlignment="Center" IsChecked="{Binding On, Mode=OneWay}"
+                                         AutomationProperties.Name="{Binding Name}" Click="OnProfileSwitchClick" />
+                        <StackPanel VerticalAlignment="Center">
+                            <StackPanel.Style>
+                                <Style TargetType="StackPanel">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding On}" Value="False">
+                                            <Setter Property="Opacity" Value="0.45" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
+                            <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Detail}" ToolTip="{Binding Detail}" TextTrimming="CharacterEllipsis"
+                                       Foreground="{StaticResource DimmedTextBrush}" Visibility="{Binding Detail, Converter={StaticResource Present}}" />
+                        </StackPanel>
+                    </DockPanel>
                 </DataTemplate>
                 <DataTemplate DataType="{x:Type vm:GsxNoProfileRow}">
                     <TextBlock Text="{Binding Text}" Margin="0,0,0,6" Foreground="{StaticResource StatusAmberBrush}" TextWrapping="Wrap" />

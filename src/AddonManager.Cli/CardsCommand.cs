@@ -123,8 +123,9 @@ internal static class CardsCommand
     private static string GsxLine(GsxAirport airport)
     {
         var parts = new List<string>();
-        if (airport.Profiles.Count > 0)
-            parts.Add($"active: {string.Join(", ", airport.Profiles.Select(p => p.Name))}");
+        var on = airport.Profiles.Where(p => !p.Off).Select(p => p.Name).ToList();
+        if (on.Count > 0)
+            parts.Add($"active: {string.Join(", ", on)}");
         if (airport.Status == GsxMark.Missing)
             parts.Add($"search: {airport.SearchLink}");
         var detail = parts.Count == 0 ? "" : " - " + string.Join("; ", parts);

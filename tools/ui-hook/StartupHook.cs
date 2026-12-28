@@ -1,4 +1,5 @@
 using System.IO;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
@@ -75,6 +76,12 @@ internal class StartupHook
                     RoutedEvent = Keyboard.KeyDownEvent,
                 });
                 break;
+            // Files dropped on the first control of a type: "drop WebView2CompositionControl C:\Temp\readme.txt".
+            case "drop":
+                var drop = parts[1].Split(' ', 2);
+                if (Find(window, drop[0]) is not { } on)
+                    return $"error: no {drop[0]}";
+                return $"effects={Raise(on, DragDrop.PreviewDragOverEvent, DragDrop.DragOverEvent, drop[1])} dropped={Raise(on, DragDrop.PreviewDropEvent, DragDrop.DropEvent, drop[1])}";
             // A card opens by mouse only, so the first card on the wall is opened through the view model.
             case "open-card":
                 if (Find(window, "CardView") is not FrameworkElement card)
@@ -86,6 +93,20 @@ internal class StartupHook
                 return $"error: unknown command '{command}'";
         }
         return State(window);
+    }
+
+    // As WPF does for a real drag: the preview event, then the bubbling one, which carries on as handled.
+    private static DragDropEffects Raise(UIElement target, RoutedEvent preview, RoutedEvent bubble, string file)
+    {
+        var e = (DragEventArgs)Activator.CreateInstance(typeof(DragEventArgs), BindingFlags.Instance | BindingFlags.NonPublic, null,
+            [new DataObject(DataFormats.FileDrop, new[] { file }), DragDropKeyStates.None, DragDropEffects.All, target, new Point()], null)!;
+        e.RoutedEvent = preview;
+        target.RaiseEvent(e);
+        var handled = e.Handled;
+        e.RoutedEvent = bubble;
+        e.Handled = handled;
+        target.RaiseEvent(e);
+        return e.Effects;
     }
 
     // WPF reports no keyboard focus while a WebView2 holds it; "logical" still names the control then.

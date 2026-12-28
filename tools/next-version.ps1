@@ -1,10 +1,20 @@
 # Prints the version of the next release from the commits since the last v* tag, or nothing when they call for none.
 # feat! or a BREAKING CHANGE footer raises major (minor before 1.0), feat raises minor, fix, perf and revert raise patch.
+# A "Release-As: 1.0.0" footer names the version itself; it must be higher than the last one.
 param([switch]$Test)
 $ErrorActionPreference = 'Stop'
 
 function Get-NextVersion([string]$LastTag, [string[]]$Messages) {
     $level = 0
+    # The newest commit comes first.
+    foreach ($message in $Messages) {
+        if ($message -match '(?m)^Release-As: (\d+\.\d+\.\d+)\s*$') {
+            $named = $Matches[1]
+            if ($LastTag -and [version]$named -le [version]$LastTag.TrimStart('v')) { throw "Release-As: $named is not higher than $LastTag." }
+            return $named
+        }
+    }
+
     foreach ($message in $Messages) {
         if ($message -match '\A\w+(\([^)]*\))?!:' -or $message -cmatch '(?m)^BREAKING[ -]CHANGE:') { $level = 3 }
         elseif ($message -match '\Afeat(\([^)]*\))?:') { $level = [Math]::Max($level, 2) }
@@ -34,7 +44,9 @@ if ($Test) {
         @('v1.2.3', @("fix: a`n`nBREAKING CHANGE: b"), '2.0.0'),
         @('v1.2.3', @('feat(x): a'), '1.3.0'),
         @('v0.1.0', @('revert: a'), '0.1.1'),
-        @('v0.1.0', @('Revert "feat: a"'), '0.1.1')
+        @('v0.1.0', @('Revert "feat: a"'), '0.1.1'),
+        @('v0.3.0', @('feat: a', "ci: b`n`nText.`n`nRelease-As: 1.0.0`n"), '1.0.0'),
+        @('v1.0.0', @('fix: mentions Release-As: 2.0.0'), '1.0.1')
     )
     foreach ($case in $cases) {
         $got = Get-NextVersion $case[0] $case[1]

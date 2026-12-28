@@ -44,6 +44,22 @@ internal sealed class World
         return card;
     }
 
+    /// <summary>A full airport record with a position.</summary>
+    public static AirportRecord At(string code, string? name = null) => Rec(code, name, 59, 17);
+
+    /// <summary>The sim's generic data: more codes than MaxAirportCodes, so no links, but still a source of positions.</summary>
+    public void Generic(params string[] codes)
+        => SimManaged(Scenery("fs-base", fullRecords:
+            [.. codes.Concat(Enumerable.Range(0, ContentSettings.MaxAirportCodes + 1).Select(i => $"ZZ{i:00}")).Select(c => At(c))]));
+
+    /// <summary>A Marketplace airport.</summary>
+    public void Marketplace(string code, string name = "asobo-airport")
+        => SimManaged(Scenery(name, creator: "Asobo", fullRecords: [At(code, "Arlanda")]));
+
+    /// <summary>An add-on airport in the first Library.</summary>
+    public PackageContent AddOn(string name, params string[] codes)
+        => Add(Scenery(name, fullRecords: [.. codes.Select(c => At(c))]));
+
     /// <summary>Registers a Library.</summary>
     public LibraryRoot Library(string path)
     {
@@ -104,9 +120,9 @@ internal sealed class World
     private readonly HashSet<AirportCode> profileAirports = [];
 
     /// <summary>A GSX profile file in the GSX folder. A 3-character code stays unknown unless the content names it.</summary>
-    public void Profile(string name, string code, string? creator = null, bool knownAirport = true)
+    public void Profile(string name, string code, string? creator = null, bool knownAirport = true, bool off = false)
     {
-        profiles.Add(new GsxProfile(new PackageName(name), Code(code), $@"C:\GSX\{name}.ini") { Creator = creator });
+        profiles.Add(new GsxProfile(new PackageName(name), Code(code), $@"C:\GSX\{name}.{(off ? "off" : "ini")}") { Creator = creator, Off = off });
         if (knownAirport && code.Length != 3)
         {
             profileAirports.Add(Code(code));

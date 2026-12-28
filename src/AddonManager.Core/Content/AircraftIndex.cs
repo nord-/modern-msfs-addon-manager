@@ -41,6 +41,9 @@ public sealed class AircraftIndex
         return new AircraftIndex(builtIns, byContainer);
     }
 
+    /// <summary>Every built-in Package, without air traffic.</summary>
+    public IEnumerable<PackageContent> BuiltIns => builtIns.Values;
+
     /// <summary>The Sim-managed Package of that name.</summary>
     public PackageContent? BuiltIn(string packageName) => builtIns.GetValueOrDefault(packageName);
 

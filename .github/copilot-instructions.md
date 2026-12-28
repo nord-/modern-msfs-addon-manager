@@ -11,5 +11,5 @@ Project rules to enforce:
 - Never remove links while MSFS is running.
 - Keep MSFS 2020 specifics (paths, content formats) behind the existing abstractions so MSFS 2024 can be added later.
 - The project is MIT. Flag any code that looks translated from GPL sources, such as Dave's GSX Profile Manager.
-- Target .NET 10; avoid APIs that block a move to .NET 11.
+- Target .NET 11.
 - Files use CRLF line endings.

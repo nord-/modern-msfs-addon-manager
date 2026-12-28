@@ -26,7 +26,7 @@ Priority of addon types: 1) **Scenery** (airports, map, GSX profiles), 2) **Airc
 
 ## Decided constraints
 
-- **.NET 10** minimum; keep it easy to move to .NET 11.
+- **.NET 11** (Rickard, 2026-12-28, #54).
 - **License: MIT.** Dave's GSX Profile Manager (GPL-3.0) may be read as reference only — never copy or translate its code into C#. Ideas, file formats and paths are fine to reuse.
 - **Never move the user's files implicitly.** Addons stay where the user keeps them (e.g. `C:\Sim\Addons\…`); enable/disable = create/remove a **directory junction** in Community (no admin needed, unlike symlinks). Uninstalling or switching tools must never leave Community broken.
 - Community will contain a mix the app must classify and respect: our junctions, foreign junctions (Addons Linker, Orbx, FSDT, Neofly), symlinks (SayIntentions), real folders, broken links, stray files. Existing Addons Linker junctions must migrate painlessly.

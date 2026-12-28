@@ -20,6 +20,13 @@ body {
     cursor: pointer;
 }
 
+/* An end of a flight without a ring of its own. */
+.ring.end {
+    border-color: #ffffff;
+    cursor: default;
+    pointer-events: none;
+}
+
 .ring:focus-visible {
     outline: 2px solid #ffffff;
 }

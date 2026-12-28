@@ -151,6 +151,8 @@
                                 </Border>
                             </Popup>
                         </Grid>
+                        <ui:Button DockPanel.Dock="Right" Content="Get SimBrief flight" VerticalAlignment="Center" Margin="12,0,0,0" Command="{Binding GetFlightCommand}"
+                                   Visibility="{Binding ShowMap, Converter={StaticResource BoolToVisibility}}" />
                         <TextBlock Text="{Binding PageTitle}" Style="{StaticResource PageHeadingStyle}" />
                     </DockPanel>
                     <ItemsControl ItemsSource="{Binding BannerLines}" Margin="0,8,0,0">
@@ -197,6 +199,7 @@
                     <!-- Before "Scanning…" and the dialog scrim, so both lie on top of the map. -->
                     <Grid Visibility="{Binding ShowMap, Converter={StaticResource BoolToVisibility}}">
                         <local:WorldMapView x:Name="WorldMap" />
+                        <local:FlightPanel Visibility="{Binding FlightPanel, Converter={StaticResource Present}}" />
                     </Grid>
 
                     <TextBlock Text="Scanning…" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center"

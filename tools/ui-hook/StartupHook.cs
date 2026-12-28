@@ -89,6 +89,13 @@ internal class StartupHook
                 var open = (ICommand)window.DataContext.GetType().GetProperty("OpenCardCommand")!.GetValue(window.DataContext)!;
                 open.Execute(card.DataContext);
                 break;
+            // A SimBrief answer from a file, so a run never calls SimBrief.
+            case "flight":
+                var parse = Assembly.Load("AddonManager.Infrastructure").GetType("AddonManager.Infrastructure.SimBriefAnswer")!.GetMethod("Parse")!;
+                if (parse.Invoke(null, [File.ReadAllText(parts[1])]) is not { } flight)
+                    return "error: not a flight";
+                window.DataContext.GetType().GetMethod("ShowFlight")!.Invoke(window.DataContext, [flight]);
+                break;
             default:
                 return $"error: unknown command '{command}'";
         }

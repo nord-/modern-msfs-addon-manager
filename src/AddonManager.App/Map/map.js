@@ -98,14 +98,66 @@ function createMarker(code) {
     return marker;
 }
 
+// The last "flight" message, and the white markers of its ends without a ring.
+let flight = null;
+const endMarkers = [];
+
 const labels = () => ({
     type: "FeatureCollection",
-    features: [...markers.values()].map(({ ring }) => ({
+    features: [...[...markers.values()].map(({ ring }) => ring), ...(flight?.ends.filter(end => !end.ring) ?? [])].map(point => ({
         type: "Feature",
-        geometry: { type: "Point", coordinates: [ring.lon, ring.lat] },
-        properties: { code: ring.code },
+        geometry: { type: "Point", coordinates: [point.lon, point.lat] },
+        properties: { code: point.code },
     })),
 });
+
+const track = () => ({
+    type: "Feature",
+    geometry: { type: "MultiLineString", coordinates: flight?.track ?? [] },
+    properties: {},
+});
+
+// Everything but the ends of a flight is dimmed, and still clickable.
+function dim() {
+    const ends = flight?.ends.map(end => end.code);
+    for (const [code, marker] of markers) {
+        const opacity = !ends || ends.includes(code) ? "1" : "0.3";
+        // MapLibre writes the element's own opacity, so a CSS class would not work.
+        marker.setOpacity(opacity);
+        // It skips markers outside the view, which would keep the old opacity.
+        marker.getElement().style.opacity = opacity;
+    }
+    if (map.getLayer("codes")) {
+        const pick = (end, other) => ["case", ["in", ["get", "code"], ["literal", ends]], end, other];
+        map.setPaintProperty("codes", "text-opacity", ends ? pick(1, 0.3) : 1);
+        // Codes that collide are hidden, and the lowest key is placed first: a neighbour must not hide an end's code.
+        map.setLayoutProperty("codes", "symbol-sort-key", ends ? pick(0, 1) : undefined);
+    }
+}
+
+function showFlight(message) {
+    flight = message;
+    for (const marker of endMarkers.splice(0))
+        marker.remove();
+    for (const end of flight?.ends.filter(end => !end.ring) ?? []) {
+        const element = document.createElement("div");
+        element.className = "ring end";
+        endMarkers.push(new maplibregl.Marker({ element }).setLngLat([end.lon, end.lat]).addTo(map));
+    }
+    map.getSource("route")?.setData(track());
+    map.getSource("codes")?.setData(labels());
+    dim();
+
+    if (flight?.fit) {
+        // A later board must not move the map to all rings.
+        fitted = true;
+        const bounds = new maplibregl.LngLatBounds();
+        for (const point of [...flight.ends.map(end => [end.lon, end.lat]), ...flight.track.flat()])
+            bounds.extend(point);
+        // The panel covers the left side.
+        map.fitBounds(bounds, { padding: { left: 350, top: 60, right: 60, bottom: 60 }, maxZoom: 10, animate: false });
+    }
+}
 
 // Changes the rings in place; the map moves only the first time there are any.
 function draw(rings) {
@@ -135,6 +187,7 @@ function draw(rings) {
         markers.delete(code);
     }
     map.getSource("codes")?.setData(labels());
+    dim();
 
     if (!fitted && rings.length > 0) {
         fitted = true;
@@ -153,6 +206,14 @@ function center(code) {
 
 // A layer, so that codes that would collide are hidden.
 map.once("style.load", () => {
+    map.addSource("route", { type: "geojson", data: track() });
+    map.addLayer({
+        id: "route",
+        type: "line",
+        source: "route",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": "#6CB4FF", "line-width": 3 },
+    });
     map.addSource("codes", { type: "geojson", data: labels() });
     map.addLayer({
         id: "codes",
@@ -167,6 +228,7 @@ map.once("style.load", () => {
         },
         paint: { "text-color": "#ffffff", "text-halo-color": "#000000", "text-halo-width": 1.5 },
     });
+    dim();
 });
 
 window.chrome.webview.addEventListener("message", ({ data }) => {
@@ -174,5 +236,9 @@ window.chrome.webview.addEventListener("message", ({ data }) => {
         draw(data.rings);
     else if (data.type === "center")
         center(data.code);
+    else if (data.type === "flight")
+        showFlight(data);
+    else if (data.type === "noflight")
+        showFlight(null);
 });
 send({ type: "ready" });

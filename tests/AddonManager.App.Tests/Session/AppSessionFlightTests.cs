@@ -9,6 +9,24 @@ public sealed class AppSessionFlightTests : SessionHarness
 {
     private readonly ToggleSim sim = new();
 
+    /// <summary>Holds the change that asks whether the sim runs, until released.</summary>
+    private sealed class GatedSim : Core.Linking.ISimProcessMonitor
+    {
+        public readonly ManualResetEventSlim Asked = new();
+        public readonly ManualResetEventSlim Release = new(true);
+
+        public bool IsRunning
+        {
+            get
+            {
+                if (!Release.IsSet)
+                    Asked.Set();
+                Release.Wait(TimeSpan.FromSeconds(30));
+                return false;
+            }
+        }
+    }
+
     /// <summary>A started session with the add-ons <c>a</c> and <c>b</c>, both off.</summary>
     private async Task<AppSession> TwoAsync(bool flakyStore = false)
     {
@@ -87,6 +105,27 @@ public sealed class AppSessionFlightTests : SessionHarness
 
         Assert.Empty(Linked());
         Assert.Single(Views().Skip(before));
+    }
+
+    [Fact]
+    public async Task Changes_done_waits_for_the_change_under_way()
+    {
+        var gated = new GatedSim();
+        var lib = machine.AddLibrary();
+        machine.AddPackage("a");
+        var session = await StartedAsync(NewSession(sim: gated), lib);
+        gated.Release.Reset();
+        var change = session.SetCardsAsync([Ref(session, "a")], true);
+        Assert.True(gated.Asked.Wait(TimeSpan.FromSeconds(30)));
+
+        var done = session.ChangesDoneAsync();
+        await Task.Delay(100);
+        Assert.False(done.IsCompleted);
+
+        gated.Release.Set();
+        await Bounded(change);
+        await done.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.Equal(["a"], Linked());
     }
 
     [Fact]

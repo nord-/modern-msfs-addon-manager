@@ -123,6 +123,8 @@
                 <ui:Button Content="{Binding TurnOnText}" Appearance="Primary" HorizontalAlignment="Stretch" Margin="0,8,0,0"
                            Command="{Binding DataContext.TurnOnFlightCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                            Visibility="{Binding TurnOnText, Converter={StaticResource Present}}" />
+                <ui:Button Content="Start MSFS" HorizontalAlignment="Stretch" Margin="0,8,0,0"
+                           Command="{Binding DataContext.StartSimCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
             </StackPanel>
         </ScrollViewer>
     </Border>

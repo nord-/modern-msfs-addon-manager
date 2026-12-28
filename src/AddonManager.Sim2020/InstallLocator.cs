@@ -2,7 +2,18 @@ namespace AddonManager.Sim2020;
 
 /// <param name="UserCfgPath">The <c>UserCfg.opt</c> the paths were read from; <c>null</c> when the user picked the Packages root.</param>
 /// <param name="OfficialPath">The folder of Sim-managed packages, or <c>null</c> when none is found.</param>
-public sealed record SimPaths(string? UserCfgPath, string PackagesPath, string CommunityPath, string? OfficialPath);
+public sealed record SimPaths(string? UserCfgPath, string PackagesPath, string CommunityPath, string? OfficialPath)
+{
+    private const string StorePackage = "Microsoft.FlightSimulator_8wekyb3d8bbwe";
+
+    /// <summary>
+    /// What Windows opens to start MSFS (#68): the Microsoft Store app or the Steam game, told by where <c>UserCfg.opt</c> was found, and by
+    /// the Official folder for a Packages root the user picked.
+    /// </summary>
+    public string StartLink => UserCfgPath?.Contains(StorePackage, StringComparison.OrdinalIgnoreCase) ?? Path.GetFileName(OfficialPath) == "OneStore"
+        ? $@"shell:AppsFolder\{StorePackage}!App"
+        : "steam://rungameid/1250410";
+}
 
 /// <summary>Finds the MSFS 2020 install from <c>UserCfg.opt</c> (spec 7.1 step 1).</summary>
 public static class InstallLocator

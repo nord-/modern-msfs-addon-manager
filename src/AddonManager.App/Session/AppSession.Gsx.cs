@@ -8,6 +8,17 @@ public sealed partial class AppSession
     // One change of the GSX folder or of what is read from it at a time, held over the change, the read and the publish. Taken before the gate.
     private readonly object gsxGate = new();
 
+    // Here since it takes both locks, in their order.
+    public Task ChangesDoneAsync() => Task.Run(() =>
+    {
+        lock (gsxGate)
+        {
+            lock (gate)
+            {
+            }
+        }
+    });
+
     public Task<string?> ShowGsxAsync(bool show) => Task.Run(() =>
     {
         if (services?.Scans is not { } scans)

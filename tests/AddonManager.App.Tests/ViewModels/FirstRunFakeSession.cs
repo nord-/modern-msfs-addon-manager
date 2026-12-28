@@ -45,6 +45,8 @@ internal sealed class FirstRunFakeSession : IAppSession
 
     public bool IsSimRunning => false;
 
+    public Task ChangesDoneAsync() => Task.CompletedTask;
+
     public Func<string, string?>? Refuse { get; set; }
 
     public string? LibraryRefusal(string folder)

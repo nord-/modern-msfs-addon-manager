@@ -95,6 +95,19 @@ public sealed class InstallLocatorTests : IDisposable
         Assert.Null(InstallLocator.FromPackagesRoot(pkgs)!.OfficialPath);
     }
 
+    [Theory]
+    [InlineData(@"C:\Local\Packages\Microsoft.FlightSimulator_8wekyb3d8bbwe\LocalCache\UserCfg.opt", @"C:\P\Official\Steam", @"shell:AppsFolder\Microsoft.FlightSimulator_8wekyb3d8bbwe!App")]
+    [InlineData(@"C:\Roaming\Microsoft Flight Simulator\UserCfg.opt", @"C:\P\Official\OneStore", "steam://rungameid/1250410")]
+    public void The_usercfg_decides_the_store_when_it_is_known(string userCfg, string official, string link)
+        => Assert.Equal(link, new SimPaths(userCfg, @"C:\P", @"C:\P\Community", official).StartLink);
+
+    [Theory]
+    [InlineData(@"C:\P\Official\OneStore", @"shell:AppsFolder\Microsoft.FlightSimulator_8wekyb3d8bbwe!App")]
+    [InlineData(@"C:\P\Official\Steam", "steam://rungameid/1250410")]
+    [InlineData(null, "steam://rungameid/1250410")]
+    public void Msfs_is_started_from_the_store_it_came_from(string? official, string link)
+        => Assert.Equal(link, new SimPaths(null, @"C:\P", @"C:\P\Community", official).StartLink);
+
     [Fact]
     public void Returns_null_when_no_usercfg_exists() => Assert.Null(InstallLocator.Locate(Roaming, Local));
 }

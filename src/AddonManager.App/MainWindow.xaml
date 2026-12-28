@@ -167,31 +167,37 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <ListBox ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab, Mode=TwoWay}" Margin="0,8,0,0" Background="Transparent" BorderThickness="0"
-                             Visibility="{Binding ShowWall, Converter={StaticResource BoolToVisibility}}">
-                        <ListBox.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <StackPanel Orientation="Horizontal" />
-                            </ItemsPanelTemplate>
-                        </ListBox.ItemsPanel>
-                        <ListBox.ItemContainerStyle>
-                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource TabItemStyle}">
-                                <Setter Property="Padding" Value="0" />
-                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                <Setter Property="VerticalContentAlignment" Value="Stretch" />
-                                <!-- A card dragged over a header opens that tab, so it can be dropped on a card there. -->
-                                <Setter Property="AllowDrop" Value="True" />
-                                <EventSetter Event="DragOver" Handler="OnTabDragOver" />
-                            </Style>
-                        </ListBox.ItemContainerStyle>
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
-                                <Border Background="Transparent" Padding="12,4">
-                                    <TextBlock Text="{Binding Header}" />
-                                </Border>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
+                    <DockPanel Margin="0,8,0,0" Visibility="{Binding ShowWall, Converter={StaticResource BoolToVisibility}}">
+                        <!-- For the cards shown now: the tab, after the filters and the search. -->
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <ui:Button Content="Enable all" ToolTip="Enable all add-ons shown" Command="{Binding EnableAllCommand}" />
+                            <ui:Button Content="Disable all" ToolTip="Disable all add-ons shown" Margin="8,0,0,0" Command="{Binding DisableAllCommand}" />
+                        </StackPanel>
+                        <ListBox ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab, Mode=TwoWay}" Background="Transparent" BorderThickness="0">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource TabItemStyle}">
+                                    <Setter Property="Padding" Value="0" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                                    <!-- A card dragged over a header opens that tab, so it can be dropped on a card there. -->
+                                    <Setter Property="AllowDrop" Value="True" />
+                                    <EventSetter Event="DragOver" Handler="OnTabDragOver" />
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="Transparent" Padding="12,4">
+                                        <TextBlock Text="{Binding Header}" />
+                                    </Border>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
                     <!-- The section's saved filters. -->
                     <ItemsControl x:Name="Filters" ItemsSource="{Binding ShownFilters}" Focusable="False" Margin="0,4,0,0"
                                   Visibility="{Binding ShowWall, Converter={StaticResource BoolToVisibility}}">

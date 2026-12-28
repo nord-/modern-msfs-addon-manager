@@ -67,10 +67,10 @@ public interface IAppSession
     Task<string?> SetFiltersAsync(Category section, IReadOnlyList<string> filters);
 
     /// <summary>
-    /// Turns on every switchable Package of the cards in one change (#45); a card that is gone is skipped. Returns the message to show, or
-    /// <c>null</c>.
+    /// Turns every switchable Package of the cards on or off in one change (#45, #67); a card that is gone is skipped. Returns the message to
+    /// show, or <c>null</c>.
     /// </summary>
-    Task<string?> TurnOnCardsAsync(IReadOnlyList<CardRef> cards);
+    Task<string?> SetCardsAsync(IReadOnlyList<CardRef> cards, bool on);
 
     /// <summary>
     /// Copies dropped GSX profiles, loose or in a zip, to the GSX folder, over files of the same name, and shows them on their cards without a

@@ -24,13 +24,13 @@ public sealed partial class AppSession
     public Task<string?> UseCopyAsync(CardRef card, PackageName package, string copyPath) => Task.Run(() => Change(links =>
         view.Board is { } shown && card.In(shown) is not null ? links.Applier.UseCopy(latestInput!.Index, package, copyPath) : null));
 
-    public Task<string?> TurnOnCardsAsync(IReadOnlyList<CardRef> cards) => Task.Run(() => Change(links =>
+    public Task<string?> SetCardsAsync(IReadOnlyList<CardRef> cards, bool on) => Task.Run(() => Change(links =>
     {
         if (view.Board is not { } shown)
             return null;
 
         var choices = cards.Select(c => c.In(shown)).OfType<Card>()
-            .SelectMany(c => CardSwitch.All(c, true).Choices)
+            .SelectMany(c => CardSwitch.All(c, on).Choices)
             .DistinctBy(c => c.Key)
             .ToDictionary(c => c.Key, c => c.Value);
         return choices.Count == 0 ? null : links.Applier.SetChoices(latestInput!.Index, choices);
@@ -130,10 +130,8 @@ public sealed partial class AppSession
                 return (default, e.Message);
             }
 
-            if (result is { Failed.Count: > 0 })
-                message = DescribeFailed(result.Failed);
-            else if (result?.Rejected.FirstOrDefault(r => r.Reason == RejectReason.TargetGone) is { } gone)
-                message = $"Could not change {gone.Package.Value}: its folder is gone. Press F5 to rescan.";
+            if (result is not null)
+                message = DescribeUnchanged(result);
 
             // The error line belongs to the last discovery or run (it recomputes it), so a card change leaves it as it is.
             raise = Publish(view.Board is null ? view : view with { Board = BuildBoard(latestInput) });
@@ -167,6 +165,18 @@ public sealed partial class AppSession
             edit(links, board, ids);
             return true;
         }).Message;
+
+    /// <summary>What a change left undone, counting the failures and the folders that are gone together; <c>null</c> when nothing.</summary>
+    private static string? DescribeUnchanged(ApplyResult result)
+    {
+        var gone = result.Rejected.Where(r => r.Reason == RejectReason.TargetGone)
+            .Select(r => (r.Package, Error: "its folder is gone")).ToList();
+        if (result.Failed.Count + gone.Count == 0)
+            return null;
+
+        var message = DescribeFailed([.. result.Failed, .. gone]);
+        return gone.Count == 0 ? message : $"{message.TrimEnd('.')}. Press F5 to rescan.";
+    }
 
     private static string DescribeFailed(IReadOnlyList<(PackageName Package, string Error)> failed)
         => failed.Count == 1

@@ -3,6 +3,7 @@ using System.Windows.Media;
 using AddonManager.App.Session;
 using AddonManager.Core.Cards;
 using AddonManager.Core.Content;
+using AddonManager.Core.Linking;
 using AddonManager.Core.Packages;
 using AddonManager.Infrastructure;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -28,6 +29,7 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly Dictionary<MenuSection, CardTab> rememberedTabs = [];
     private Dictionary<Category, IReadOnlyList<string>>? filters;
     private Task savingFilters = Task.CompletedTask;
+    private IReadOnlyList<Card> shownCards = [];
     private Board? lastBoard;
     private IReadOnlyList<string> sessionLines = [];
     private string? notice;
@@ -191,6 +193,38 @@ public sealed partial class MainViewModel : ObservableObject
         if (refused is not null)
             ShowNotice(refused);
         card.RefreshSwitch();
+    }
+
+    private bool CanEnableAll => shownCards.Any(c => CardSwitch.Changes(c, true));
+
+    private bool CanDisableAll => shownCards.Any(c => CardSwitch.Changes(c, false));
+
+    [RelayCommand(CanExecute = nameof(CanEnableAll))]
+    private Task EnableAll() => SetShownAsync(true);
+
+    [RelayCommand(CanExecute = nameof(CanDisableAll))]
+    private Task DisableAll() => SetShownAsync(false);
+
+    /// <summary>Turns the cards the wall shows now, after the filters, on or off in one change (#67), after a Yes.</summary>
+    private async Task SetShownAsync(bool on)
+    {
+        ClearNotice();
+        // Before the question, so nobody answers one that is then refused.
+        if (session.IsSimRunning)
+        {
+            ShowNotice(SimRunningException.Text);
+            return;
+        }
+
+        CardRef[] cards = [.. shownCards.Where(c => CardSwitch.Changes(c, on)).Select(CardRef.Of)];
+        var verb = on ? "Enable" : "Disable";
+        if (!await services.Confirm($"{verb} all", $"{verb} {cards.Length} {(cards.Length == 1 ? "add-on" : "add-ons")}?", true))
+            return;
+
+        var refused = await session.SetCardsAsync(cards, on);
+        Apply(session.Current);
+        if (refused is not null)
+            ShowNotice(refused);
     }
 
     /// <summary>The Remove of a Not found wall card: removes its Packages one by one, stopping at the first refusal.</summary>
@@ -438,6 +472,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (lastBoard is null || section is null)
         {
             Cards.Clear();
+            ShowCards([]);
             return;
         }
 
@@ -448,6 +483,7 @@ public sealed partial class MainViewModel : ObservableObject
         string[] terms = [.. ShownFilters, SearchText.Trim()];
         var shown = all.Zip(CardTitles.Subtitles(all)).Where(c => terms.All(t => Matches(c.First, t))).ToList();
         var cards = shown.Select(c => c.First).ToList();
+        ShowCards(cards);
         var subtitles = shown.Select(c => c.Second).ToList();
         var showGsx = tab == CardTab.Airports;
         var wanted = cards.Select(c => c.Id).ToHashSet();
@@ -483,6 +519,13 @@ public sealed partial class MainViewModel : ObservableObject
             if (vm.ImagePath is { } path)
                 _ = LoadImageAsync(vm, path);
         }
+    }
+
+    private void ShowCards(IReadOnlyList<Card> cards)
+    {
+        shownCards = cards;
+        EnableAllCommand.NotifyCanExecuteChanged();
+        DisableAllCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>Whether a card answers the search: any of its codes or tags, its name, or the creator it shows. An empty search takes every card.</summary>

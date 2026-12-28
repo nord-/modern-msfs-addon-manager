@@ -17,6 +17,9 @@ public static class CardSwitch
     /// <summary>The switch position: on when the card has a switchable Package and any switchable Package is on; Packages it cannot set don't count. This replaces plan 5b's "all on" rule.</summary>
     public static bool IsOn(Card card) => HasSwitchable(card) && card.Packages.Any(p => p.CanSwitch && p.On);
 
+    /// <summary>Whether <see cref="All"/> would change a Package of the card.</summary>
+    public static bool Changes(Card card, bool on) => card.Packages.Any(p => p.CanSwitch && p.On != on);
+
     /// <summary>The click on the switch: sets every switchable Package to the opposite of the switch position.</summary>
     public static SwitchPlan Toggle(Card card) => All(card, !IsOn(card));
 

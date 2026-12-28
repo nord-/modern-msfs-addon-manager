@@ -1,6 +1,7 @@
 <UserControl x:Class="AddonManager.App.Views.SettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:local="clr-namespace:AddonManager.App.Views">
     <UserControl.Resources>
         <local:PresentToVisibilityConverter x:Key="Present" />
@@ -14,6 +15,11 @@
                        Visibility="{Binding Message, Converter={StaticResource Present}}" />
 
             <local:LinkedFoldersSection />
+
+            <TextBlock Text="GSX" FontSize="16" FontWeight="SemiBold" />
+            <ui:ToggleSwitch Content="Show GSX profiles" IsChecked="{Binding ShowGsx, Mode=OneWay}" Command="{Binding ToggleGsxCommand}" Margin="0,4,0,0" />
+            <TextBlock Text="Off: nothing about GSX is shown on cards, in dialogs or on the map, and the GSX folder is not read." TextWrapping="Wrap"
+                       Foreground="{StaticResource DimmedTextBrush}" Margin="0,4,0,16" />
 
             <TextBlock Text="About" FontSize="16" FontWeight="SemiBold" />
             <TextBlock Text="{Binding Version, Mode=OneWay}" Margin="0,4,0,0" />

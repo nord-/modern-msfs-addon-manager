@@ -169,6 +169,25 @@ public sealed class SettingsViewModelTests
     }
 
     [Fact]
+    public async Task The_gsx_switch_asks_for_the_opposite_and_a_refused_click_snaps_back()
+    {
+        session.Current = Ready([]);
+        var vm = Create();
+        Assert.True(vm.ShowGsx);
+        session.ShowGsxMessage = "userdata.db is locked";
+        var raised = 0;
+        vm.PropertyChanged += (_, e) => raised += e.PropertyName == nameof(vm.ShowGsx) ? 1 : 0;
+
+        await vm.ToggleGsxCommand.ExecuteAsync(null);
+
+        Assert.Equal([false], session.GsxShown);
+        Assert.Equal(("userdata.db is locked", true, 1), (vm.Message, vm.ShowGsx, raised));
+
+        Show(Ready([], Board() with { ShowsGsx = false }));
+        Assert.False(vm.ShowGsx);
+    }
+
+    [Fact]
     public void About_shows_the_version_and_the_database_file()
     {
         var vm = Create();

@@ -13,7 +13,7 @@ namespace AddonManager.Infrastructure;
 /// </summary>
 public sealed class ScanService(IPackageContentReader reader, IScanCache cache, string communityPath, ISimManagedPackages simManaged, string? gsxFolder = null, string? officialPath = null) : IDisposable
 {
-    private sealed record Request(bool Full, IReadOnlyList<LibraryRoot> Libraries, ScanCallbacks Callbacks)
+    private sealed record Request(bool Full, IReadOnlyList<LibraryRoot> Libraries, bool ShowGsx, ScanCallbacks Callbacks)
     {
         public TaskCompletionSource<ScanOutcome> Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
@@ -40,7 +40,7 @@ public sealed class ScanService(IPackageContentReader reader, IScanCache cache, 
 
             if (current is null)
             {
-                StartRun(new Request(full, [.. state.Libraries], callbacks ?? NoCallbacks));
+                StartRun(new Request(full, [.. state.Libraries], state.ShowGsx, callbacks ?? NoCallbacks));
             }
 
             task = current!.Completion.Task;
@@ -130,7 +130,9 @@ public sealed class ScanService(IPackageContentReader reader, IScanCache cache, 
         var analysis = ContentAnalyzer.Analyze(content.Contents);
 
         // Read last, so a profile copied while the run was scanning is seen by the next run's board and not lost between two reads (plan 4, D2).
-        var gsx = gsxFolder is null ? GsxFolderContent.Missing : GsxFolderReader.Read(gsxFolder);
-        return new ScanOutcome(discovery, content, analysis, watch.Elapsed) { Gsx = gsx };
+        return new ScanOutcome(discovery, content, analysis, watch.Elapsed) { Gsx = ReadGsx(request.ShowGsx) };
     }
+
+    /// <summary>Reads the GSX folder now; with GSX turned off it is not touched and counts as missing (#36).</summary>
+    public GsxFolderContent ReadGsx(bool showGsx) => showGsx && gsxFolder is not null ? GsxFolderReader.Read(gsxFolder) : GsxFolderContent.Missing;
 }

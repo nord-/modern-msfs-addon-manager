@@ -7,7 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AddonManager.App.ViewModels;
 
-/// <summary>Settings: the Libraries, added and removed through the session, the folders Community links into and About.</summary>
+/// <summary>Settings: the Libraries, added and removed through the session, the folders Community links into, GSX on or off and About.</summary>
 public sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly IAppSession session;
@@ -26,6 +26,9 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private IReadOnlyList<LinkedFolderRow> linkedFolders = [];
+
+    [ObservableProperty]
+    private bool showGsx = true;
 
     [ObservableProperty]
     private string databaseFile = "";
@@ -58,6 +61,15 @@ public sealed partial class SettingsViewModel : ObservableObject
     private async Task RemoveAsync(string folder)
         => Message = await session.RemoveLibraryAsync(folder);
 
+    /// <summary>The GSX switch, bound OneWay like a card's switch: it always raises the property, so a refused click snaps back.</summary>
+    [RelayCommand]
+    private async Task ToggleGsxAsync()
+    {
+        Message = await session.ShowGsxAsync(!ShowGsx);
+        Apply(session.Current);
+        OnPropertyChanged(nameof(ShowGsx));
+    }
+
     private void OnSessionChanged(SessionView _)
     {
         // Reads session.Current on the UI thread, never the event's argument; the flag is cleared before the read so a later event posts again.
@@ -73,6 +85,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     private void Apply(SessionView view)
     {
+        ShowGsx = view.Board?.ShowsGsx ?? true;
+
         // Community can only be read once the Packages root is known, which can be after the list was first published.
         if (ReferenceEquals(view.Libraries, lastLibraries) && session.Paths == lastPaths)
             return;

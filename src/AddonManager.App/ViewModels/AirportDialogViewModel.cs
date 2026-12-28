@@ -11,13 +11,15 @@ namespace AddonManager.App.ViewModels;
 /// </summary>
 public sealed class AirportDialogViewModel
 {
-    public AirportDialogViewModel(AirportRing ring, DialogServices services)
+    public AirportDialogViewModel(AirportRing ring, DialogServices services, bool showGsx = true)
     {
         Code = ring.Code;
         Name = ring.Name;
         BuiltIns = [.. ring.Marketplace.Select(BuiltInRow.Of)];
         // A dashed ring is one whose profile is known to be missing; without a GSX folder nothing is known.
-        Gsx = new GsxSectionViewModel(ring.Dashed ? [new GsxNoProfileRow(ring.Code)] : [], GsxStatus.SearchLink(ring.Code));
+        Gsx = showGsx
+            ? new GsxSectionViewModel(ring.Dashed ? [new GsxNoProfileRow(ring.Code)] : [], GsxStatus.SearchLink(ring.Code))
+            : GsxSectionViewModel.Hidden;
         SearchCommand = new RelayCommand(() =>
         {
             try

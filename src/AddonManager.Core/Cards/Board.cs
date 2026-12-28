@@ -14,6 +14,9 @@ public sealed record Board(IReadOnlyList<Card> Cards)
     /// <summary>The rings of the World Map, sorted by ICAO code.</summary>
     public IReadOnlyList<AirportRing> Rings { get; init; } = [];
 
+    /// <summary>False when the user turned GSX off (#36): nothing about GSX is shown, not even that a profile is missing.</summary>
+    public bool ShowsGsx { get; init; } = true;
+
     /// <summary>The cards of a section and tab, in display order.</summary>
     public IEnumerable<Card> On(Category section, CardTab tab) => Cards.Where(c => c.Section == section && c.Tab == tab);
 

@@ -98,48 +98,65 @@ public sealed partial class AppSession
     }
 
     /// <summary>
-    /// Saves the list without the Library and rebuilds the wall from the latest scan, without a new one (spec 3.1): the list, the settled
-    /// cards and the forgotten Packages are one transaction, and nothing changes when it fails.
+    /// Saves the list without the Library and rebuilds the wall from the latest scan, without a new one (spec 3.1). The list's own save joins
+    /// the transaction of the rebuild.
     /// </summary>
     private string? Remove(string path)
+    {
+        if (IsReady && IsSimRunning)
+            return SimRunningException.Text;
+
+        return Resettle((state, input) =>
+        {
+            var before = state.Libraries.ToList();
+            services!.Links!.Libraries.Remove(state, path);
+            return LibraryRoots.SameList(before, state.Libraries) ? null : input.WithLibraries([.. state.Libraries]);
+        });
+    }
+
+    /// <summary>
+    /// Rebuilds the wall without a scan: <paramref name="change"/> edits the state and returns the input to show, or <c>null</c> for nothing
+    /// to do. The change, the settled cards and the forgotten Packages are one transaction, and nothing changes when it fails.
+    /// </summary>
+    /// <param name="save">False when <paramref name="change"/> leaves the state alone, so only what the settle changes is saved.</param>
+    private string? Resettle(Func<UserState, BoardInput, BoardInput?> change, bool save = true)
     {
         SessionView? raise;
         lock (gate)
         {
             if (disposed || !IsReady || latestInput is null)
                 return null;
-            if (IsSimRunning)
-                return SimRunningException.Text;
 
             var state = State;
-            var before = state.Libraries.ToList();
-            // The settle forgets the Library's Packages in memory before the last save, so a failure has to bring them back.
-            var (packages, profiles, cards, nextCardId) = (state.Packages.ToList(), state.Profiles.ToList(), state.Cards.ToList(), state.NextCardId);
+            // The settle forgets Packages in memory before the last save, so a failure has to bring them back.
+            var (libraries, packages, profiles, cards) = (state.Libraries.ToList(), state.Packages.ToList(), state.Profiles.ToList(), state.Cards.ToList());
+            var (nextCardId, showGsx) = (state.NextCardId, state.ShowGsx);
             BoardInput next;
             try
             {
-                // Opened first, so a locked file refuses before the state changes; the list's own save joins it.
+                // Opened first, so a locked file refuses before the state changes.
                 using var scope = services!.Store.BeginChange();
-                services.Links!.Libraries.Remove(state, path);
-                if (LibraryRoots.SameList(before, state.Libraries))
+                if (change(state, latestInput) is not { } changed)
                     return null;
-                next = latestInput.WithLibraries([.. state.Libraries]);
-                Settlement.Apply(state, Reanalyzed(next), DateTimeOffset.UtcNow);
-                services.Store.Save(state);
+                next = changed;
+                if (Settlement.Apply(state, Reanalyzed(next), DateTimeOffset.UtcNow) || save || unsaved)
+                    services.Store.Save(state);
             }
             catch (UserDataException e)
             {
-                state.Libraries = before;
+                state.Libraries = libraries;
                 state.Packages = new(packages);
                 state.Profiles = new(profiles);
                 state.Cards = cards;
                 state.NextCardId = nextCardId;
+                state.ShowGsx = showGsx;
                 return e.Message;
             }
 
             unsaved = false;
             latestInput = next;
-            librariesView = [.. state.Libraries];
+            if (!LibraryRoots.SameList(librariesView, state.Libraries))
+                librariesView = [.. state.Libraries];
             raise = Publish(view with { Board = BuildBoard(next) });
         }
 

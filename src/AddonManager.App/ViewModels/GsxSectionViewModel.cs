@@ -20,6 +20,9 @@ public sealed record GsxNoProfileRow(AirportCode Code)
 /// </summary>
 public sealed record GsxSectionViewModel(IReadOnlyList<object> Rows, string? SearchLink)
 {
+    /// <summary>The section while GSX is turned off.</summary>
+    public static readonly GsxSectionViewModel Hidden = new([], null);
+
     public bool IsVisible => SearchLink is not null || Rows.Count > 0;
 
     public static GsxSectionViewModel Build(Card card)

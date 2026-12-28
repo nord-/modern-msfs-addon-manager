@@ -58,6 +58,32 @@ public sealed record BoardInput(
         };
     }
 
+    /// <summary>The same scan with some Packages as they are now (#47). A copy in a Library that was removed meanwhile stays out.</summary>
+    public BoardInput WithReread(PackageReread reread)
+    {
+        var paths = StringComparer.OrdinalIgnoreCase;
+        var looked = reread.Looked.Select(c => PathNormalizer.Normalize(c.Path)).ToHashSet(paths);
+        var read = reread.Content.Contents.ToDictionary(c => PathNormalizer.Normalize(c.Path), paths);
+        bool Untouched(string path) => !looked.Contains(PathNormalizer.Normalize(path));
+
+        return this with
+        {
+            Index = new PackageIndex(
+                Index.AllCopies.Where(c => Untouched(c.Path))
+                    .Concat(reread.Found.Where(c => Index.Libraries.Any(l => PathNormalizer.AreEqual(l.Path, c.Library.Path)))),
+                Index.Libraries,
+                Index.Unreachable,
+                Index.Inaccessible),
+            // Each keeps its place: the contents are in the order the sim loads them.
+            Contents = [.. Contents
+                .Where(c => Untouched(c.Path) || read.ContainsKey(PathNormalizer.Normalize(c.Path)))
+                .Select(c => read.GetValueOrDefault(PathNormalizer.Normalize(c.Path), c))
+                .Concat(reread.Content.Contents)
+                .DistinctBy(c => PathNormalizer.Normalize(c.Path), paths)],
+            Failed = Failed.Where(Untouched).Concat(reread.Content.FailedPaths).ToHashSet(paths),
+        };
+    }
+
     /// <summary>True when the Package at <paramref name="path"/> was read completely, so its facts may be stored (rule R3).</summary>
     public bool IsSettled(string path)
     {

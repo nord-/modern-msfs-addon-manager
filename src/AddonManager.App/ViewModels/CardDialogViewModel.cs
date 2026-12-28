@@ -50,6 +50,7 @@ public sealed partial class CardDialogViewModel : ObservableObject
         PickSuggestionCommand = new AsyncRelayCommand<Airport>(PickSuggestionAsync);
         RemoveCodeCommand = new AsyncRelayCommand<AirportCode>(RemoveCodeAsync);
         SearchCommand = new RelayCommand(Search);
+        RefreshCommand = new AsyncRelayCommand(() => SendAsync(() => session.RefreshCardAsync(cardRef, full: true)));
         if (!Update(board))
             throw new ArgumentException("The card is not on the board.", nameof(card));
     }
@@ -75,6 +76,9 @@ public sealed partial class CardDialogViewModel : ObservableObject
     public IAsyncRelayCommand<PackageRowViewModel> SplitCommand { get; }
 
     public IAsyncRelayCommand<PackageRowViewModel> UseCopyCommand { get; }
+
+    /// <summary>The refresh button: reads everything on the card again (#47).</summary>
+    public IAsyncRelayCommand RefreshCommand { get; }
 
     /// <summary>Opens the GSX search link of the card's first code.</summary>
     public IRelayCommand SearchCommand { get; }
@@ -107,6 +111,13 @@ public sealed partial class CardDialogViewModel : ObservableObject
         Gsx = board.ShowsGsx ? GsxSectionViewModel.Build(found) : GsxSectionViewModel.Hidden;
         Refresh();
         return true;
+    }
+
+    /// <summary>The card was just opened: what changed since the scan is read in the background, and a new board updates the dialog.</summary>
+    public async Task RefreshOpenedAsync()
+    {
+        if (await session.RefreshCardAsync(cardRef, full: false) is { } failed)
+            notice(failed);
     }
 
     private async Task ToggleAsync() => await SendAsync(() => session.SwitchCardAsync(cardRef));

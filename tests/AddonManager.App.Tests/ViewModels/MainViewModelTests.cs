@@ -449,6 +449,7 @@ public sealed class MainViewModelTests
         vm.OpenCardCommand.Execute(vm.Cards[1]);
 
         Assert.Equal("B", vm.CardDialog?.NameText);
+        Assert.Equal([(new CardRef(2), false)], session.Refreshed);
 
         vm.CloseCardCommand.Execute(null);
 

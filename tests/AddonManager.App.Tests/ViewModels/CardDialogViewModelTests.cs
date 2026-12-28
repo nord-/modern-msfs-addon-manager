@@ -49,6 +49,20 @@ public sealed class CardDialogViewModelTests
         => new(session, board, CardRef.Of(card), services ?? Services(), notice ?? (_ => { }), changeStarting ?? (() => { }));
 
     [Fact]
+    public async Task Refresh_reads_everything_and_opening_only_what_changed_and_both_show_a_failure()
+    {
+        var session = new FakeSession { RefreshMessage = Locked };
+        var notices = new List<string>();
+        var vm = Dialog(session, CardOf(1, "A", With("a")), notice: notices.Add);
+
+        await vm.RefreshOpenedAsync();
+        await vm.RefreshCommand.ExecuteAsync(null);
+
+        Assert.Equal([(new CardRef(1), false), (new CardRef(1), true)], session.Refreshed);
+        Assert.Equal([Locked, Locked], notices);
+    }
+
+    [Fact]
     public void With_gsx_turned_off_there_is_no_gsx_section()
     {
         var card = GsxCard(1, "Kiruna", "ESSA");

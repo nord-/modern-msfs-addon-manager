@@ -119,12 +119,13 @@ public sealed partial class AppSession
     /// to do. The change, the settled cards and the forgotten Packages are one transaction, and nothing changes when it fails.
     /// </summary>
     /// <param name="save">False when <paramref name="change"/> leaves the state alone, so only what the settle changes is saved.</param>
-    private string? Resettle(Func<UserState, BoardInput, BoardInput?> change, bool save = true)
+    /// <param name="wanted">Asked before the file is locked; false does nothing.</param>
+    private string? Resettle(Func<UserState, BoardInput, BoardInput?> change, bool save = true, Func<BoardInput, bool>? wanted = null)
     {
         SessionView? raise;
         lock (gate)
         {
-            if (disposed || !IsReady || latestInput is null)
+            if (disposed || !IsReady || latestInput is null || wanted?.Invoke(latestInput) == false)
                 return null;
 
             var state = State;

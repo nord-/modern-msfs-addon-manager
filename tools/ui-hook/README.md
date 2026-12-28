@@ -19,6 +19,6 @@ try {
 finally { Stop-HookedApp }
 ```
 
-`Send-Hook` takes `state`, `focus <TypeName>`, `tab`, `shifttab`, `key <Key>` and `open-card` (the first card on the page).
+`Send-Hook` takes `state`, `focus <TypeName>`, `tab`, `shifttab`, `key <Key>`, `open-card` (the first card on the page) and `drop <TypeName> <file>` (a file dropped on that control).
 
-The data folder has its own `userdata.db`, but Community is the real one: do not turn a switch on or off.
+The data folder has its own `userdata.db`, but Community is the real one: do not turn a switch on or off. So is the GSX folder: do not drop a GSX profile.

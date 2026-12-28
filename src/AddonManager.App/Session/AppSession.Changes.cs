@@ -36,6 +36,29 @@ public sealed partial class AppSession
         return choices.Count == 0 ? null : links.Applier.SetChoices(latestInput!.Index, choices);
     }));
 
+    public Task<string?> SetFiltersAsync(Category section, IReadOnlyList<string> filters) => Task.Run(() =>
+    {
+        lock (gate)
+        {
+            if (disposed || services is null)
+                return null;
+
+            var before = State.Filters;
+            try
+            {
+                using var scope = services.Store.BeginChange();
+                State.Filters = new Dictionary<Category, IReadOnlyList<string>>(before) { [section] = filters };
+                services.Store.Save(State);
+                return null;
+            }
+            catch (UserDataException e)
+            {
+                State.Filters = before;
+                return e.Message;
+            }
+        }
+    });
+
     public Task<string?> RemoveAsync(CardRef card, PackageKey package) => Task.Run(() => Change(links =>
     {
         links.Remover.Remove(State, BuildBoard(latestInput!), latestInput!.Index, package);

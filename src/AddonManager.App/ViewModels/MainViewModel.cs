@@ -26,6 +26,8 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly DialogServices services;
     private readonly Func<string, Task<SimBriefResult>> getFlight;
     private readonly Dictionary<MenuSection, CardTab> rememberedTabs = [];
+    private Dictionary<Category, IReadOnlyList<string>>? filters;
+    private Task savingFilters = Task.CompletedTask;
     private Board? lastBoard;
     private IReadOnlyList<string> sessionLines = [];
     private string? notice;
@@ -45,6 +47,10 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Filters the cards of the current tab by code, tag, name and creator; kept when the tab or section changes.</summary>
     [ObservableProperty]
     private string searchText = "";
+
+    /// <summary>The saved filters of the current section (#66); a card shows when it answers all of them and the search text.</summary>
+    [ObservableProperty]
+    private IReadOnlyList<string> shownFilters = [];
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowWall), nameof(ShowMap), nameof(ShowScanning), nameof(ShowFirstRun), nameof(ShowError), nameof(ShowMenu), nameof(ShowSettings), nameof(ShowRetryHint), nameof(ShowDeleteFile))]
@@ -278,6 +284,39 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanRescan))]
     private Task Rescan() => session.RescanAsync(full: true);
 
+    /// <summary>Enter in the search box: the text becomes a filter of the section, and the box is emptied.</summary>
+    [RelayCommand]
+    private Task AddFilter()
+    {
+        var term = SearchText.Trim();
+        var known = term.Length == 0 || ShownFilters.Contains(term, StringComparer.OrdinalIgnoreCase);
+        var saved = known ? Task.CompletedTask : SetFiltersAsync([.. ShownFilters, term]);
+        SearchText = "";
+        return saved;
+    }
+
+    [RelayCommand]
+    private Task RemoveFilter(string filter) => SetFiltersAsync([.. ShownFilters.Where(f => f != filter)]);
+
+    /// <summary>The wall follows at once. A filter that could not be saved still applies until the app is closed.</summary>
+    private Task SetFiltersAsync(IReadOnlyList<string> next)
+    {
+        if (filters is null || CategoryOf(SelectedMenu) is not { } section)
+            return Task.CompletedTask;
+        ClearNotice();
+        filters[section] = next;
+        RebuildCards();
+        return savingFilters = SaveAfterAsync(savingFilters);
+
+        // One save at a time, in the order they were asked for.
+        async Task SaveAfterAsync(Task previous)
+        {
+            await previous;
+            if (await session.SetFiltersAsync(section, next) is { } refused)
+                ShowNotice(refused);
+        }
+    }
+
     partial void OnSearchTextChanged(string value) => RebuildCards();
 
     partial void OnSelectedMenuChanged(MenuSection value)
@@ -317,6 +356,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (boardChanged)
         {
             lastBoard = board;
+            filters ??= new(session.State.Filters);
             notice = null;
             Map.Update(board!.Rings);
             FlightPanel?.Update(board);
@@ -394,6 +434,7 @@ public sealed partial class MainViewModel : ObservableObject
     private void RebuildCards()
     {
         var section = CategoryOf(SelectedMenu);
+        ShownFilters = section is { } s ? filters?.GetValueOrDefault(s) ?? [] : [];
         if (lastBoard is null || section is null)
         {
             Cards.Clear();
@@ -404,7 +445,8 @@ public sealed partial class MainViewModel : ObservableObject
         var tab = SelectedTab?.Tab ?? CardTabs.Of(section.Value)[0];
         var all = lastBoard.On(section.Value, tab).ToList();
         // Subtitles come from the whole tab, so a search never changes them.
-        var shown = all.Zip(CardTitles.Subtitles(all)).Where(c => Matches(c.First, SearchText.Trim())).ToList();
+        string[] terms = [.. ShownFilters, SearchText.Trim()];
+        var shown = all.Zip(CardTitles.Subtitles(all)).Where(c => terms.All(t => Matches(c.First, t))).ToList();
         var cards = shown.Select(c => c.First).ToList();
         var subtitles = shown.Select(c => c.Second).ToList();
         var showGsx = tab == CardTab.Airports;

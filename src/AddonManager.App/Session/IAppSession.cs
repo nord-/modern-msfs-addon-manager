@@ -61,6 +61,12 @@ public interface IAppSession
     Task<string?> SetSimBriefNameAsync(string? name);
 
     /// <summary>
+    /// Saves the filters of a menu section (#66), also while MSFS runs and during a scan; the board stays as it is. Returns the message of a
+    /// failed save, or <c>null</c>.
+    /// </summary>
+    Task<string?> SetFiltersAsync(Category section, IReadOnlyList<string> filters);
+
+    /// <summary>
     /// Turns on every switchable Package of the cards in one change (#45); a card that is gone is skipped. Returns the message to show, or
     /// <c>null</c>.
     /// </summary>

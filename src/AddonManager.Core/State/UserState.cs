@@ -27,6 +27,9 @@ public sealed class UserState
     /// <summary>The Navigraph alias or Pilot ID the latest flight plan is asked for with (#45); null when none is set.</summary>
     public string? SimBriefName { get; set; }
 
+    /// <summary>The saved filters of each menu section (#66), in the order they were added.</summary>
+    public IReadOnlyDictionary<Category, IReadOnlyList<string>> Filters { get; set; } = new Dictionary<Category, IReadOnlyList<string>>();
+
     /// <summary>The id the next card gets; ids are never reused (rule R1).</summary>
     public long NextCardId { get; set; } = 1;
 

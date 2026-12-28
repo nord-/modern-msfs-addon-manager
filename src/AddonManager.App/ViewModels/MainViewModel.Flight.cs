@@ -56,7 +56,7 @@ public sealed partial class MainViewModel
         var check = panel.Check;
         string? refused = null;
         if (check.CardsToTurnOn.Count > 0)
-            refused = await session.TurnOnCardsAsync([.. check.CardsToTurnOn.Select(id => new CardRef(id))]);
+            refused = await session.SetCardsAsync([.. check.CardsToTurnOn.Select(id => new CardRef(id))], true);
         foreach (var path in check.ProfilesToTurnOn)
         {
             if (refused is not null)

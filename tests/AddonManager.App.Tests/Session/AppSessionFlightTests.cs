@@ -55,7 +55,7 @@ public sealed class AppSessionFlightTests : SessionHarness
         var session = await TwoAsync();
         var before = Views().Count;
 
-        Assert.Null(await Bounded(session.TurnOnCardsAsync([Ref(session, "a"), Ref(session, "b")])));
+        Assert.Null(await Bounded(session.SetCardsAsync([Ref(session, "a"), Ref(session, "b")], true)));
 
         Assert.Equal(["a", "b"], Linked());
         Assert.Single(Views().Skip(before));
@@ -65,12 +65,39 @@ public sealed class AppSessionFlightTests : SessionHarness
     public async Task A_card_that_is_partly_on_is_turned_on_and_nothing_is_turned_off()
     {
         var session = await TwoAsync();
-        await Bounded(session.TurnOnCardsAsync([Ref(session, "a")]));
+        await Bounded(session.SetCardsAsync([Ref(session, "a")], true));
         Assert.Null(await Bounded(session.MergeAsync(Ref(session, "b"), Ref(session, "a"))));
 
-        Assert.Null(await Bounded(session.TurnOnCardsAsync([Ref(session, "a")])));
+        Assert.Null(await Bounded(session.SetCardsAsync([Ref(session, "a")], true)));
 
         Assert.Equal(["a", "b"], Linked());
+    }
+
+    [Fact]
+    public async Task Several_cards_are_turned_off_in_one_change_also_one_that_is_partly_on()
+    {
+        var session = await TwoAsync();
+        machine.AddPackage("c");
+        await Bounded(session.RescanAsync(true));
+        await Bounded(session.SetCardsAsync([Ref(session, "a"), Ref(session, "c")], true));
+        Assert.Null(await Bounded(session.MergeAsync(Ref(session, "b"), Ref(session, "a"))));
+        var before = Views().Count;
+
+        Assert.Null(await Bounded(session.SetCardsAsync([Ref(session, "a"), Ref(session, "c")], false)));
+
+        Assert.Empty(Linked());
+        Assert.Single(Views().Skip(before));
+    }
+
+    [Fact]
+    public async Task Every_folder_that_is_gone_is_counted()
+    {
+        var session = await TwoAsync();
+        Directory.Delete(CardOf(session.Current, "a").Packages[0].Path, recursive: true);
+        Directory.Delete(CardOf(session.Current, "b").Packages[0].Path, recursive: true);
+
+        Assert.Equal("2 packages could not be changed: its folder is gone. Press F5 to rescan.",
+            await Bounded(session.SetCardsAsync([Ref(session, "a"), Ref(session, "b")], true)));
     }
 
     [Fact]
@@ -78,7 +105,7 @@ public sealed class AppSessionFlightTests : SessionHarness
     {
         var session = await TwoAsync();
 
-        Assert.Null(await Bounded(session.TurnOnCardsAsync([new CardRef(999), Ref(session, "a")])));
+        Assert.Null(await Bounded(session.SetCardsAsync([new CardRef(999), Ref(session, "a")], true)));
 
         Assert.Equal(["a"], Linked());
     }
@@ -89,7 +116,7 @@ public sealed class AppSessionFlightTests : SessionHarness
         var session = await TwoAsync();
         sim.Running = true;
 
-        Assert.Equal(SimRunningException.Text, await Bounded(session.TurnOnCardsAsync([Ref(session, "a")])));
+        Assert.Equal(SimRunningException.Text, await Bounded(session.SetCardsAsync([Ref(session, "a")], true)));
 
         Assert.Empty(machine.ListCommunity());
     }

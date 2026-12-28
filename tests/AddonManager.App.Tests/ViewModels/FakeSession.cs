@@ -145,15 +145,18 @@ internal sealed class FakeSession : IAppSession
         return FiltersHold?.Task ?? Task.FromResult(FiltersMessage);
     }
 
-    /// <summary>The cards of each <c>TurnOnCardsAsync</c> call.</summary>
+    /// <summary>The cards of each <c>SetCardsAsync</c> call that turns on.</summary>
     public List<IReadOnlyList<CardRef>> TurnedOn { get; } = [];
 
-    /// <summary>What <c>TurnOnCardsAsync</c> returns.</summary>
+    /// <summary>The cards of each <c>SetCardsAsync</c> call that turns off.</summary>
+    public List<IReadOnlyList<CardRef>> TurnedOff { get; } = [];
+
+    /// <summary>What <c>SetCardsAsync</c> returns.</summary>
     public string? TurnOnMessage { get; set; }
 
-    public Task<string?> TurnOnCardsAsync(IReadOnlyList<CardRef> cards)
+    public Task<string?> SetCardsAsync(IReadOnlyList<CardRef> cards, bool on)
     {
-        TurnedOn.Add(cards);
+        (on ? TurnedOn : TurnedOff).Add(cards);
         return Task.FromResult(TurnOnMessage);
     }
 

@@ -118,6 +118,30 @@ internal sealed class FakeSession : IAppSession
         return Task.FromResult(ShowGsxMessage);
     }
 
+    /// <summary>The name of each <c>SetSimBriefNameAsync</c> call.</summary>
+    public List<string?> SimBriefNames { get; } = [];
+
+    /// <summary>What <c>SetSimBriefNameAsync</c> returns.</summary>
+    public string? SimBriefNameMessage { get; set; }
+
+    public Task<string?> SetSimBriefNameAsync(string? name)
+    {
+        SimBriefNames.Add(name);
+        return Task.FromResult(SimBriefNameMessage);
+    }
+
+    /// <summary>The cards of each <c>TurnOnCardsAsync</c> call.</summary>
+    public List<IReadOnlyList<CardRef>> TurnedOn { get; } = [];
+
+    /// <summary>What <c>TurnOnCardsAsync</c> returns.</summary>
+    public string? TurnOnMessage { get; set; }
+
+    public Task<string?> TurnOnCardsAsync(IReadOnlyList<CardRef> cards)
+    {
+        TurnedOn.Add(cards);
+        return Task.FromResult(TurnOnMessage);
+    }
+
     /// <summary>The card and mode of each <c>RefreshCardAsync</c> call.</summary>
     public List<(CardRef Card, bool Full)> Refreshed { get; } = [];
 

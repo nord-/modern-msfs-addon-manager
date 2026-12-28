@@ -24,6 +24,18 @@ public sealed partial class AppSession
     public Task<string?> UseCopyAsync(CardRef card, PackageName package, string copyPath) => Task.Run(() => Change(links =>
         view.Board is { } shown && card.In(shown) is not null ? links.Applier.UseCopy(latestInput!.Index, package, copyPath) : null));
 
+    public Task<string?> TurnOnCardsAsync(IReadOnlyList<CardRef> cards) => Task.Run(() => Change(links =>
+    {
+        if (view.Board is not { } shown)
+            return null;
+
+        var choices = cards.Select(c => c.In(shown)).OfType<Card>()
+            .SelectMany(c => CardSwitch.All(c, true).Choices)
+            .DistinctBy(c => c.Key)
+            .ToDictionary(c => c.Key, c => c.Value);
+        return choices.Count == 0 ? null : links.Applier.SetChoices(latestInput!.Index, choices);
+    }));
+
     public Task<string?> RemoveAsync(CardRef card, PackageKey package) => Task.Run(() => Change(links =>
     {
         links.Remover.Remove(State, BuildBoard(latestInput!), latestInput!.Index, package);

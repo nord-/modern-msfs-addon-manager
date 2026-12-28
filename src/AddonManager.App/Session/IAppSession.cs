@@ -55,6 +55,18 @@ public interface IAppSession
     Task<string?> ShowGsxAsync(bool show);
 
     /// <summary>
+    /// Saves the SimBrief name, trimmed; a blank one removes it (#45). Also while MSFS runs. Returns the message of a failed save, or
+    /// <c>null</c>. Outside the Ready phase it does nothing.
+    /// </summary>
+    Task<string?> SetSimBriefNameAsync(string? name);
+
+    /// <summary>
+    /// Turns on every switchable Package of the cards in one change (#45); a card that is gone is skipped. Returns the message to show, or
+    /// <c>null</c>.
+    /// </summary>
+    Task<string?> TurnOnCardsAsync(IReadOnlyList<CardRef> cards);
+
+    /// <summary>
     /// Copies dropped GSX profiles, loose or in a zip, to the GSX folder, over files of the same name, and shows them on their cards without a
     /// scan (#49). Returns the refusal or what was left out, or <c>null</c>. Outside the Ready phase it does nothing.
     /// </summary>

@@ -21,6 +21,12 @@
             <TextBlock Text="Off: nothing about GSX is shown on cards, in dialogs or on the map, and the GSX folder is not read." TextWrapping="Wrap"
                        Foreground="{StaticResource DimmedTextBrush}" Margin="0,4,0,16" />
 
+            <TextBlock Text="SimBrief" FontSize="16" FontWeight="SemiBold" />
+            <TextBlock Text="Navigraph alias or Pilot ID" Margin="0,4,0,4" />
+            <ui:TextBox Text="{Binding SimBriefName, UpdateSourceTrigger=PropertyChanged}" Width="240" HorizontalAlignment="Left" Margin="0,0,0,16"
+                        AutomationProperties.Name="Navigraph alias or Pilot ID"
+                        LostKeyboardFocus="OnSimBriefNameLeft" KeyDown="OnSimBriefNameKey" />
+
             <TextBlock Text="About" FontSize="16" FontWeight="SemiBold" />
             <TextBlock Text="{Binding Version, Mode=OneWay}" Margin="0,4,0,0" />
             <TextBlock Text="{Binding DatabaseFile}" Margin="0,4,0,16" TextWrapping="Wrap" />

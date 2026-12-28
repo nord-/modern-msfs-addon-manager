@@ -4,6 +4,7 @@ using AddonManager.App.Session;
 using AddonManager.Core.Cards;
 using AddonManager.Core.Content;
 using AddonManager.Core.Packages;
+using AddonManager.Infrastructure;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -23,6 +24,7 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly IAppSession session;
     private readonly Action<Action> post;
     private readonly DialogServices services;
+    private readonly Func<string, Task<SimBriefResult>> getFlight;
     private readonly Dictionary<MenuSection, CardTab> rememberedTabs = [];
     private Board? lastBoard;
     private IReadOnlyList<string> sessionLines = [];
@@ -69,8 +71,9 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private AirportDialogViewModel? airportDialog;
 
-    public MainViewModel(IAppSession session, Action<Action> post, DialogServices services)
+    public MainViewModel(IAppSession session, Action<Action> post, DialogServices services, Func<string, Task<SimBriefResult>> getFlight)
     {
+        this.getFlight = getFlight;
         this.session = session;
         this.post = post;
         this.services = services;
@@ -316,6 +319,8 @@ public sealed partial class MainViewModel : ObservableObject
             lastBoard = board;
             notice = null;
             Map.Update(board!.Rings);
+            FlightPanel?.Update(board);
+            LoadFlightImages();
         }
 
         CanRetry = view.CanRetry;

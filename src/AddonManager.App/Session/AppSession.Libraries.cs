@@ -114,6 +114,12 @@ public sealed partial class AppSession
         });
     }
 
+    public Task<string?> SetSimBriefNameAsync(string? name) => Task.Run(() => Resettle((state, input) =>
+    {
+        state.SimBriefName = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+        return input;
+    }));
+
     /// <summary>
     /// Rebuilds the wall without a scan: <paramref name="change"/> edits the state and returns the input to show, or <c>null</c> for nothing
     /// to do. The change, the settled cards and the forgotten Packages are one transaction, and nothing changes when it fails.
@@ -131,7 +137,7 @@ public sealed partial class AppSession
             var state = State;
             // The settle forgets Packages in memory before the last save, so a failure has to bring them back.
             var (libraries, packages, profiles, cards) = (state.Libraries.ToList(), state.Packages.ToList(), state.Profiles.ToList(), state.Cards.ToList());
-            var (nextCardId, showGsx) = (state.NextCardId, state.ShowGsx);
+            var (nextCardId, showGsx, simBriefName) = (state.NextCardId, state.ShowGsx, state.SimBriefName);
             BoardInput next;
             try
             {
@@ -151,6 +157,7 @@ public sealed partial class AppSession
                 state.Cards = cards;
                 state.NextCardId = nextCardId;
                 state.ShowGsx = showGsx;
+                state.SimBriefName = simBriefName;
                 return e.Message;
             }
 

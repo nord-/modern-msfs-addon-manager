@@ -535,6 +535,20 @@ Skillnader mot specen och planen:
 - Den skrivskyddade dialogen visar raden "No GSX profile" bara när ringen är streckad, så utan GSX-mapp påstår den inget, precis som kortdialogen.
 - En söktext som är en exakt ICAO-kod centrerar kartan men låter listan stå öppen när fler flygplatser matchar, så att "Biarritz" går att välja efter "biar".
 
+## Fem små issues (2026-12-28)
+
+#36, #47, #49, #50 och #54 är byggda i en gemensam PR. Reglerna står i `docs/design/rework.md` (2.3–2.6, 3.2, 4.5, 6–8). Rickards beslut 2026-12-28:
+
+- **.NET 11** (#54). Ersätter ".NET 10 som lägst".
+- **GSX kan stängas av** (#36) med "Show GSX profiles" i Settings, på från början. Av betyder inga piller, inga GSX-delar i dialogerna, inga streckade ringar, och att mappen inte läses.
+- **Uppdatera ett kort** (#47): knappen ⟳ i dialogen läser om allt på kortet, och när ett kort öppnas läses ändrade tillägg om i bakgrunden. Nya tillägg hittas bara med F5. Ändrar "inget körs i bakgrunden" från 2026-12-08, men bara för det öppnade kortet.
+- **Släpp GSX-profiler på fönstret** (#49): en eller flera filer, eller själva zip-filen. En fil med samma namn skrivs alltid över utan fråga. `.py`-filerna som hör till profilen följer med.
+- **Taggar** (#50) kommer från mapparna mellan Library och Package, utom `Community`, och kan läggas till och tas bort per kort. Dialogen har en kolumn till höger (variant A), och sökrutan hittar även taggar.
+
+Databasen har nu version 3. Inget går förlorat vid uppgraderingen, men en äldre version av appen kan inte öppna filen efteråt.
+
+Följer av bygget: filer som dras direkt ur Utforskarens zip-vy går inte att släppa, bara zip-filen själv eller uppackade filer.
+
 ## Komponenter och bedömd svårighet
 
 | Del | Svårighet | Anteckning |

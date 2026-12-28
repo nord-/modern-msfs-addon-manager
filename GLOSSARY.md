@@ -12,6 +12,10 @@ _Avoid_: Addon, Mod
 The app's group of Packages that belong together, such as all Packages for one Airport or one aircraft. A Package belongs to at most one card. On the card wall it shows an image, a title (the ICAO code or Type designator, muted, then the card's name), its creator and version, and a switch when anything on it can be switched; its Packages are listed in the card's dialog. Scenery, Aircraft and Other cards are different kinds: only Scenery cards have ICAO codes and tabs (Airports, and Landscapes / Other), and cards are merged only within one menu section. A Package can be split off a card onto a card of its own.
 _Avoid_: Addon, bundle, group, product, tile
 
+**Tag**:
+A word on a card to sort and search by. It comes from the folders between a Library and the card's Packages, or from the user, who can also remove any tag. It never decides grouping or menu section.
+_Avoid_: Label, category
+
 **Not found**:
 A Package with a card whose folder is gone, whose Library folder is not there, or whose Library folder cannot be read. It keeps its card and all its user data, and shows Remove, until the user removes it.
 

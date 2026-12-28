@@ -1,10 +1,13 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using AddonManager.App.Session;
 using AddonManager.App.ViewModels;
 using AddonManager.App.Views;
 using AddonManager.Core.Cards;
+using AddonManager.Infrastructure;
 using Wpf.Ui.Controls;
 
 namespace AddonManager.App;
@@ -12,14 +15,41 @@ namespace AddonManager.App;
 /// <summary>The main window: the menu, the banner, the tabs, the card wall and the overlays. All state comes from the view models.</summary>
 public partial class MainWindow : FluentWindow
 {
-    public MainWindow(MainViewModel main, FirstRunViewModel firstRun, SettingsViewModel settings, string webViewFolder, Action<string> openLink)
+    private readonly string placementFile;
+    private readonly WindowPlacement? placement;
+
+    /// <param name="placementFile">Where the window's place is kept; without one on a screen the window opens centered in its default size.</param>
+    public MainWindow(MainViewModel main, FirstRunViewModel firstRun, SettingsViewModel settings, string webViewFolder, string placementFile, Action<string> openLink)
     {
         InitializeComponent();
+        this.placementFile = placementFile;
+        if (WindowPlacement.Load(placementFile) is { } saved && saved.IsOnScreen())
+        {
+            placement = saved;
+            WindowStartupLocation = WindowStartupLocation.Manual;
+        }
+
         DataContext = main;
         FirstRun.DataContext = firstRun;
         Settings.DataContext = settings;
         WorldMap.DataFolder = webViewFolder;
         WorldMap.OpenLink = openLink;
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        if (placement is null)
+            return;
+        placement.Apply(new WindowInteropHelper(this).Handle);
+        if (placement.Maximized)
+            WindowState = WindowState.Maximized;
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        WindowPlacement.Of(new WindowInteropHelper(this).Handle)?.Save(placementFile);
     }
 
     private void OnCloseClick(object sender, RoutedEventArgs e) => Close();

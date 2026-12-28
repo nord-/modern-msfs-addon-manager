@@ -3,7 +3,11 @@ using AddonManager.Core.Packages;
 
 namespace AddonManager.Core.Cards;
 
-/// <summary>What the app has for one ICAO code; only codes with a Marketplace package, an add-on or a GSX profile have one.</summary>
+/// <summary>
+/// What the app has for one ICAO code; only codes with a Marketplace package, an add-on or a GSX profile have one.
+/// <c>AddOnCards</c> are the cards with a switchable add-on at the code, in board order; <c>Profiles</c> the Found GSX profiles,
+/// on and off; <c>CardId</c> the card a click opens.
+/// </summary>
 public sealed record AirportFacts(
     AirportCode Code, string? Name, GeoPoint? Position,
     IReadOnlyList<BuiltInPart> Marketplace,
@@ -12,10 +16,6 @@ public sealed record AirportFacts(
     IReadOnlyList<CardPackage> Profiles,
     long? CardId)
 {
-    /// <summary>
-    /// <c>AddOnCards</c> are the cards with a switchable add-on at the code, in board order; <c>Profiles</c> the Found GSX profiles,
-    /// on and off; <c>CardId</c> the card a click opens.
-    /// </summary>
     public static IReadOnlyDictionary<AirportCode, AirportFacts> Build(Board board, BoardInput input)
     {
         var marketplace = BoardBuilder.SimManagedAirportLinks(input)
@@ -74,6 +74,3 @@ public sealed record AirportFacts(
     private static List<T> ListOf<T>(Dictionary<AirportCode, List<T>> lists, AirportCode code)
         => lists.TryGetValue(code, out var list) ? list : lists[code] = [];
 }
-
-/// <summary>A built-in aircraft with the type designators its configs name.</summary>
-public sealed record BuiltInAircraft(BuiltInPart Part, IReadOnlyList<string> TypeDesignators);

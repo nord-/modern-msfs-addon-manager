@@ -47,6 +47,14 @@ public sealed class AircraftIndex
     /// <summary>The Sim-managed Package of that name.</summary>
     public PackageContent? BuiltIn(string packageName) => builtIns.GetValueOrDefault(packageName);
 
+    /// <summary>The type designators of the aircraft the Package provides itself; a livery in it has none of its own.</summary>
+    public static IReadOnlyList<string> ProvidedDesignators(PackageContent content)
+    {
+        var provided = ProvidedContainers(content).ToHashSet(Names);
+        return [.. content.AircraftConfigs.Where(c => provided.Contains(c.Container)).Select(c => c.TypeDesignator).OfType<string>()
+            .Distinct(Names).Order(Names)];
+    }
+
     /// <summary>Null for a Package that gets a card of its own.</summary>
     public AircraftPlace? PlaceOf(PackageContent content)
     {

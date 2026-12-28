@@ -24,6 +24,9 @@ public sealed class UserState
     /// <summary>Whether GSX profiles are read and shown (#36). Off, the app acts as if there were no GSX folder, and the stored profiles are kept.</summary>
     public bool ShowGsx { get; set; } = true;
 
+    /// <summary>The Navigraph alias or Pilot ID the latest flight plan is asked for with (#45); null when none is set.</summary>
+    public string? SimBriefName { get; set; }
+
     /// <summary>The id the next card gets; ids are never reused (rule R1).</summary>
     public long NextCardId { get; set; } = 1;
 

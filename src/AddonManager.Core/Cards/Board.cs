@@ -48,6 +48,9 @@ public sealed record Board(IReadOnlyList<Card> Cards)
            ?? CardsAt(code).FirstOrDefault();
 }
 
+/// <summary>A built-in aircraft with the type designators its own aircraft have.</summary>
+public sealed record BuiltInAircraft(BuiltInPart Part, IReadOnlyList<string> TypeDesignators);
+
 /// <summary>One stored card.</summary>
 public sealed record Card(
     long Id,

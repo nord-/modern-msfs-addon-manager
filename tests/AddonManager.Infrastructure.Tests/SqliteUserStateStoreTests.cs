@@ -72,6 +72,7 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         Assert.Equal(1, state.NextCardId);
         Assert.Null(state.PackagesRoot);
         Assert.True(state.ShowGsx);
+        Assert.Null(state.SimBriefName);
     }
 
     [Fact]
@@ -83,6 +84,7 @@ public sealed class SqliteUserStateStoreTests : IDisposable
             NextCardId = 9,
             PackagesRoot = @"C:\Packages",
             ShowGsx = false,
+            SimBriefName = "some-pilot",
         };
         var card = Card(4);
         card.Codes = [Code("EGLL"), Code("ESGG")];
@@ -103,6 +105,7 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         Assert.Equal(9, loaded.NextCardId);
         Assert.Equal(@"C:\Packages", loaded.PackagesRoot);
         Assert.False(loaded.ShowGsx);
+        Assert.Equal("some-pilot", loaded.SimBriefName);
         var c = loaded.FindCard(4)!;
         Assert.Equal(["EGLL", "ESGG"], c.Codes.Select(x => x.Value));
         Assert.Equal("Gothenburg", c.Name);

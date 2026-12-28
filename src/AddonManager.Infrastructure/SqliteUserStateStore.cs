@@ -20,6 +20,7 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
     private const string NextCardIdKey = "next_card_id";
     private const string PackagesRootKey = "packages_root";
     private const string HideGsxKey = "hide_gsx";
+    private const string SimBriefNameKey = "simbrief_name";
 
     // The scan cache's options plus enum names: a reordered enum must not change a stored memo, and an unknown name or a number is damage.
     private static readonly JsonSerializerOptions Json = new(ContentJson.Options)
@@ -81,6 +82,7 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
 
         state.PackagesRoot = settings.GetValueOrDefault(PackagesRootKey);
         state.ShowGsx = !settings.ContainsKey(HideGsxKey);
+        state.SimBriefName = settings.GetValueOrDefault(SimBriefNameKey);
 
         var stored = settings.TryGetValue(NextCardIdKey, out var next) ? long.Parse(next, NumberStyles.None, CultureInfo.InvariantCulture) : 0;
         state.NextCardId = Math.Max(Math.Max(stored, maxId + 1), 1);
@@ -212,6 +214,7 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
         Put(NextCardIdKey, state.NextCardId.ToString(CultureInfo.InvariantCulture));
         Put(PackagesRootKey, state.PackagesRoot);
         Put(HideGsxKey, state.ShowGsx ? null : "1");
+        Put(SimBriefNameKey, state.SimBriefName);
     }
 
     private UserDataException Damaged(string detail) => UserDataException.Damaged(db.FilePath, detail);

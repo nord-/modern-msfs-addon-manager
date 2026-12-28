@@ -196,4 +196,78 @@ public sealed class SettingsViewModelTests
         Assert.DoesNotContain("+", vm.Version);
         Assert.Equal(@"C:\Data\userdata.db", vm.DatabaseFile);
     }
+
+    [Fact]
+    public async Task Saving_the_name_shows_it_or_the_refusal()
+    {
+        session.Current = Ready([]);
+        var vm = Create();
+
+        await vm.SaveSimBriefNameCommand.ExecuteAsync(" x ");
+        Assert.Equal([" x "], session.SimBriefNames);
+        Assert.Null(vm.Message);
+
+        session.SimBriefNameMessage = "userdata.db is locked";
+        await vm.SaveSimBriefNameCommand.ExecuteAsync("y");
+        Assert.Equal("userdata.db is locked", vm.Message);
+    }
+
+    [Theory]
+    [InlineData(null, "  ")]
+    [InlineData("some-pilot", " some-pilot ")]
+    public async Task Saving_an_unchanged_name_does_nothing(string? stored, string typed)
+    {
+        session.State.SimBriefName = stored;
+        session.Current = Ready([]);
+        var vm = Create();
+        Assert.Equal(stored, vm.SimBriefName);
+
+        await vm.SaveSimBriefNameCommand.ExecuteAsync(typed);
+
+        Assert.Empty(session.SimBriefNames);
+    }
+
+    [Fact]
+    public async Task Text_typed_while_a_name_is_saved_is_kept()
+    {
+        session.Current = Ready([]);
+        var vm = Create();
+        vm.SimBriefName = "some";
+        await vm.SaveSimBriefNameCommand.ExecuteAsync("some");
+
+        vm.SimBriefName = "some-pilot";
+        session.State.SimBriefName = "some";
+        Show(Ready([]));
+
+        Assert.Equal("some-pilot", vm.SimBriefName);
+    }
+
+    [Fact]
+    public async Task A_saved_name_is_shown_as_stored()
+    {
+        session.Current = Ready([]);
+        var vm = Create();
+        vm.SimBriefName = " x ";
+        session.State.SimBriefName = "x";
+
+        Show(Ready([]));
+
+        Assert.Equal("x", vm.SimBriefName);
+        await Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task A_name_left_during_a_scan_is_saved_after_it()
+    {
+        session.Current = Ready([]);
+        var vm = Create();
+        vm.SimBriefName = "some-pilot";
+        Show(new(SessionPhase.Scanning, Board(), null, null));
+
+        await vm.SaveSimBriefNameCommand.ExecuteAsync("some-pilot");
+        Show(Ready([]));
+
+        Assert.Equal(["some-pilot", "some-pilot"], session.SimBriefNames);
+        Assert.Equal("some-pilot", vm.SimBriefName);
+    }
 }

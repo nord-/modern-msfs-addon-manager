@@ -31,7 +31,7 @@ public sealed class MainViewModelTests
         {
             loads.Add(path);
             return loader(path);
-        }, () => null, _ => { }));
+        }, () => null, _ => { }), _ => Task.FromResult(new Infrastructure.SimBriefResult(null, null)));
 
     private static string[] Names(MainViewModel vm) => [.. vm.Cards.Select(c => c.Name)];
 

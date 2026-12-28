@@ -33,6 +33,14 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private string databaseFile = "";
 
+    /// <summary>The field's text; the stored name replaces it only while it has not been typed over.</summary>
+    [ObservableProperty]
+    private string? simBriefName;
+
+    private string? storedSimBriefName;
+    private string? unsavedSimBriefName;
+    private Task saving = Task.CompletedTask;
+
     public SettingsViewModel(IAppSession session, Action<Action> post, Func<string?> pickFolder)
     {
         this.session = session;
@@ -70,6 +78,33 @@ public sealed partial class SettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowGsx));
     }
 
+    /// <summary>Sent when the field is left or on Enter; a text that would store the same name saves nothing.</summary>
+    [RelayCommand]
+    private Task SaveSimBriefNameAsync(string? name) => saving = SaveAfterAsync(saving, name);
+
+    /// <summary>One save at a time, in the order they were asked for.</summary>
+    private async Task SaveAfterAsync(Task previous, string? name)
+    {
+        await previous;
+        if ((name?.Trim() ?? "") == (session.State.SimBriefName ?? ""))
+            return;
+
+        Message = await session.SetSimBriefNameAsync(name);
+        // A scan hides Settings before the field is left, and nothing is saved then: it is saved when the scan is done.
+        if (Message is null && session.Current.Phase != SessionPhase.Ready)
+            unsavedSimBriefName = name;
+        Apply(session.Current);
+    }
+
+    private void ShowSimBriefName()
+    {
+        var stored = session.State.SimBriefName;
+        var typed = SimBriefName?.Trim() ?? "";
+        if (typed == (storedSimBriefName ?? "") || typed == (stored ?? ""))
+            SimBriefName = stored;
+        storedSimBriefName = stored;
+    }
+
     private void OnSessionChanged(SessionView _)
     {
         // Reads session.Current on the UI thread, never the event's argument; the flag is cleared before the read so a later event posts again.
@@ -86,6 +121,13 @@ public sealed partial class SettingsViewModel : ObservableObject
     private void Apply(SessionView view)
     {
         ShowGsx = view.Board?.ShowsGsx ?? true;
+        ShowSimBriefName();
+        if (view.Phase == SessionPhase.Ready && unsavedSimBriefName is { } name)
+        {
+            unsavedSimBriefName = null;
+            SaveSimBriefNameCommand.Execute(name);
+        }
+
 
         // Community can only be read once the Packages root is known, which can be after the list was first published.
         if (ReferenceEquals(view.Libraries, lastLibraries) && session.Paths == lastPaths)

@@ -326,7 +326,7 @@ Outcome: **keep** (decided by Rickard before, still holds), **yes** (approved 20
 | 113 | Summary line | no | R 2026-12-08 |
 | 114 | Muted line, warnings line | no | R 2026-12-08 (card wall) |
 | 115 | Dialog info part | no; path per Package row kept | R 2026-12-08 (dialog) |
-| 116 | Map marker rules | later, with the map issue | R 2026-12-08 |
+| 116 | Map marker rules | replaced by the World Map spec (`docs/superpowers/specs/2026-12-26-world-map-design.md`, #51) | R 2026-12-26 |
 | 117 | Card order | yes: by code, then by name | R 2026-12-08 |
 | 118 | Switch on the card | keep | R #25 |
 | 119 | On when any Package is on; Mixed click turns all off | keep | R before #35 |

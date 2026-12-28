@@ -1,5 +1,7 @@
 # WPF with WPF-UI, and a WebView2 + Leaflet map
 
+The Leaflet part is replaced by ADR 0004 (2026-12-26).
+
 The app is a Windows-only C# / .NET 10 desktop app built with WPF and the WPF-UI library for a dark Fluent look. The map is a Leaflet page hosted in WebView2, using map tiles that need no API key.
 
 ## Considered Options

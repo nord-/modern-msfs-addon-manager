@@ -73,6 +73,8 @@ internal sealed class FirstRunFakeSession : IAppSession
 
     public Task<string?> SetSimBriefNameAsync(string? name) => Task.FromResult<string?>(null);
 
+    public Task<string?> SetFiltersAsync(Category section, IReadOnlyList<string> filters) => Task.FromResult<string?>(null);
+
     public Task<string?> TurnOnCardsAsync(IReadOnlyList<CardRef> cards) => Task.FromResult<string?>(null);
 
     public Task<string?> RefreshCardAsync(CardRef card, bool full) => Task.FromResult<string?>(null);

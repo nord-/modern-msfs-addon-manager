@@ -73,6 +73,7 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         Assert.Null(state.PackagesRoot);
         Assert.True(state.ShowGsx);
         Assert.Null(state.SimBriefName);
+        Assert.Empty(state.Filters);
     }
 
     [Fact]
@@ -85,6 +86,7 @@ public sealed class SqliteUserStateStoreTests : IDisposable
             PackagesRoot = @"C:\Packages",
             ShowGsx = false,
             SimBriefName = "some-pilot",
+            Filters = new Dictionary<Category, IReadOnlyList<string>> { [Category.Scenery] = ["sweden", "orbx"], [Category.Other] = [] },
         };
         var card = Card(4);
         card.Codes = [Code("EGLL"), Code("ESGG")];
@@ -106,6 +108,7 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         Assert.Equal(@"C:\Packages", loaded.PackagesRoot);
         Assert.False(loaded.ShowGsx);
         Assert.Equal("some-pilot", loaded.SimBriefName);
+        Assert.Equal(["sweden", "orbx"], loaded.Filters[Category.Scenery]);
         var c = loaded.FindCard(4)!;
         Assert.Equal(["EGLL", "ESGG"], c.Codes.Select(x => x.Value));
         Assert.Equal("Gothenburg", c.Name);

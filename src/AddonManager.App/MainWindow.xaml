@@ -112,7 +112,12 @@
                     <DockPanel Visibility="{Binding ShowMenu, Converter={StaticResource BoolToVisibility}}">
                         <ui:TextBox DockPanel.Dock="Right" Width="240" VerticalAlignment="Center" Margin="12,0,0,0" PlaceholderText="Search"
                                     AutomationProperties.Name="Search" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                                    Visibility="{Binding ShowWall, Converter={StaticResource BoolToVisibility}}" />
+                                    ToolTip="Press Enter to keep the text as a filter"
+                                    Visibility="{Binding ShowWall, Converter={StaticResource BoolToVisibility}}">
+                            <ui:TextBox.InputBindings>
+                                <KeyBinding Key="Enter" Command="{Binding AddFilterCommand}" />
+                            </ui:TextBox.InputBindings>
+                        </ui:TextBox>
                         <!-- The World Map's own search: a list of matches under the box, not a filter. -->
                         <Grid DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0"
                               Visibility="{Binding ShowMap, Converter={StaticResource BoolToVisibility}}">
@@ -187,6 +192,28 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
+                    <!-- The section's saved filters. -->
+                    <ItemsControl x:Name="Filters" ItemsSource="{Binding ShownFilters}" Focusable="False" Margin="0,4,0,0"
+                                  Visibility="{Binding ShowWall, Converter={StaticResource BoolToVisibility}}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{StaticResource TagBrush}" CornerRadius="{StaticResource ItemCornerRadius}" Padding="8,2,2,2" Margin="0,4,8,0">
+                                    <DockPanel>
+                                        <ui:Button DockPanel.Dock="Right" Content="&#x00D7;" Padding="6,0" Margin="4,0,0,0" ToolTip="Remove filter"
+                                                   AutomationProperties.Name="{Binding StringFormat=Remove filter {0}}"
+                                                   Appearance="Transparent" BorderThickness="0"
+                                                   Command="{Binding DataContext.RemoveFilterCommand, ElementName=Filters}" CommandParameter="{Binding}" />
+                                        <TextBlock Text="{Binding}" ToolTip="{Binding}" MaxWidth="240" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </StackPanel>
                 <Grid Grid.Row="1">
                     <local:CardWall Visibility="{Binding ShowWall, Converter={StaticResource BoolToVisibility}}" />

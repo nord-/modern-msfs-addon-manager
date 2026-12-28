@@ -24,6 +24,26 @@ public sealed class CardRecord
     /// <summary>The user's image; <c>null</c> lets the board take the first thumbnail (rule R6).</summary>
     public string? ImagePath { get; set; }
 
+    /// <summary>Tags the user added (#50). The ones that come from the folders are never stored.</summary>
+    public HashSet<string> AddedTags { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Folder tags the user removed; they stay away after a rescan. Never one that is also in <see cref="AddedTags"/>.</summary>
+    public HashSet<string> RemovedTags { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public void AddTag(string tag)
+    {
+        RemovedTags.Remove(tag);
+        AddedTags.Add(tag);
+    }
+
+    /// <param name="fromFolder">A folder of the card's Packages gives the tag, so the removal has to be remembered.</param>
+    public void RemoveTag(string tag, bool fromFolder)
+    {
+        AddedTags.Remove(tag);
+        if (fromFolder)
+            RemovedTags.Add(tag);
+    }
+
     /// <summary>Puts <paramref name="code"/> into <see cref="Codes"/> in order.</summary>
     public void AddCode(AirportCode code)
     {
@@ -44,5 +64,7 @@ public sealed class CardRecord
         Codes = [.. Codes],
         Name = Name,
         ImagePath = ImagePath,
+        AddedTags = new(AddedTags, AddedTags.Comparer),
+        RemovedTags = new(RemovedTags, RemovedTags.Comparer),
     };
 }

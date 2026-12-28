@@ -44,6 +44,22 @@ public sealed class CardViewModelTests
 
     private static CardPackage Profile(string name) => Package(name) with { Kind = PackageKind.GsxProfile };
 
+    [Fact]
+    public void The_pills_are_the_tags_then_marketplace_then_gsx()
+    {
+        var card = WithPackages(Card(1, "Arlanda", codes: ["ESSA"]), Profile("p.ini")) with
+        {
+            BuiltIns = [BuiltIn()], Gsx = GsxMark.Installed, Tags = ["europe", "scenery"],
+        };
+        var vm = new CardViewModel(card, null, true);
+        var pills = vm.Pills;
+
+        Assert.Equal([new Pill("europe", "Tag"), new Pill("scenery", "Tag"), new Pill("MARKETPLACE", "Marketplace"), new Pill("GSX", "Installed")], pills);
+
+        vm.Update(card, null, true);
+        Assert.Same(pills, vm.Pills);
+    }
+
     private static BuiltInPart BuiltIn() => new(new PackageName("official"), "Official", null);
 
     [Fact]

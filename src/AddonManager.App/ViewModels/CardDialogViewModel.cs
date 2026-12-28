@@ -10,7 +10,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace AddonManager.App.ViewModels;
 
 /// <summary>
-/// The card dialog: the header (name, image; <c>CardDialogViewModel.Header.cs</c>), the card's switch, the Package rows with Remove, Split and
+/// The card dialog: the header (name, image; <c>CardDialogViewModel.Header.cs</c>), the tags (<c>CardDialogViewModel.Tags.cs</c>), the card's switch, the Package rows with Remove, Split and
 /// Use this copy, the built-in rows and the GSX section. The view binds <c>IsChecked</c> OneWay to <see cref="SwitchOn"/> and lets the click run <see cref="ToggleCommand"/>;
 /// the command always raises <c>PropertyChanged(SwitchOn)</c> when it completes, so a toggle that changed nothing snaps back.
 /// Every command that sends a change to the session calls <c>changeStarting</c> right before it sends, which clears the banner's notice;
@@ -50,6 +50,9 @@ public sealed partial class CardDialogViewModel : ObservableObject
         PickSuggestionCommand = new AsyncRelayCommand<Airport>(PickSuggestionAsync);
         RemoveCodeCommand = new AsyncRelayCommand<AirportCode>(RemoveCodeAsync);
         SearchCommand = new RelayCommand(Search);
+        AddTagCommand = new AsyncRelayCommand(() => AddTagAsync(SelectedTagSuggestion ?? TagText));
+        PickTagCommand = new AsyncRelayCommand<string>(AddTagAsync);
+        RemoveTagCommand = new AsyncRelayCommand<string>(tag => SendAsync(() => session.RemoveTagAsync(cardRef, tag!)));
         RefreshCommand = new AsyncRelayCommand(() => SendAsync(() => session.RefreshCardAsync(cardRef, full: true)));
         if (!Update(board))
             throw new ArgumentException("The card is not on the board.", nameof(card));
@@ -107,6 +110,7 @@ public sealed partial class CardDialogViewModel : ObservableObject
                     Rows.Add(new PackageRowViewModel(package, copy));
         }
 
+        RefreshTags(board);
         BuiltIns = [.. found.BuiltIns.Select(BuiltInRow.Of)];
         Gsx = board.ShowsGsx ? GsxSectionViewModel.Build(found) : GsxSectionViewModel.Hidden;
         Refresh();

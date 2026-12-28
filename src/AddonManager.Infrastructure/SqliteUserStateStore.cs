@@ -45,7 +45,7 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
         => db.Write(WriteScope.User, (c, tx) =>
         {
             // Children first: foreign keys are on.
-            foreach (var table in new[] { "package", "card_code", "card", "library", "setting" })
+            foreach (var table in new[] { "package", "card_code", "card_tag", "card", "library", "setting" })
                 Run(c, tx, $"DELETE FROM {table}");
 
             InsertLibraries(c, tx, state);
@@ -113,6 +113,12 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
                 card.AddCode(code);
         }
 
+        foreach (var row in Rows(c, "SELECT card_id, tag, added FROM card_tag", r => (CardId: r.GetInt64(0), Tag: r.GetString(1), Added: r.GetBoolean(2))))
+        {
+            if (cards.TryGetValue(row.CardId, out var card))
+                (row.Added ? card.AddedTags : card.RemovedTags).Add(row.Tag);
+        }
+
         return [.. cards.Values];
     }
 
@@ -145,6 +151,7 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
     {
         using var card = Command(c, tx, "INSERT INTO card(id, section, name, image_path, created) VALUES ($id, $section, $name, $image, $created)");
         using var code = Command(c, tx, "INSERT INTO card_code(card_id, code) VALUES ($id, $code)");
+        using var tag = Command(c, tx, "INSERT INTO card_tag(card_id, tag, added) VALUES ($id, $tag, $added)");
         foreach (var record in state.Cards)
         {
             Set(card, "$id", record.Id);
@@ -159,6 +166,14 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
                 Set(code, "$id", record.Id);
                 Set(code, "$code", value.Value);
                 code.ExecuteNonQuery();
+            }
+
+            foreach (var (value, added) in record.AddedTags.Select(t => (t, true)).Concat(record.RemovedTags.Select(t => (t, false))))
+            {
+                Set(tag, "$id", record.Id);
+                Set(tag, "$tag", value);
+                Set(tag, "$added", added);
+                tag.ExecuteNonQuery();
             }
         }
     }

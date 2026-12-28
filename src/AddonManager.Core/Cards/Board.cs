@@ -70,6 +70,9 @@ public sealed record Card(
     /// <summary>The code shown before the title: "(several)" for several ICAO codes, else <see cref="SortCode"/>.</summary>
     public string? TitleCode => Several ? "(several)" : SortCode;
 
+    /// <summary>The card's tags (<see cref="CardTags"/>), sorted by name.</summary>
+    public IReadOnlyList<string> Tags { get; init; } = [];
+
     /// <summary>The GSX status of the card's first ICAO code (spec 8); <c>None</c> for a card without ICAO codes. The wall shows it on Airports only.</summary>
     public GsxMark Gsx { get; init; }
 

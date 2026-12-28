@@ -4,7 +4,7 @@
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:local="clr-namespace:AddonManager.App.Views"
              Focusable="True" FocusVisualStyle="{x:Null}">
-    <Border Background="{StaticResource CardBackgroundBrush}" CornerRadius="{StaticResource CardCornerRadius}" Padding="20" Width="640" MaxHeight="620"
+    <Border Background="{StaticResource CardBackgroundBrush}" CornerRadius="{StaticResource CardCornerRadius}" Padding="20" Width="700" MaxHeight="620"
             HorizontalAlignment="Center" VerticalAlignment="Center">
         <DockPanel>
             <!-- The header stays put; the rest scrolls. -->
@@ -18,10 +18,17 @@
             <Border DockPanel.Dock="Top" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="0,1,0,0" Margin="0,12,0,0" />
 
             <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,12,0,0">
-                <StackPanel>
-                    <local:CardDialogPackages />
-                    <local:CardDialogGsx />
-                </StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="190" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <local:CardDialogPackages />
+                        <local:CardDialogGsx />
+                    </StackPanel>
+                    <local:CardDialogTags Grid.Column="1" Margin="20,0,0,0" />
+                </Grid>
             </ScrollViewer>
         </DockPanel>
     </Border>

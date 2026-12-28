@@ -102,6 +102,12 @@ public interface IAppSession
     /// <summary>Removes an ICAO code from a Scenery card and remembers the removal.</summary>
     Task<string?> RemoveCodeAsync(CardRef card, AirportCode code);
 
+    /// <summary>Adds a tag to the card (#50); a blank one does nothing.</summary>
+    Task<string?> AddTagAsync(CardRef card, string tag);
+
+    /// <summary>Removes a tag from the card, also one that comes from its folders, and remembers the removal.</summary>
+    Task<string?> RemoveTagAsync(CardRef card, string tag);
+
     /// <summary>Splits one Package off onto a new card of its own; also while MSFS runs, since no link changes.</summary>
     Task<string?> SplitAsync(CardRef card, PackageKey package);
 

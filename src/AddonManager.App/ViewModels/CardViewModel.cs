@@ -9,6 +9,9 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AddonManager.App.ViewModels;
 
+/// <summary>A pill on a wall card; <c>Kind</c> picks its colour: Tag, Marketplace or the name of a <see cref="GsxMark"/>.</summary>
+public sealed record Pill(string Text, string Kind);
+
 /// <summary>One card on the wall. Refreshed in place by <see cref="Update"/> so the wall keeps its scroll position.</summary>
 public sealed partial class CardViewModel : ObservableObject
 {
@@ -35,6 +38,10 @@ public sealed partial class CardViewModel : ObservableObject
 
     [ObservableProperty]
     private GsxMark? gsxPill;
+
+    /// <summary>The tags, then MARKETPLACE, then GSX, which is always last (#50).</summary>
+    [ObservableProperty]
+    private IReadOnlyList<Pill> pills = [];
 
     [ObservableProperty]
     private bool hasDuplicates;
@@ -99,6 +106,14 @@ public sealed partial class CardViewModel : ObservableObject
         Credit = CreditLine.Of(cardCredit.Creator, cardCredit.Version);
         IsMarketplace = card.BuiltIns.Count > 0 && card.Packages.All(p => p.Kind == PackageKind.GsxProfile);
         GsxPill = showGsx && card.Gsx != GsxMark.None ? card.Gsx : null;
+        List<Pill> next = [.. card.Tags.Select(t => new Pill(t, "Tag"))];
+        if (IsMarketplace)
+            next.Add(new Pill("MARKETPLACE", "Marketplace"));
+        if (GsxPill is { } gsx)
+            next.Add(new Pill("GSX", gsx.ToString()));
+        // Unchanged pills are left alone, so a new board does not rebuild them on every card.
+        if (!next.SequenceEqual(Pills))
+            Pills = next;
         HasSwitch = CardSwitch.HasSwitchable(card);
         SwitchOn = CardSwitch.IsOn(card);
         HasDuplicates = card.HasDuplicates;

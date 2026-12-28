@@ -46,36 +46,45 @@
             </StackPanel>
 
             <DockPanel Grid.Row="2" Margin="12,0,12,10" LastChildFill="False">
-                <ui:ToggleSwitch DockPanel.Dock="Left" AutomationProperties.Name="{Binding Title}" IsChecked="{Binding SwitchOn, Mode=OneWay}" Command="{Binding ToggleCommand}"
+                <ui:ToggleSwitch DockPanel.Dock="Left" VerticalAlignment="Bottom" AutomationProperties.Name="{Binding Title}" IsChecked="{Binding SwitchOn, Mode=OneWay}" Command="{Binding ToggleCommand}"
                                  Style="{StaticResource CardSwitchStyle}" Visibility="{Binding HasSwitch, Converter={StaticResource BoolVisibility}}" />
-                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Visibility="{Binding IsNotFound, Converter={StaticResource BoolVisibility}}">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Bottom" Visibility="{Binding IsNotFound, Converter={StaticResource BoolVisibility}}">
                     <TextBlock Text="Not found" Foreground="{StaticResource StatusAmberBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
                     <ui:Button Content="Remove" Command="{Binding RemoveCommand}" />
                 </StackPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Style="{StaticResource PillStyle}" Background="{StaticResource SourceBlueBrush}" Margin="0,0,6,0"
-                            Visibility="{Binding IsMarketplace, Converter={StaticResource BoolVisibility}}">
-                        <TextBlock Text="MARKETPLACE" />
-                    </Border>
-                    <Border Visibility="{Binding GsxPill, Converter={StaticResource Present}}">
-                        <Border.Style>
-                            <Style TargetType="Border" BasedOn="{StaticResource PillStyle}">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding GsxPill}" Value="Installed">
-                                        <Setter Property="Background" Value="{StaticResource StatusGreenBrush}" />
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding GsxPill}" Value="TwoProfiles">
-                                        <Setter Property="Background" Value="{StaticResource StatusAmberBrush}" />
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding GsxPill}" Value="Missing">
-                                        <Setter Property="Background" Value="{StaticResource StatusRedBrush}" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Border.Style>
-                        <TextBlock Text="GSX" />
-                    </Border>
-                </StackPanel>
+                <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Pills}" VerticalAlignment="Center" Margin="8,0,0,0" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <local:PillPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border x:Name="Pill" Style="{StaticResource PillStyle}" Margin="6,2,0,2">
+                                <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                            </Border>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Kind}" Value="Tag">
+                                    <Setter TargetName="Pill" Property="Background" Value="{StaticResource TagBrush}" />
+                                    <Setter TargetName="Pill" Property="TextElement.Foreground" Value="{StaticResource TagTextBrush}" />
+                                    <Setter TargetName="Pill" Property="TextElement.FontWeight" Value="Normal" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Kind}" Value="Marketplace">
+                                    <Setter TargetName="Pill" Property="Background" Value="{StaticResource SourceBlueBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Kind}" Value="Installed">
+                                    <Setter TargetName="Pill" Property="Background" Value="{StaticResource StatusGreenBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Kind}" Value="TwoProfiles">
+                                    <Setter TargetName="Pill" Property="Background" Value="{StaticResource StatusAmberBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Kind}" Value="Missing">
+                                    <Setter TargetName="Pill" Property="Background" Value="{StaticResource StatusRedBrush}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
             </DockPanel>
         </Grid>
     </Border>

@@ -121,6 +121,29 @@ public sealed class CardEditor(IUserStateStore store, TimeProvider clock)
         store.Save(state);
     }
 
+    /// <summary>Adds a tag to a card of any section; a blank one is ignored.</summary>
+    public void AddTag(UserState state, long card, string tag)
+    {
+        using var change = store.BeginChange();
+        var record = Require(state, card);
+        if (string.IsNullOrWhiteSpace(tag))
+        {
+            return;
+        }
+
+        record.AddTag(tag.Trim());
+        store.Save(state);
+    }
+
+    /// <summary>Removes a tag from a card, also one that comes from its folders.</summary>
+    public void RemoveTag(UserState state, Board board, long card, string tag)
+    {
+        using var change = store.BeginChange();
+        var fromFolder = board.Cards.Any(c => c.Id == card && CardTags.Folders(c.Packages.Select(p => (p.Library, p.Path))).Contains(tag, StringComparer.OrdinalIgnoreCase));
+        Require(state, card).RemoveTag(tag, fromFolder);
+        store.Save(state);
+    }
+
     /// <summary>
     /// Adds an ICAO code to a Scenery card. Any 3 to 5 letters or digits are accepted, stored upper-case. An ICAO code another
     /// Scenery card has is refused with the oldest such card's id and name, which <paramref name="board"/> supplies.
@@ -170,6 +193,11 @@ public sealed class CardEditor(IUserStateStore store, TimeProvider clock)
         {
             into.AddCode(code);
         }
+
+        // A tag the user added to either card stays, also when it was removed from the other.
+        into.RemovedTags.UnionWith(from.RemovedTags);
+        into.AddedTags.UnionWith(from.AddedTags);
+        into.RemovedTags.ExceptWith(into.AddedTags);
 
         foreach (var package in state.PackagesOn(from.Id))
         {

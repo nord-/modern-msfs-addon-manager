@@ -15,7 +15,7 @@ public enum WriteScope { Cache, User }
 /// </summary>
 public sealed class UserDataDatabase : IDisposable
 {
-    public const int SchemaVersion = 2;
+    public const int SchemaVersion = 3;
 
     private const int SqliteBusy = 5;
     private const int SqliteLocked = 6;
@@ -41,7 +41,7 @@ public sealed class UserDataDatabase : IDisposable
     public UserDataAccess Access { get; }
 
     /// <summary>
-    /// Opens or creates the file. A file of another schema version gets new cache tables; one from before the rework is set aside under another
+    /// Opens or creates the file. A file of an earlier schema version gets new cache tables and the user tables it lacks; one from before the rework is set aside under another
     /// name and a new one is created.
     /// </summary>
     public static UserDataDatabase Open(string filePath, UserDataAccess access = UserDataAccess.Full)
@@ -97,6 +97,7 @@ public sealed class UserDataDatabase : IDisposable
                 using var tx = db.BeginTransaction(deferred: false);
                 if (version is null)
                     Exec(db, tx, UserDataSchema.UserTables);
+                Exec(db, tx, UserDataSchema.CardTagTable);
                 ResetCacheTables(db, tx);
                 Exec(db, tx, $"PRAGMA user_version = {SchemaVersion}");
                 tx.Commit();

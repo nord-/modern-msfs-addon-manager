@@ -22,6 +22,7 @@ public static class AirportRings
         // Per code: whether any add-on there is on, and the first card in board order with an add-on or a profile there.
         var addOnOn = new Dictionary<AirportCode, bool>();
         var profiles = new HashSet<AirportCode>();
+        var profilesOn = new HashSet<AirportCode>();
         var cards = new Dictionary<AirportCode, long>();
         foreach (var card in board.Cards)
         {
@@ -35,6 +36,8 @@ public static class AirportRings
                     foreach (var code in package.Codes)
                     {
                         profiles.Add(code);
+                        if (!package.Off)
+                            profilesOn.Add(code);
                         cards.TryAdd(code, card.Id);
                     }
                 }
@@ -67,7 +70,7 @@ public static class AirportRings
                 airport.Name,
                 position,
                 color,
-                input.GsxFolderFound && !profiles.Contains(code),
+                input.GsxFolderFound && !profilesOn.Contains(code),
                 board.MarkerCard(code)?.Id ?? (cards.TryGetValue(code, out var id) ? id : null),
                 [.. marketplace[code].OrderBy(p => p.Name.Value, StringComparer.OrdinalIgnoreCase)]));
         }

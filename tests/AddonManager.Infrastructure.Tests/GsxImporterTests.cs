@@ -107,6 +107,21 @@ public sealed class GsxImporterTests : IDisposable
     }
 
     [Fact]
+    public void A_turned_off_file_that_cannot_be_deleted_still_leaves_the_new_profile_whole()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(temp.Root, "gsx")).FullName;
+        var off = Path.Combine(folder, "essa-x.off");
+        File.WriteAllText(off, "old");
+        File.SetAttributes(off, FileAttributes.ReadOnly);
+
+        Assert.Throws<UnauthorizedAccessException>(
+            () => GsxImporter.Write(folder, [new GsxFile("essa-x.ini", "new"u8.ToArray()), new GsxFile("essa-x.py", "new"u8.ToArray())]));
+
+        File.SetAttributes(off, FileAttributes.Normal);
+        Assert.Equal("new", File.ReadAllText(Path.Combine(folder, "essa-x.py")));
+    }
+
+    [Fact]
     public void A_dropped_script_that_is_gone_refuses_the_whole_drop()
     {
         var drop = GsxImporter.Read([Loose("essa-x.ini", Profile), Path.Combine(temp.Root, "essa-x.py")]);

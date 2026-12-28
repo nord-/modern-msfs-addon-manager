@@ -21,14 +21,16 @@ public sealed class GsxFolderReaderTests : IDisposable
     }
 
     [Fact]
-    public void Only_ini_files_are_profiles()
+    public void Only_ini_and_off_files_are_profiles()
     {
         foreach (var name in new[] { "essa-x.ini", "essa-y.off", "essa.py", "readme.txt" })
             File.WriteAllText(Path.Combine(_temp.Root, name), "");
 
         var content = GsxFolderReader.Read(_temp.Root);
 
-        Assert.Equal(Path.Combine(_temp.Root, "essa-x.ini"), Assert.Single(content.Profiles).Path);
+        Assert.Equal(
+            [("essa-x.ini", false), ("essa-y.off", true)],
+            content.Profiles.Select(p => (Path.GetFileName(p.Path), p.Off)).Order());
     }
 
     [Fact]

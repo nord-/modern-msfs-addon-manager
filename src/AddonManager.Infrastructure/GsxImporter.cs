@@ -11,7 +11,7 @@ public sealed record GsxFile(string Name, byte[] Content);
 public sealed record GsxDrop(IReadOnlyList<GsxFile> Files, string? Message);
 
 /// <summary>
-/// The app's one writer to the GSX folder (#49): copies dropped GSX profiles there. A profile is its <c>.ini</c> and the <c>.py</c> files beside
+/// The app's one writer to the GSX folder: copies dropped GSX profiles there (#49) and turns one off and on (#53). A profile is its <c>.ini</c> and the <c>.py</c> files beside
 /// it, loose or in a zip. Everything is read and checked before anything is written.
 /// </summary>
 public static class GsxImporter
@@ -90,6 +90,10 @@ public static class GsxImporter
 
             foreach (var (temp, target) in staged)
                 File.Move(temp, target, overwrite: true);
+
+            // A new profile replaces one that was turned off, so it is not listed twice. Last, so a file that cannot be deleted leaves no half profile.
+            foreach (var (_, target) in staged.Where(s => HasExtension(s.Target, ".ini")))
+                File.Delete(Path.ChangeExtension(target, GsxFileName.OffExtension));
         }
         finally
         {
@@ -97,6 +101,30 @@ public static class GsxImporter
                 File.Delete(temp);
         }
     }
+
+    /// <summary>
+    /// Turns the profile at <paramref name="path"/> on (<c>.ini</c>) or off (<c>.off</c>) by renaming it (#53). Never overwrites: returns why
+    /// the file was not renamed, or <c>null</c>.
+    /// </summary>
+    public static string? SetOn(string path, bool on)
+    {
+        var target = PathWhen(path, on);
+        var name = Path.GetFileName(path);
+        try
+        {
+            if (File.Exists(target))
+                return $"{name} was not changed: {Path.GetFileName(target)} is already in the GSX folder.";
+            File.Move(path, target);
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return $"{name} was not changed: {e.Message}";
+        }
+    }
+
+    /// <summary>The path of the profile at <paramref name="path"/> when it is on or off.</summary>
+    public static string PathWhen(string path, bool on) => Path.ChangeExtension(path, on ? ".ini" : GsxFileName.OffExtension);
 
     /// <summary>The profiles among some files and the scripts beside them; a scenery zip can hold hundreds of other files.</summary>
     private static List<GsxFile> Pick(IEnumerable<Source> sources, Budget budget)

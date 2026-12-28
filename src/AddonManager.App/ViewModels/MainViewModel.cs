@@ -252,6 +252,14 @@ public sealed partial class MainViewModel : ObservableObject
             ShowNotice(refused);
     }
 
+    /// <summary>Files dropped on the window: GSX profiles are added, anything else is refused in the banner (#49).</summary>
+    public async Task DropFilesAsync(IReadOnlyList<string> files)
+    {
+        ClearNotice();
+        if (await session.ImportGsxAsync(files) is { } message)
+            ShowNotice(message);
+    }
+
     /// <summary>Gives up a damaged user data file, after a Yes that names it.</summary>
     [RelayCommand]
     private async Task DeleteFile()

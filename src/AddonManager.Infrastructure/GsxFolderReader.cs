@@ -37,15 +37,16 @@ public static class GsxFolderReader
     }
 
     /// <summary>UTF-8, else Windows-1252 (ANSI): profiles come from many editors, and ANSI text with accents is not valid UTF-8.</summary>
-    private static string ReadText(string path)
+    internal static string Decode(byte[] file)
     {
+        string With(Encoding encoding) => new StreamReader(new MemoryStream(file), encoding).ReadToEnd();
         try
         {
-            return File.ReadAllText(path, new UTF8Encoding(false, throwOnInvalidBytes: true));
+            return With(new UTF8Encoding(false, throwOnInvalidBytes: true));
         }
         catch (DecoderFallbackException)
         {
-            return File.ReadAllText(path, CodePagesEncodingProvider.Instance.GetEncoding(1252)!);
+            return With(CodePagesEncodingProvider.Instance.GetEncoding(1252)!);
         }
     }
 
@@ -59,7 +60,7 @@ public static class GsxFolderReader
         {
             var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var inGeneral = false;
-            foreach (var raw in ReadText(path).Split('\n'))
+            foreach (var raw in Decode(File.ReadAllBytes(path)).Split('\n'))
             {
                 var line = raw.Trim();
                 if (line.StartsWith('['))

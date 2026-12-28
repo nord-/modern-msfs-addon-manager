@@ -441,6 +441,18 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
+    public async Task Dropped_files_go_to_the_session_and_a_refusal_to_the_banner()
+    {
+        var vm = Create();
+        session.ImportMessage = "Not GSX";
+
+        await vm.DropFilesAsync([@"C:\a.ini", @"C:\b.py"]);
+
+        Assert.Equal([@"C:\a.ini", @"C:\b.py"], Assert.Single(session.Imported));
+        Assert.Equal(["Not GSX"], vm.BannerLines);
+    }
+
+    [Fact]
     public void Clicking_a_card_opens_its_dialog()
     {
         var vm = Create();

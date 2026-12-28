@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using AddonManager.App.Session;
 using AddonManager.App.ViewModels;
 using AddonManager.App.Views;
 using AddonManager.Core.Cards;
@@ -112,6 +113,31 @@ public partial class MainWindow : FluentWindow
         var list = (ListBox)sender;
         if (list.SelectedItem is { } selected)
             list.ScrollIntoView(selected);
+    }
+
+    // Files can be dropped anywhere in the window. The preview events come before the cards', the menu's, the text boxes' and the map's own handlers.
+    protected override void OnPreviewDragOver(DragEventArgs e)
+    {
+        if (e.Data.GetDataPresent(DataFormats.FileDrop))
+        {
+            e.Effects = Main.Phase == SessionPhase.Ready && asking is null ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+        }
+
+        base.OnPreviewDragOver(e);
+    }
+
+    protected override void OnPreviewDrop(DragEventArgs e)
+    {
+        if (e.Data.GetDataPresent(DataFormats.FileDrop))
+        {
+            e.Handled = true;
+            // After the drop has returned, so Explorer does not wait for the copying.
+            if (Main.Phase == SessionPhase.Ready && asking is null && e.Data.GetData(DataFormats.FileDrop) is string[] files)
+                Dispatcher.BeginInvoke(new Action(() => _ = Main.DropFilesAsync(files)));
+        }
+
+        base.OnPreviewDrop(e);
     }
 
     private readonly HoverDelay tabHover = new();

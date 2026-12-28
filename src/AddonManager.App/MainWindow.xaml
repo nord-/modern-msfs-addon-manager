@@ -5,7 +5,7 @@
                  xmlns:local="clr-namespace:AddonManager.App.Views"
                  xmlns:vm="clr-namespace:AddonManager.App.ViewModels"
                  Title="Modern MSFS Addon Manager" Width="1280" Height="760" MinWidth="1000" MinHeight="640"
-                 WindowStartupLocation="CenterScreen" Background="{StaticResource ContentBackgroundBrush}">
+                 WindowStartupLocation="CenterScreen" AllowDrop="True" Background="{StaticResource ContentBackgroundBrush}">
     <Window.InputBindings>
         <KeyBinding Key="F5" Command="{Binding RescanCommand}" />
         <KeyBinding Key="Escape" Command="{Binding DiscardCardCommand}" />

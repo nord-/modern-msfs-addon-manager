@@ -35,12 +35,13 @@ First run is a start with no Libraries [rule 99, simpler].
 
 - Left menu in BOB's style with icons: the app name on top, then Scenery, Aircraft, Other, and Settings at the bottom [R #25, R 2026-10-28].
 - Banner under the page heading: only errors and "MSFS is running. Close it to change add-ons." [K ok, rules 78, 112].
-- F5 rescans. There is no rescan button [R 2026-12-08].
+- F5 rescans. There is no rescan button [R 2026-12-08]; one card has its own Refresh (2.5).
+- GSX profile files, or a .zip that holds them, can be dropped anywhere in the window, also on the map and on an open dialog (6) [R #49, R 2026-12-28].
 
 ### 2.4 Card wall
 
 - Page heading is the menu section's name. No summary line [R 2026-12-08, rule 113].
-- Search box at the top right: filters the cards of the current tab by code, name and creator [R 2026-12-08].
+- Search box at the top right: filters the cards of the current tab by code, name, creator [R 2026-12-08] and tags [R #50].
 - Tabs only in Scenery: "Airports" (cards with an ICAO code) and "Landscapes / Other" (all other cards). Aircraft and Other have no tabs [R 2026-12-08, rule 33]. Holding a dragged card over a tab for half a second switches to it, so the card can be dropped on a card there [R 2026-12-26].
 - Order: cards with a code by their (first) code, then cards without a code by name [K ok, rule 117].
 - A card shows, top to bottom:
@@ -51,7 +52,7 @@ First run is a start with no Libraries [rule 99, simpler].
   - "⚠ Duplicates" in yellow when the card holds two or more copies of one Package (3.3) [R 2026-12-08];
   - the foot: the switch on the left, the pills right-aligned [R 2026-12-08].
 - The switch [R rules 118–120]: on when any switchable Package of the card is on; a click on a card that is partly on turns all off; no switch when nothing on the card can be switched. A refused click goes to the banner and the switch snaps back [K ok, rule 78].
-- Pills: GSX, text only, green with one profile, amber with more than one, red with none (6) [R rules 92, 93]; MARKETPLACE only on a card that holds nothing but built-in parts and GSX profiles, with at least one built-in part [R rule 122].
+- Pills, from the right: GSX, text only, green with one profile, amber with more than one, red with none (6) [R rules 92, 93]; MARKETPLACE only on a card that holds nothing but built-in parts and GSX profiles, with at least one built-in part [R rule 122]; then the card's tags in grey (4.5), wrapping upward [R #50, R 2026-12-28], at most three lines.
 - A card whose Packages are all Not found shows "Not found" and a Remove button instead of the switch [R rule 50].
 - Drag a card onto another card to merge (asks first), onto a menu section to move (never asks) [R rules 48, 53, 54]. A card cannot be dragged to a tab, since the tab follows the code [rule 29, simpler].
 
@@ -59,7 +60,9 @@ First run is a start with no Libraries [rule 99, simpler].
 
 Opened by a click on a card.
 
-- Header: the image with the menu "Image ▾" (the Packages' thumbnails, "Choose file…", "Automatic"), the close button, the name (editable, saved at once), the ICAO codes as chips with × and an "add code…" field with suggestions, and the card's switch [R 2026-10-28, R rule 58, R rule 118].
+- Header: the image with the menu "Image ▾" (the Packages' thumbnails, "Choose file…", "Automatic"), the Refresh button ⟳ and the close button, the name (editable, saved at once), the ICAO codes as chips with × and an "add code…" field with suggestions, and the card's switch [R 2026-10-28, R rule 58, R rule 118].
+- ⟳ reads everything on the card again, changed or not. Opening a card reads its changed Packages again in the background, and the dialog follows if anything was new (3.2) [R #47, R 2026-12-28].
+- Column "Tags", to the right of the sections: one row per tag with ×, and a text box with the tags of all cards as suggestions and the button Add [R #50, R 2026-12-28].
 - Section "Packages", one row per Package [R rule 121, R #30]:
   - a Library Package: its name; "creator · vX · <path>"; a Split button when the card has at least two Packages that are not GSX profiles [R 2026-10-28, K ok rule 41];
   - a built-in part: its name; "creator · vX · built in"; the MARKETPLACE pill [K ok];
@@ -74,6 +77,7 @@ Opened by a click on a card.
 
 - Section "Libraries": the list with Remove per folder and "＋ Add Library…" [R #32]. Add saves at once and scans the new Library; Remove saves at once and runs no scan (3.1) [R 2026-12-08].
 - Section "Linked from other folders", the same as on first run, shown only when it has rows [K ok].
+- Section "GSX": the switch "Show GSX profiles", on by default. Off: no GSX pills, no GSX sections in the dialogs, no dashed rings on the map, and the GSX folder is not read. The change needs no scan [R #36, R 2026-12-28].
 - Section "About": the version number and the path of the database file, read only [K ok, rule 105].
 - Nothing else: no Packages root, no Not shown list, no Community list, no search templates, no thresholds or lists, no update notice [R 2026-12-08].
 
@@ -90,7 +94,8 @@ Opened by a click on a card.
 
 ### 3.2 Scanning
 
-- The app scans at startup, on F5 and after Add. Nothing else starts a scan; nothing runs in the background, and nothing watches folders [R 2026-11-26, R #34, R 2026-12-08].
+- The app scans at startup, on F5 and after Add. Nothing else starts a scan, and nothing watches folders [R 2026-11-26, R #34, R 2026-12-08].
+- Refreshing one card (2.5) is not a scan: it reads the folders of the card's own Packages and the GSX folder, without "Scanning…", also while MSFS runs. A Package that is Not found is looked for where it last was. New Packages are found only by a scan [R #47, R 2026-12-28].
 - A scan walks every Library recursively. A folder with `manifest.json` is a Package and is not walked further. A folder that is, holds or lies inside the sim's Community or Official folder is skipped [rule 16, simpler].
 - A per-Package cache makes a rescan read only Packages that are new or changed [R 2026-12-08, rule 15]. There is one pass; there are no provisional cards [rules 11, 15].
 - A Package that cannot be read is skipped until the next scan and keeps what the cache has from the last scan [R 2026-12-08, rules 7, 13, 18; K ok, audit 2026-12-08].
@@ -144,6 +149,12 @@ One card per Package.
 - Merge only by drag and drop, with a question; a move never asks; Split takes a Package off to a card of its own [R rules 48, 53, 54, R 2026-10-28].
 - Not found: a Package whose folder is gone stays on its card with its data until the user removes it [R rule 50]. Its last known facts are kept for the dialog [derived, rule 44].
 
+### 4.5 Tags
+
+- A card has the names of the folders between the Library and each of its Packages as tags, except `Community` [R #50]. They are computed, not stored.
+- The user adds and removes tags on any card; what was added and removed is stored per card, so a removed folder tag stays away [R #50, R 2026-12-28]. Upper and lower case are the same tag.
+- Merged cards keep the added and removed tags of both; a tag added on one wins over its removal on the other. A Package split off starts with its folder tags only.
+
 ## 5. Community and links
 
 - Community is read at every scan. A Package is on when a link in Community points to it, whichever tool made the link [R rules 71, 74, rule 63 simpler]. Nothing about Community is stored, and there is no self-check at startup [rules 63, 64, simpler]. Community always wins [R rule 71].
@@ -162,20 +173,23 @@ One card per Package.
 - A profile's code is the leading 3–4 letters or digits of its file name, followed by `-`, `_`, `.` or the end of the name, case-insensitive [R CLAUDE.md].
 - A profile is a Package and goes to the card of its airport, creating one when needed [R rule 91]. A profile whose code is no known airport (in no scanned or built-in Package) gives no card [rule 89, simpler]. Profiles cannot be switched and do not count for the card's switch [derived, rule 90].
 - In the `[general]` section, `creator`, `version` and `scenario` are read; keys case-insensitive, values trimmed; a missing or blank key is not shown. `notes` is not read [R 2026-12-08, K ok].
-- The app may write in the GSX folder, for drag and drop of a profile (#49) and for turning a single profile on and off (#53) [R 2026-12-26]. Neither is part of the rework; until they are specified the app only reads the folder.
+- The app may write in the GSX folder, for drag and drop of a profile (#49) and for turning a single profile on and off (#53, not specified yet) [R 2026-12-26].
+- Dropped files [R #49, R 2026-12-28]: a profile is an `.ini` with a `[general]` section and parking positions; it is copied together with the `.py` files dropped with it, or beside it in the same folder of the .zip. A file with the same name is always overwritten, without a question. The dropped files are left where they are.
+- Nothing is copied, and the banner says why, when there is no profile among the files, two have the same name, a name does not start with an ICAO code, a file cannot be read or is over 20 MB, the drop unpacks to more than 100 MB or 200 files, GSX is turned off, or there is no GSX folder. Other loose files dropped with a profile are left out and named in the banner.
 - No GSX folder: no GSX pills; nothing else changes [rule 85, simpler].
 - The pill: see 2.4. The dialog: see 2.5.
 
 ## 7. While MSFS runs
 
 - The sim is recognised by one process name [R rule 80].
-- While it runs every change is refused: switches, Use this copy, Remove, and Add and Remove of a Library. The banner says "MSFS is running. Close it to change add-ons." and a switch snaps back [derived rule 79, K ok rule 78]. There is no Pending: nothing is queued for when the sim closes [R 5b, rule 75].
+- While it runs every change is refused: switches, Use this copy, Remove, Add and Remove of a Library, and adding a GSX profile. The banner says "MSFS is running. Close it to change add-ons." and a switch snaps back [derived rule 79, K ok rule 78]. There is no Pending: nothing is queued for when the sim closes [R 5b, rule 75].
+- What touches neither Community nor the GSX folder works also then: names, images, codes, tags, merge, move, split, Refresh and "Show GSX profiles".
 
 ## 8. Start, storage and the CLI
 
 - One instance per signed-in user (`Local\` event). A second start brings the open window forward and exits [K ok, rule 102].
 - One SQLite file for everything, `%LOCALAPPDATA%\ModernMsfsAddonManager\userdata.db`; `--data-dir <folder>` uses `<folder>\userdata.db` [R rule 110, K ok rule 105].
-- One schema version. When the cache tables change they are dropped and rebuilt by the next scan; a migration of user tables is built when one is needed [rule 107, simpler].
+- One schema version. When the cache tables change they are dropped and rebuilt by the next scan; a migration of user tables is built when one is needed [rule 107, simpler]. Version 3 adds the table of tags (4.5) and keeps every row; an older build cannot open the file afterwards.
 - A file that cannot be opened, or is locked, shows the error; the app does not wait, repair or fall back to memory [rules 108, 109, simpler]. For a file that is damaged or not ours the error page offers to delete it and start over, and deletes nothing without a Yes [R 2026-12-26].
 - The rework starts over: an existing `userdata.db` from before the rework is replaced, with no migration [R 2026-12-08]. It is kept under the name `userdata.db.before-rework-<time>`.
 - No formal performance targets [rule 103, simpler].
@@ -245,7 +259,7 @@ Outcome: **keep** (decided by Rickard before, still holds), **yes** (approved 20
 | 32 | Same-scan grouping first | simpler | R 2026-12-08 |
 | 33 | Three tabs per section | replaced: Airports, Landscapes / Other in Scenery only | R 2026-12-08 |
 | 34 | Asset pack test | no | R 2026-12-08 |
-| 35 | Tags from folder names | no (tags later, own step) | R 2026-12-08 |
+| 35 | Tags from folder names | no in the rework; built after it (4.5, #50) | R 2026-12-08, R 2026-12-28 |
 | 36 | Aircraft model | simpler: one card per Container; liveries follow `base_container` only to a built-in aircraft (52) | R 2026-12-08 |
 | 37 | Built-in parts on cards | yes | R 2026-12-08 |
 | 38 | Replaces built-in | no | R 2026-12-08 (dialog) |
@@ -292,7 +306,7 @@ Outcome: **keep** (decided by Rickard before, still holds), **yes** (approved 20
 | 79 | Every change refused while MSFS runs | derived | CLAUDE.md, 5b |
 | 80 | Sim recognised by one process name | keep | R before #35 |
 | 81 | Shipped profiles | no | R 2026-12-08 |
-| 82 | `.py` files | no | R 5c |
+| 82 | `.py` files | no; only copied with a dropped profile (6, #49) | R 5c, R 2026-12-28 |
 | 83 | `.off` files | no | R 2026-12-08 |
 | 84 | "GSX files not recognised" list | no: in no approved mockup | 2026-12-08 |
 | 85 | "GSX folder missing" | simpler: no pills | R 2026-12-08 |

@@ -63,9 +63,9 @@ public partial class App : Application
         var firstRun = new FirstRunViewModel(session, post, PickFolder);
         var settings = new SettingsViewModel(session, post, PickFolder);
 
-        // Beside the database file, so --data-dir covers WebView2's data too.
-        var webViewFolder = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(databaseFile))!, "WebView2");
-        MainWindow = new MainWindow(main, firstRun, settings, webViewFolder, services.OpenLink);
+        // Beside the database file, so --data-dir covers WebView2's data and the window's place too.
+        var dataFolder = Path.GetDirectoryName(Path.GetFullPath(databaseFile))!;
+        MainWindow = new MainWindow(main, firstRun, settings, Path.Combine(dataFolder, "WebView2"), Path.Combine(dataFolder, "window.json"), services.OpenLink);
         MainWindow.Show();
         _ = session.StartAsync();
     }

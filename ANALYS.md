@@ -325,7 +325,7 @@ Plan 3b bygger kortmodellen. Besluten nedan ska Rickard kontrollera.
 
 ## Beslut för plan 4, GSX (2026-10-30)
 
-Plan 4 matar GSX-profiler in i kortmodellen. Besluten D1–D10 står i `docs/superpowers/plans/2026-10-30-04-gsx.md`; de som ändrar spec eller en tidigare anteckning:
+Plan 4 matar GSX-profiler in i kortmodellen. Besluten D1–D10 står i [`docs/superpowers/plans/2026-10-30-04-gsx.md`](https://github.com/nord-/modern-msfs-addon-manager/blob/6ec07a8fd68ef6feb773b43d6e34490c6c29c04b/docs/superpowers/plans/2026-10-30-04-gsx.md); de som ändrar spec eller en tidigare anteckning:
 
 - **D2:** GSX-mappen cachas inte. Den läses vid varje skanningskörning och vid start (cirka 40 småfiler). Medföljande profiler cachas som ett faktum om sitt paket (`PackageContent.GsxFiles`, cacheversion 4). Varje board, även startboardet i `ScanCallbacks.OnCached`, måste få `WithGsx(...)`, annars visas alla lagrade profiler som Not found tills första körningen är klar (plan 5 kopplar det).
 - **D3:** Bannern "GSX folder missing" visas bara när mappen saknas och en profil är lagrad på ett kort. Ersätter anteckningen att plan 4 ska sätta `GsxFolderFound` till true.
@@ -338,7 +338,7 @@ Plan 4 matar GSX-profiler in i kortmodellen. Besluten D1–D10 står i `docs/sup
 
 ## Beslut för plan 5a (2026-11-02)
 
-Plan 5a bygger appens skal: huvudfönstret med kortväggen, första start, bannern och en enda instans. Besluten D1–D14 står i `docs/superpowers/plans/2026-11-02-05a-app-shell.md`. De är Kjells val och ska kontrolleras av Rickard.
+Plan 5a bygger appens skal: huvudfönstret med kortväggen, första start, bannern och en enda instans. Besluten D1–D14 står i [`docs/superpowers/plans/2026-11-02-05a-app-shell.md`](https://github.com/nord-/modern-msfs-addon-manager/blob/4f1aab9a68310bdaf3922721771e70f9cedc95c3/docs/superpowers/plans/2026-11-02-05a-app-shell.md). De är Kjells val och ska kontrolleras av Rickard.
 
 - **D1 Att följa Community är ett anrop i Core.** `CommunityFollower.Follow` kör `Reconciler.Adopt` på hela indexet och ersätter ögonblicksbilden med den aktuella Community, i minnet. Anroparen sparar. Anropet rör ingen länk, så appen behöver varken `ChangeApplier.AcceptSnapshot` eller någon `ILinkFileSystem`. Det körs i upptäcktssteget för varje skanningskörning (start, bevakare, F5), vilket ger "varje start och varje ändring i Community" med en enda kodväg.
 - **D2 CLI:t följer Community också.** `cards` anropar `CommunityFollower.Follow` i minnet i stället för "adoptera när det inte finns någon ögonblicksbild". Då ger Rickards kontrollsteg 2 (appen, sedan `cards --packages` mot samma `userdata.db`) samma lampor. CLI:t sparar fortfarande ingenting.
@@ -357,7 +357,7 @@ Plan 5a bygger appens skal: huvudfönstret med kortväggen, första start, banne
 
 ## Beslut för plan 5b (2026-11-03)
 
-Rickard delade issue #22 i tre delar: 5b (slå kort av och på, Remove, sim-detektering, sync-dialogen; lagning av länkar till flyttade addons lades till 2026-11-06), 5c (redigera kort, drag och släpp, GSX-delen) och 5d (Settings och målet om ett fönster på ungefär 1 sekund). Designen för 5b står i `docs/superpowers/specs/2026-11-03-plan-5b-switches-design.md`. Ledstjärnan är Rickards, 2026-11-03: bygg bara det som används nu. Appen är oftast öppen en kort stund, och Rickard slutar med Addons Linker när 5b fungerar.
+Rickard delade issue #22 i tre delar: 5b (slå kort av och på, Remove, sim-detektering, sync-dialogen; lagning av länkar till flyttade addons lades till 2026-11-06), 5c (redigera kort, drag och släpp, GSX-delen) och 5d (Settings och målet om ett fönster på ungefär 1 sekund). Designen för 5b står i [`docs/superpowers/specs/2026-11-03-plan-5b-switches-design.md`](https://github.com/nord-/modern-msfs-addon-manager/blob/465353881d9a5986ea2f06088c2f12b39b4527d4/docs/superpowers/specs/2026-11-03-plan-5b-switches-design.md). Ledstjärnan är Rickards, 2026-11-03: bygg bara det som används nu. Appen är oftast öppen en kort stund, och Rickard slutar med Addons Linker när 5b fungerar.
 
 - **En switch per kort.** Dialogen har en enda switch, för kortet. Paketraderna har ingen egen. Rickard, 2026-11-03: "Kortets switch är det enda du ska bygga nu i 5b. Inga globala switchar för alla kort på brädan, inga paket-switchar och ingen 'Switch all' för alla paket på ett kort." Switchens läge räknas bara på de paket som går att ändra: på när alla de är på, annars av, och ett klick slår då på dem. Ett kort som är Mixed bara på grund av ett paket som inte går att ändra (Not found, en urkopplad disk) visar alltså på och kan slås av. Avviker från spec 6.3 och 10. Ersatt av plan 5e: switchen är på när något av paketen är på, se "Beslut för plan 5e".
 - **Inget antal överhoppade paket.** Varje rad som inte går att ändra säger själv varför, hela tiden. Avviker från spec 6.3.
@@ -382,7 +382,7 @@ Kontrollen gjordes på simmaskinen 2026-11-08 och på utvecklingsdatorn 2026-11-
 
 ## Beslut för plan 5c (2026-11-09)
 
-Designen står i `docs/superpowers/specs/2026-11-09-plan-5c-editing-design.md` (issue #23). Alla fyra delarna är med: redigering av kortets huvud, Split och drag och släpp, dialogens övriga info och GSX-delen.
+Designen står i [`docs/superpowers/specs/2026-11-09-plan-5c-editing-design.md`](https://github.com/nord-/modern-msfs-addon-manager/blob/171f979a35d58da2f25ea05626256731f6dd1e4c/docs/superpowers/specs/2026-11-09-plan-5c-editing-design.md) (issue #23). Alla fyra delarna är med: redigering av kortets huvud, Split och drag och släpp, dialogens övriga info och GSX-delen.
 
 - **"Move out" heter "Split"**, som motsats till "Merge", i gränssnittet, i spec och i koden (`CardEditor.Split`). Knappen har Fluent-ikonen `ArrowSplit20` framför texten. Appen använder WPF-UI:s ikoner (microsoft/fluentui-system-icons), inte MDI.
 - **Huvudet är alltid redigerbart**, utan redigeringsläge. Namnet sparas på Enter eller när fokus lämnar rutan; bilden väljs i en meny (paketens thumbnails, "Choose file…", "Automatic"); ICAO-koderna visas som chips med × och förslag medan man skriver.
@@ -414,7 +414,7 @@ Kontrollen gjordes på simmaskinen 2026-11-15 (PR #28) och gav sju fynd, som all
 
 ## Beslut för plan 5d (2026-11-15)
 
-Designen står i `docs/superpowers/specs/2026-11-15-plan-5d-libraries-design.md` (issue #24). Rickard valde 2026-11-15 att 5d bara gör Libraries: "Bara Libraries i 5d". Not shown, Community-listan, Packages-roten, innehållsinställningarna och målet om ett fönster på ungefär 1 sekund flyttas till issue #29 (plan 5f); Core har redan det mesta av logiken för dem och saknar bara vyn.
+Designen står i [`docs/superpowers/specs/2026-11-15-plan-5d-libraries-design.md`](https://github.com/nord-/modern-msfs-addon-manager/blob/559031946329b97254cce06049f4890836b329fc/docs/superpowers/specs/2026-11-15-plan-5d-libraries-design.md) (issue #24). Rickard valde 2026-11-15 att 5d bara gör Libraries: "Bara Libraries i 5d". Not shown, Community-listan, Packages-roten, innehållsinställningarna och målet om ett fönster på ungefär 1 sekund flyttas till issue #29 (plan 5f); Core har redan det mesta av logiken för dem och saknar bara vyn.
 
 - **Varje Add och Remove sparar listan och startar en vanlig inkrementell körning**, som bevakarens (F5 kör en full skanning). Add ändrar bara listan; `RegisterLibrary` förlorar sin adoption. Körningens upptäckt går igenom de nya Libraries, `SyncCoordinator.Start` tar in Community, och körningens slut fördelar korten, låser paket som inget Library håller och bygger om bevakaren. Skäl (granskningen 2026-11-15): sessionen har ingen färdig analys medan en körning pågår, och ett index från förra körningen klassar en borttagen mapps länkar som Managed. Avviker från spec 6.1 ("Registering a Library later"): ett Not shown-paket som är av behåller sin Stale-länk.
 - **Remove frågar inget.** Det ångras genom att mappen läggs till igen (Kjell, i linje med 5c).
@@ -435,7 +435,7 @@ Settings visar Libraries per menysektion (Scenery, Aircraft, Other) med "Add Lib
 
 ## Beslut för plan 5e, det nya utseendet (2026-12-06 och 2026-12-07)
 
-Designen står i `docs/superpowers/specs/2026-12-06-plan-5e-gui-design.md` (issue #25 och #30), framtagen med Rickard 2026-12-06 med skisser i brainstormingens följeslagare. Den förra plan 5e (resten av Settings, #29) blir plan 5f, och om den görs alls avgörs senare. Planen ersätter 5a D12 (GSX-märkets texter och etiketterna "Built-in" och "Next sim start"), plan 5b:s switchregel ("på när alla de är på") och "Ingen switch på väggen" i gränssnittsbesluten 2026-10-28. Settings, första start och felsidan ritas inte om utöver att de hamnar i det nya skalet.
+Designen står i [`docs/superpowers/specs/2026-12-06-plan-5e-gui-design.md`](https://github.com/nord-/modern-msfs-addon-manager/blob/12a65df52eae459de87c601b07d9a78449496cb3/docs/superpowers/specs/2026-12-06-plan-5e-gui-design.md) (issue #25 och #30), framtagen med Rickard 2026-12-06 med skisser i brainstormingens följeslagare. Den förra plan 5e (resten av Settings, #29) blir plan 5f, och om den görs alls avgörs senare. Planen ersätter 5a D12 (GSX-märkets texter och etiketterna "Built-in" och "Next sim start"), plan 5b:s switchregel ("på när alla de är på") och "Ingen switch på väggen" i gränssnittsbesluten 2026-10-28. Settings, första start och felsidan ritas inte om utöver att de hamnar i det nya skalet.
 
 - **Menyn har samma bakgrund som innehållet (2026-12-26).** Rickard. Ersätter menyfärgen `#1B1B1B` nedan.
 - **BOB-utseendet.** Mörkt, lugnt, luftigt och rundat, inte Material. WPF-UI:s mörka tema ligger kvar, och en uppsättning resurser ovanpå håller färgerna och formerna: meny `#1B1B1B`, innehåll `#1F1F1F`, kort `#2A2A2A`, radie 7 px för menyrader och flikar och 14 px för kort och kortdialogen, pillfärgerna grön, bärnsten, röd, blå och grå samt stilarna för menyrad, flik, pill och kortets switch. Ingen färg eller radie upprepas i en vy som skrivs om. Värden som specen inte anger (bildhöjd, pillernas stil, gråtonerna i meny och flikar) väljs i planen och ligger i temat.
@@ -516,7 +516,7 @@ Följer av planen: en fil från före reworken döps om till `userdata.db.before
 
 ## Beslut för kartan (2026-12-26, #51)
 
-Spec: `docs/superpowers/specs/2026-12-26-world-map-design.md`. ADR 0004.
+Spec: [`docs/superpowers/specs/2026-12-26-world-map-design.md`](https://github.com/nord-/modern-msfs-addon-manager/blob/312094e07102723007424a26e1ebc398e5be3c56/docs/superpowers/specs/2026-12-26-world-map-design.md). ADR 0004.
 
 - **World Map är en egen menypunkt.** Ersätter vyväxlingen `Cards | Map` från 2026-10-28.
 - **Inbyggd och Marketplace är samma sak** (Rickard: "Inbyggd är väl samma sak som Marketplace?"). Ringen är blå för Marketplace, grön för ett tillägg som är på och grå för ett som är av, och streckad när GSX-profil saknas.
@@ -527,7 +527,7 @@ Spec: `docs/superpowers/specs/2026-12-26-world-map-design.md`. ADR 0004.
 
 ## World Map är implementerad (2026-12-26)
 
-Menypunkten World Map (#51) är byggd enligt `docs/superpowers/specs/2026-12-26-world-map-design.md`: en ring per flygplats, klick öppnar kortdialogen (eller en skrivskyddad dialog för en Marketplace-flygplats utan kort), sökning på kod och namn, och en text i stället för kartan när WebView2 saknas. Den manuella kontrollen på simmaskinen återstår.
+Menypunkten World Map (#51) är byggd enligt [`docs/superpowers/specs/2026-12-26-world-map-design.md`](https://github.com/nord-/modern-msfs-addon-manager/blob/312094e07102723007424a26e1ebc398e5be3c56/docs/superpowers/specs/2026-12-26-world-map-design.md): en ring per flygplats, klick öppnar kortdialogen (eller en skrivskyddad dialog för en Marketplace-flygplats utan kort), sökning på kod och namn, och en text i stället för kartan när WebView2 saknas. Den manuella kontrollen på simmaskinen återstår.
 
 Skillnader mot specen och planen:
 

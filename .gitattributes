@@ -1,1 +1,2 @@
 * text=auto eol=crlf
+src/AddonManager.App/Map/lib/** -text

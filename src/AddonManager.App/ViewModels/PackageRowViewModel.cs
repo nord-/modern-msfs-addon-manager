@@ -4,7 +4,11 @@ using AddonManager.Core.Packages;
 namespace AddonManager.App.ViewModels;
 
 /// <summary>A built-in part of a card: its display name and "creator · version · built in".</summary>
-public sealed record BuiltInRow(string DisplayName, string Detail);
+public sealed record BuiltInRow(string DisplayName, string Detail)
+{
+    public static BuiltInRow Of(BuiltInPart part)
+        => new(part.DisplayName, CardText.Join(part.Creator, CardText.Version(part.Version), "built in"));
+}
 
 /// <summary>
 /// One row of the card dialog's "Packages" section: a Package, or one copy of a Package with several copies (<c>copy</c>).

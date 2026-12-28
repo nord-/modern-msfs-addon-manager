@@ -1,0 +1,12 @@
+<UserControl x:Class="AddonManager.App.Views.WorldMapView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <!-- The web view is added here in code; the text takes its place when there is none. -->
+    <Grid x:Name="Root">
+        <StackPanel x:Name="Failure" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="640" Visibility="Collapsed">
+            <TextBlock Text="The map could not be shown. It needs Microsoft Edge WebView2. Restart the app to try again." TextWrapping="Wrap" FontSize="16" />
+            <ui:Button Content="Get WebView2" Margin="0,16,0,0" HorizontalAlignment="Center" Click="OnGetWebView2Click" />
+        </StackPanel>
+    </Grid>
+</UserControl>

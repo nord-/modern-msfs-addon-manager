@@ -10,7 +10,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace AddonManager.App.ViewModels;
 
 /// <summary>The left menu. Not called <c>MenuItem</c>, which clashes with the WPF and WPF-UI control of that name.</summary>
-public enum MenuSection { Scenery, Aircraft, Other, Settings }
+public enum MenuSection { Scenery, Aircraft, Other, WorldMap, Settings }
 
 /// <summary>
 /// The window: which screen shows, the menu, the tabs, the wall and the banner. It only shows what the session publishes; every
@@ -31,7 +31,7 @@ public sealed partial class MainViewModel : ObservableObject
     private bool applying;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowWall), nameof(ShowSettings), nameof(PageTitle))]
+    [NotifyPropertyChangedFor(nameof(ShowWall), nameof(ShowMap), nameof(ShowSettings), nameof(PageTitle))]
     private MenuSection selectedMenu = MenuSection.Scenery;
 
     [ObservableProperty]
@@ -45,7 +45,7 @@ public sealed partial class MainViewModel : ObservableObject
     private string searchText = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowWall), nameof(ShowScanning), nameof(ShowFirstRun), nameof(ShowError), nameof(ShowMenu), nameof(ShowSettings), nameof(ShowRetryHint), nameof(ShowDeleteFile))]
+    [NotifyPropertyChangedFor(nameof(ShowWall), nameof(ShowMap), nameof(ShowScanning), nameof(ShowFirstRun), nameof(ShowError), nameof(ShowMenu), nameof(ShowSettings), nameof(ShowRetryHint), nameof(ShowDeleteFile))]
     [NotifyCanExecuteChangedFor(nameof(RescanCommand))]
     private SessionPhase phase = SessionPhase.Starting;
 
@@ -65,14 +65,21 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private CardDialogViewModel? cardDialog;
 
+    /// <summary>The open dialog of a Marketplace airport without a card, or <c>null</c>.</summary>
+    [ObservableProperty]
+    private AirportDialogViewModel? airportDialog;
+
     public MainViewModel(IAppSession session, Action<Action> post, DialogServices services)
     {
         this.session = session;
         this.post = post;
         this.services = services;
+        Map = new WorldMapViewModel(OpenRing);
         session.Changed += OnSessionChanged;
         Apply(session.Current);
     }
+
+    public WorldMapViewModel Map { get; }
 
     public ObservableCollection<TabViewModel> Tabs { get; } = [];
 
@@ -80,9 +87,11 @@ public sealed partial class MainViewModel : ObservableObject
 
     public string RetryHint => RetryHintText;
 
-    public string PageTitle => SelectedMenu.ToString();
+    public string PageTitle => SelectedMenu == MenuSection.WorldMap ? "World Map" : SelectedMenu.ToString();
 
-    public bool ShowWall => Phase == SessionPhase.Ready && SelectedMenu != MenuSection.Settings;
+    public bool ShowWall => Phase == SessionPhase.Ready && CategoryOf(SelectedMenu) is not null;
+
+    public bool ShowMap => Phase == SessionPhase.Ready && SelectedMenu == MenuSection.WorldMap;
 
     public bool ShowSettings => Phase == SessionPhase.Ready && SelectedMenu == MenuSection.Settings;
 
@@ -107,13 +116,30 @@ public sealed partial class MainViewModel : ObservableObject
         // A card opens only on the current board.
         if (card is null || lastBoard is null || card.Ref.In(lastBoard) is null)
             return;
-        CardDialog = new CardDialogViewModel(session, lastBoard, card.Ref, services, ShowNotice, ClearNotice);
+        Open(card.Ref, lastBoard);
+    }
+
+    private void Open(CardRef card, Board board)
+        => CardDialog = new CardDialogViewModel(session, board, card, services, ShowNotice, ClearNotice);
+
+    /// <summary>A click on the World Map: the ring's card, or the read-only dialog for an airport without one.</summary>
+    private void OpenRing(AirportRing ring)
+    {
+        // One dialog at a time: the clicked ring keeps the keyboard focus behind the scrim.
+        if (CardDialog is not null || AirportDialog is not null)
+            return;
+
+        if (ring.CardId is { } id && lastBoard?.Find(id) is { } card)
+            Open(CardRef.Of(card), lastBoard);
+        else
+            AirportDialog = new AirportDialogViewModel(ring, services);
     }
 
     /// <summary>✕ and a click outside: saves the name first, then closes. A refused save still closes and goes to the banner.</summary>
     [RelayCommand]
     private async Task CloseCard()
     {
+        AirportDialog = null;
         if (CardDialog is not { } dialog)
             return;
         var refused = await dialog.CommitNameAsync();
@@ -129,6 +155,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void DiscardCard()
     {
+        AirportDialog = null;
         if (CardDialog is not { } dialog)
             return;
         dialog.DiscardName();
@@ -277,6 +304,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             lastBoard = board;
             notice = null;
+            Map.Update(board!.Rings);
         }
 
         CanRetry = view.CanRetry;
@@ -285,6 +313,8 @@ public sealed partial class MainViewModel : ObservableObject
         sessionLines = BannerText.Lines(view.Progress, view.Error);
         UpdateBanner();
         Phase = view.Phase;
+        if (view.Phase != SessionPhase.Ready)
+            AirportDialog = null;
         if (CardDialog is { } dialog && (view.Phase != SessionPhase.Ready || (boardChanged && !dialog.Update(lastBoard!))))
         {
             // A scan hides the wall, or the card is gone: the unsaved name is dropped, so the unloading name box must not send it.

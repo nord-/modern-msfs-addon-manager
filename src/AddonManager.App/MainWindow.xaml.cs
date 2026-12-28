@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using AddonManager.App.ViewModels;
 using AddonManager.App.Views;
+using AddonManager.Core.Cards;
 using Wpf.Ui.Controls;
 
 namespace AddonManager.App;
@@ -10,12 +11,14 @@ namespace AddonManager.App;
 /// <summary>The main window: the menu, the banner, the tabs, the card wall and the overlays. All state comes from the view models.</summary>
 public partial class MainWindow : FluentWindow
 {
-    public MainWindow(MainViewModel main, FirstRunViewModel firstRun, SettingsViewModel settings)
+    public MainWindow(MainViewModel main, FirstRunViewModel firstRun, SettingsViewModel settings, string webViewFolder, Action<string> openLink)
     {
         InitializeComponent();
         DataContext = main;
         FirstRun.DataContext = firstRun;
         Settings.DataContext = settings;
+        WorldMap.DataFolder = webViewFolder;
+        WorldMap.OpenLink = openLink;
     }
 
     private void OnCloseClick(object sender, RoutedEventArgs e) => Close();
@@ -62,6 +65,54 @@ public partial class MainWindow : FluentWindow
     }
 
     private MainViewModel Main => (MainViewModel)DataContext;
+
+    private void OnMapSearchKeyDown(object sender, KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Key.Up:
+                Main.Map.MoveSelection(-1);
+                e.Handled = true;
+                break;
+            case Key.Down:
+                Main.Map.MoveSelection(1);
+                e.Handled = true;
+                break;
+            case Key.Enter:
+                Main.Map.Choose(Main.Map.SelectedMatch);
+                e.Handled = true;
+                break;
+            case Key.Escape:
+                // Esc closes the list first; with the list closed it reaches the window's binding.
+                e.Handled = Main.Map.CloseMatches();
+                break;
+        }
+    }
+
+    private void OnMapSearchLostFocus(object sender, KeyboardFocusChangedEventArgs e) => Main.Map.CloseMatches();
+
+    // A scan hides the box; its list must not stay behind.
+    private void OnMapSearchVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is false)
+            Main?.Map.CloseMatches();
+    }
+
+    private void OnMapMatchPress(object sender, MouseButtonEventArgs e)
+    {
+        // A press on the scroll bar is not on a row, and scrolls as usual.
+        if (ItemsControl.ContainerFromElement((ItemsControl)sender, (DependencyObject)e.OriginalSource) is not ListBoxItem item)
+            return;
+        e.Handled = true;
+        Main.Map.Choose(item.DataContext as AirportRing);
+    }
+
+    private void OnMapMatchSelected(object sender, SelectionChangedEventArgs e)
+    {
+        var list = (ListBox)sender;
+        if (list.SelectedItem is { } selected)
+            list.ScrollIntoView(selected);
+    }
 
     private readonly HoverDelay tabHover = new();
 

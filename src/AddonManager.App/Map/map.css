@@ -1,0 +1,64 @@
+html, body, #map {
+    height: 100%;
+    margin: 0;
+}
+
+body {
+    background: #0c0c0c;
+    font-family: "Segoe UI", sans-serif;
+    user-select: none;
+}
+
+.ring {
+    box-sizing: border-box;
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border: 3px solid;
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+}
+
+.ring:focus-visible {
+    outline: 2px solid #ffffff;
+}
+
+.maplibregl-popup-content {
+    background: #2b2b2b;
+    color: #ffffff;
+    padding: 6px 10px;
+}
+
+/* The popup's arrow takes the box's colour, on whichever side it sits. */
+.maplibregl-popup-anchor-top .maplibregl-popup-tip, .maplibregl-popup-anchor-top-left .maplibregl-popup-tip, .maplibregl-popup-anchor-top-right .maplibregl-popup-tip { border-bottom-color: #2b2b2b; }
+.maplibregl-popup-anchor-bottom .maplibregl-popup-tip, .maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip, .maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip { border-top-color: #2b2b2b; }
+.maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: #2b2b2b; }
+.maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: #2b2b2b; }
+
+#legend {
+    position: absolute;
+    right: 10px;
+    bottom: 34px;
+    z-index: 2;
+    margin: 0;
+    padding: 8px 12px;
+    list-style: none;
+    background: #202020e6;
+    border-radius: 6px;
+    color: #ffffff;
+    font-size: 12px;
+}
+
+#legend li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    line-height: 22px;
+}
+
+#legend .ring {
+    width: 12px;
+    height: 12px;
+    cursor: default;
+}

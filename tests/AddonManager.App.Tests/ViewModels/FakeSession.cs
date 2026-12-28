@@ -270,5 +270,8 @@ internal static class Boards
 
     public static Board Board(params Card[] cards) => new(cards);
 
+    public static AirportRing Ring(string code, string? name = null, long? cardId = null, params BuiltInPart[] marketplace)
+        => new(Code(code), name, new GeoPoint(1, 1), RingColor.Blue, false, cardId, marketplace);
+
     public static SessionView Ready(Board board, ScanProgress? progress = null, string? error = null) => new(SessionPhase.Ready, board, progress, error);
 }

@@ -42,7 +42,7 @@
                         </StackPanel>
                     </ListBoxItem>
                 </ListBox>
-                <!-- The three content sections take a dragged card; the Border inside each item draws the drop border. -->
+                <!-- The content sections take a dragged card (World Map takes none); the Border inside each item draws the drop border. -->
                 <ListBox Margin="8,0,8,0" Background="Transparent" BorderThickness="0" SelectedValuePath="Tag" SelectedValue="{Binding SelectedMenu, Mode=TwoWay}">
                     <ListBox.Resources>
                         <Style TargetType="ListBoxItem" BasedOn="{StaticResource MenuItemStyle}">
@@ -79,6 +79,14 @@
                             </StackPanel>
                         </Border>
                     </ListBoxItem>
+                    <ListBoxItem Tag="{x:Static vm:MenuSection.WorldMap}" AutomationProperties.Name="World Map">
+                        <Border Style="{StaticResource DropTarget}" Padding="8,4">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Globe24" Margin="0,0,10,0" />
+                                <TextBlock Text="World Map" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+                    </ListBoxItem>
                 </ListBox>
             </DockPanel>
             <Grid Grid.Column="1">
@@ -105,6 +113,44 @@
                         <ui:TextBox DockPanel.Dock="Right" Width="240" VerticalAlignment="Center" Margin="12,0,0,0" PlaceholderText="Search"
                                     AutomationProperties.Name="Search" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                                     Visibility="{Binding ShowWall, Converter={StaticResource BoolToVisibility}}" />
+                        <!-- The World Map's own search: a list of matches under the box, not a filter. -->
+                        <Grid DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0"
+                              Visibility="{Binding ShowMap, Converter={StaticResource BoolToVisibility}}">
+                            <ui:TextBox x:Name="MapSearchBox" Width="240" PlaceholderText="Search airports" AutomationProperties.Name="Search airports"
+                                        Text="{Binding Map.SearchText, UpdateSourceTrigger=PropertyChanged}" PreviewKeyDown="OnMapSearchKeyDown"
+                                        LostKeyboardFocus="OnMapSearchLostFocus" IsVisibleChanged="OnMapSearchVisibleChanged" />
+                            <Popup IsOpen="{Binding Map.MatchesOpen, Mode=OneWay}" PlacementTarget="{Binding ElementName=MapSearchBox}" Placement="Bottom"
+                                   StaysOpen="True" AllowsTransparency="True">
+                                <Border Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource PopupBorderBrush}" BorderThickness="1" CornerRadius="{StaticResource ItemCornerRadius}" Padding="2" Width="320">
+                                    <!-- Not focusable, as the ICAO suggestions in the card dialog: the row is taken from under the pointer on press. -->
+                                    <ListBox ItemsSource="{Binding Map.Matches}" SelectedItem="{Binding Map.SelectedMatch}" Focusable="False" MaxHeight="320"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                             PreviewMouseLeftButtonDown="OnMapMatchPress" SelectionChanged="OnMapMatchSelected">
+                                        <ListBox.ItemContainerStyle>
+                                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                                <Setter Property="Focusable" Value="False" />
+                                                <!-- Without it a screen reader reads the whole record. -->
+                                                <Setter Property="AutomationProperties.Name">
+                                                    <Setter.Value>
+                                                        <MultiBinding StringFormat="{}{0} {1}">
+                                                            <Binding Path="Code.Value" />
+                                                            <Binding Path="Name" />
+                                                        </MultiBinding>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Style>
+                                        </ListBox.ItemContainerStyle>
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock TextTrimming="CharacterEllipsis">
+                                                    <Run Text="{Binding Code.Value, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding Name, Mode=OneWay}" />
+                                                </TextBlock>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </Border>
+                            </Popup>
+                        </Grid>
                         <TextBlock Text="{Binding PageTitle}" Style="{StaticResource PageHeadingStyle}" />
                     </DockPanel>
                     <ItemsControl ItemsSource="{Binding BannerLines}" Margin="0,8,0,0">
@@ -148,6 +194,11 @@
                         <local:SettingsView x:Name="Settings" />
                     </Grid>
 
+                    <!-- Before "Scanning…" and the dialog scrim, so both lie on top of the map. -->
+                    <Grid Visibility="{Binding ShowMap, Converter={StaticResource BoolToVisibility}}">
+                        <local:WorldMapView x:Name="WorldMap" />
+                    </Grid>
+
                     <TextBlock Text="Scanning…" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center"
                                Visibility="{Binding ShowScanning, Converter={StaticResource BoolToVisibility}}" />
 
@@ -172,6 +223,14 @@
                             <MouseBinding MouseAction="LeftClick" Command="{Binding CloseCardCommand}" />
                         </Grid.InputBindings>
                         <local:CardDialog DataContext="{Binding CardDialog}" />
+                    </Grid>
+
+                    <!-- A Marketplace airport without a card, from the World Map. -->
+                    <Grid Background="{StaticResource ScrimBrush}" Visibility="{Binding AirportDialog, Converter={StaticResource Present}}">
+                        <Grid.InputBindings>
+                            <MouseBinding MouseAction="LeftClick" Command="{Binding CloseCardCommand}" />
+                        </Grid.InputBindings>
+                        <local:AirportDialog DataContext="{Binding AirportDialog}" />
                     </Grid>
                 </Grid>
             </Grid>

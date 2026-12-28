@@ -79,6 +79,7 @@ Opened by a click on a card.
 - Section "Linked from other folders", the same as on first run, shown only when it has rows [K ok].
 - Section "GSX": the switch "Show GSX profiles", on by default. Off: no GSX pills, no GSX sections in the dialogs, no dashed rings on the map, and the GSX folder is not read. The change needs no scan [R #36, R 2026-12-28].
 - Section "About": the version number and the path of the database file, read only [K ok, rule 105].
+- Section "SimBrief": one field, "Navigraph alias or Pilot ID", saved when it is left or on Enter; empty removes it. What it is for is in the [SimBrief flight design](https://github.com/nord-/modern-msfs-addon-manager/blob/2977cf7e2a4c6034c102b4163c1ac795e55077b5/docs/superpowers/specs/2026-12-28-simbrief-flight-design.md) [R #45, R 2026-12-28].
 - Nothing else: no Packages root, no Not shown list, no Community list, no search templates, no thresholds or lists, no update notice [R 2026-12-08].
 
 ## 3. Libraries and scanning
@@ -184,7 +185,7 @@ One card per Package.
 
 - The sim is recognised by one process name [R rule 80].
 - While it runs every change is refused: switches, Use this copy, Remove, Add and Remove of a Library, and adding a GSX profile or switching one. The banner says "MSFS is running. Close it to change add-ons." and a switch snaps back [derived rule 79, K ok rule 78]. There is no Pending: nothing is queued for when the sim closes [R 5b, rule 75].
-- What touches neither Community nor the GSX folder works also then: names, images, codes, tags, merge, move, split, Refresh and "Show GSX profiles".
+- What touches neither Community nor the GSX folder works also then: names, images, codes, tags, merge, move, split, Refresh and "Show GSX profiles", and getting a SimBrief flight and saving the SimBrief name; "Turn on" in the flight panel is refused [R #45, R 2026-12-28].
 
 ## 8. Start, storage and the CLI
 

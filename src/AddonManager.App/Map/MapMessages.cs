@@ -1,6 +1,7 @@
 using System.Text.Json;
 using AddonManager.Core.Cards;
 using AddonManager.Core.Content;
+using AddonManager.Core.Flights;
 
 namespace AddonManager.App.Map;
 
@@ -27,6 +28,17 @@ public static class MapMessages
     }, Options);
 
     public static string Center(AirportCode code) => JsonSerializer.Serialize(new { type = "center", code = code.Value }, Options);
+
+    /// <summary>The flight's line and ends; with <paramref name="fit"/> the page moves to show them. A track point is [longitude, latitude].</summary>
+    public static string Flight(FlightRoute route, bool fit) => JsonSerializer.Serialize(new
+    {
+        type = "flight",
+        ends = route.Ends.Select(e => new { code = e.Code.Value, lat = e.Position.Latitude, lon = e.Position.Longitude, ring = e.HasRing }),
+        track = route.Track.Select(part => part.Select(p => new[] { p.Longitude, p.Latitude })),
+        fit,
+    }, Options);
+
+    public const string NoFlight = """{"type":"noflight"}""";
 
     /// <summary>The page's message, or <c>null</c> for anything else.</summary>
     public static MapEvent? Parse(string json)

@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using AddonManager.App.Map;
 using AddonManager.App.ViewModels;
+using AddonManager.Core.Flights;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 
@@ -49,6 +50,7 @@ public partial class WorldMapView : UserControl
         if (DataContext is MainViewModel main)
         {
             main.Map.PropertyChanged += OnMapChanged;
+            main.PropertyChanged += OnMainChanged;
             main.Map.CenterRequested += code =>
             {
                 pendingCenter = ready ? null : MapMessages.Center(code);
@@ -139,6 +141,7 @@ public partial class WorldMapView : UserControl
                 if (pendingCenter is not null)
                     Send(pendingCenter);
                 pendingCenter = null;
+                SendFlight(main, fit: true);
                 break;
             case { Type: "failed" }:
                 // Not from inside the control's own event.
@@ -158,9 +161,22 @@ public partial class WorldMapView : UserControl
 
     private void OnMapChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(WorldMapViewModel.Rings) && sender is WorldMapViewModel map)
-            Send(MapMessages.Rings(map.Rings));
+        if (e.PropertyName != nameof(WorldMapViewModel.Rings) || sender is not WorldMapViewModel map)
+            return;
+        Send(MapMessages.Rings(map.Rings));
+        // The route ends at the rings, which may have come or gone.
+        if (DataContext is MainViewModel { FlightPanel: not null } main)
+            SendFlight(main, fit: false);
     }
+
+    private void OnMainChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainViewModel.FlightPanel) && sender is MainViewModel main)
+            SendFlight(main, fit: true);
+    }
+
+    private void SendFlight(MainViewModel main, bool fit)
+        => Send(main.FlightPanel is { } panel ? MapMessages.Flight(FlightRoute.Of(panel.Flight, main.Map.Rings), fit) : MapMessages.NoFlight);
 
     // Before the page has said "ready" there is nobody to hear it; "ready" sends the newest rings and the last centre asked for.
     private void Send(string json)

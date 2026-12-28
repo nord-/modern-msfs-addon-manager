@@ -1,0 +1,129 @@
+<UserControl x:Class="AddonManager.App.Views.FlightPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:local="clr-namespace:AddonManager.App.Views"
+             HorizontalAlignment="Left" VerticalAlignment="Top">
+    <!-- The DataContext is the MainViewModel, which has the commands; the panel's content binds to its FlightPanel. -->
+    <UserControl.Resources>
+        <local:PresentToVisibilityConverter x:Key="Present" />
+        <Style x:Key="Tone" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="TextAlignment" Value="Right" />
+            <Setter Property="Foreground" Value="{StaticResource DimmedTextBrush}" />
+        </Style>
+        <Style x:Key="StatusText" TargetType="TextBlock" BasedOn="{StaticResource Tone}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding StatusTone}" Value="Good">
+                    <Setter Property="Foreground" Value="{StaticResource StatusGreenBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StatusTone}" Value="Missing">
+                    <Setter Property="Foreground" Value="{StaticResource StatusAmberBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="GsxText" TargetType="TextBlock" BasedOn="{StaticResource Tone}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding GsxTone}" Value="Good">
+                    <Setter Property="Foreground" Value="{StaticResource StatusGreenBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding GsxTone}" Value="Missing">
+                    <Setter Property="Foreground" Value="{StaticResource StatusAmberBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+    <Border Style="{StaticResource CardFrameStyle}" Width="310" Margin="12" Padding="14,12" DataContext="{Binding FlightPanel}">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <DockPanel>
+                    <ui:Button DockPanel.Dock="Right" Content="&#x2715;" ToolTip="Close" AutomationProperties.Name="Close" VerticalAlignment="Top"
+                               Command="{Binding DataContext.CloseFlightCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                    <TextBlock Text="{Binding Route}" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </DockPanel>
+                <TextBlock Text="{Binding Distance}" FontSize="12" Foreground="{StaticResource DimmedTextBrush}"
+                           Visibility="{Binding Distance, Converter={StaticResource Present}}" />
+                <TextBlock Text="{Binding Plan}" FontSize="12" Foreground="{StaticResource DimmedTextBrush}"
+                           Visibility="{Binding Plan, Converter={StaticResource Present}}" />
+                <ui:Button Content="Open in SimBrief" Appearance="Transparent" BorderThickness="0" Padding="0,2" Foreground="#6CB4FF"
+                           Command="{Binding DataContext.OpenFlightLinkCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                           CommandParameter="{Binding BriefingLink}" Visibility="{Binding BriefingLink, Converter={StaticResource Present}}" />
+
+                <ItemsControl ItemsSource="{Binding Rows}" Focusable="False" Margin="0,6,0,0">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel>
+                                <!-- Beside the row's button, not inside it. -->
+                                <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                                    <ui:Button Icon="{ui:SymbolIcon Search24}" Appearance="Transparent" BorderThickness="0" Padding="4" ToolTip="Search flightsim.to"
+                                               AutomationProperties.Name="{Binding Code, StringFormat='Search flightsim.to for {0} scenery'}"
+                                               Command="{Binding DataContext.OpenFlightLinkCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                               CommandParameter="{Binding ScenerySearch}" Visibility="{Binding ScenerySearch, Converter={StaticResource Present}}" />
+                                    <ui:Button Icon="{ui:SymbolIcon Search24}" Appearance="Transparent" BorderThickness="0" Padding="4" ToolTip="Search flightsim.to"
+                                               AutomationProperties.Name="{Binding Code, StringFormat='Search flightsim.to for a {0} GSX profile'}"
+                                               Command="{Binding DataContext.OpenFlightLinkCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                               CommandParameter="{Binding GsxSearch}" Visibility="{Binding GsxSearch, Converter={StaticResource Present}}" />
+                                </StackPanel>
+                                <ui:Button Appearance="Transparent" BorderThickness="0" Padding="0,6" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                           Command="{Binding DataContext.OpenFlightRowCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                           CommandParameter="{Binding}">
+                                    <AutomationProperties.Name>
+                                        <MultiBinding StringFormat="{}{0} {1} {2}">
+                                            <Binding Path="Role" />
+                                            <Binding Path="Code" />
+                                            <Binding Path="Name" />
+                                        </MultiBinding>
+                                    </AutomationProperties.Name>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Width="72" Height="46" CornerRadius="{StaticResource ItemCornerRadius}" Background="{StaticResource ItemSelectedBrush}">
+                                            <Grid>
+                                                <ui:SymbolIcon FontSize="24" Foreground="{StaticResource PlaceholderBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                               Visibility="{Binding Image, Converter={StaticResource Present}, ConverterParameter=Invert}">
+                                                    <ui:SymbolIcon.Style>
+                                                        <Style TargetType="ui:SymbolIcon">
+                                                            <Setter Property="Symbol" Value="AirplaneTakeOff24" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Airport}" Value="{x:Null}">
+                                                                    <Setter Property="Symbol" Value="Airplane24" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </ui:SymbolIcon.Style>
+                                                </ui:SymbolIcon>
+                                                <Border CornerRadius="{StaticResource ItemCornerRadius}">
+                                                    <Border.Background>
+                                                        <ImageBrush ImageSource="{Binding Image}" Stretch="UniformToFill" />
+                                                    </Border.Background>
+                                                </Border>
+                                            </Grid>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center">
+                                            <TextBlock TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}">
+                                                <Run Text="{Binding Code, Mode=OneWay}" Foreground="{StaticResource DimmedTextBrush}" /><Run Text=" " /><Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" />
+                                            </TextBlock>
+                                            <TextBlock Text="{Binding Role}" FontSize="12" Foreground="{StaticResource DimmedTextBrush}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" VerticalAlignment="Center" MaxWidth="84">
+                                            <TextBlock Text="{Binding Status}" Style="{StaticResource StatusText}" />
+                                            <TextBlock Text="{Binding Gsx}" Style="{StaticResource GsxText}" Visibility="{Binding Gsx, Converter={StaticResource Present}}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </ui:Button>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <ui:Button Content="{Binding TurnOnText}" Appearance="Primary" HorizontalAlignment="Stretch" Margin="0,8,0,0"
+                           Command="{Binding DataContext.TurnOnFlightCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                           Visibility="{Binding TurnOnText, Converter={StaticResource Present}}" />
+            </StackPanel>
+        </ScrollViewer>
+    </Border>
+</UserControl>

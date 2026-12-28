@@ -1,0 +1,5 @@
+{"params":{"request_id":"123456789","time_generated":"2025-07-19T18:15:42Z"},
+ "general":{"gc_distance":"295"},
+ "origin":{"icao_code":"ESSA","pos_lat":"59.651944","pos_long":"17.918611","name":"ARLANDA"},
+ "destination":{"icao_code":"EKCH","pos_lat":"55.617917","pos_long":"12.655972","name":"KASTRUP"},
+ "aircraft":{"icao_code":"A20N","name":"FBW A32NX"}}

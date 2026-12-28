@@ -39,7 +39,7 @@ function Start-HookedApp([Parameter(Mandatory)][string]$DataDir, [int]$WaitSecon
 
 function Stop-HookedApp { Stop-Process -Id $UiHookApp.Id; $UiHookApp.WaitForExit() }
 
-# state | focus <TypeName> | tab | shifttab | key <Key> | open-card | drop <TypeName> <file>
+# state | focus <TypeName> | tab | shifttab | key <Key> | open-card | drop <TypeName> <file> | flight <file>
 function Send-Hook([Parameter(Mandatory)][string]$Command) {
     Remove-Item "$UiHookDir\answer.txt" -ErrorAction Ignore
     Set-Content "$UiHookDir\command.txt" $Command

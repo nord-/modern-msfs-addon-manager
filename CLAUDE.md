@@ -42,7 +42,7 @@ C# / WPF + WPF-UI. Map via WebView2 + MapLibre GL JS with OpenFreeMap tiles that
 ## Repo conventions
 
 - A finished implementation plan always ends with pushing the branch and creating a pull request (Rickard, 2026-12-26); do not ask which way to finish.
-- Test headless by default, as far as it goes (Rickard, 2026-12-28): unit tests first; what only the running app can show is checked without mouse, keyboard or an unlocked desktop, always with `--data-dir`. WPF focus and keys: a `DOTNET_STARTUP_HOOKS` assembly kept outside the repo. The map page: the DevTools protocol (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<port>`). Controls: UI Automation patterns. Screenshots: `PrintWindow`. Simulated mouse or keyboard input only when nothing else can show it, and only after asking. Say what stayed unchecked.
+- Test headless by default, as far as it goes (Rickard, 2026-12-28): unit tests first; what only the running app can show is checked without mouse, keyboard or an unlocked desktop, always with `--data-dir`. Use `tools/ui-hook` (see its README) for WPF focus and keys, the map page, menu selection and screenshots. Simulated mouse or keyboard input only when nothing else can show it, and only after asking. Say what stayed unchecked.
 - Line endings are CRLF (`.gitattributes`: `* text=auto eol=crlf`).
 - `ANALYS.md` is Swedish; `README.md` is English.
 

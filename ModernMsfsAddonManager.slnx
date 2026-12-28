@@ -6,6 +6,9 @@
     <Project Path="src/AddonManager.Infrastructure/AddonManager.Infrastructure.csproj" />
     <Project Path="src/AddonManager.Sim2020/AddonManager.Sim2020.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/ui-hook/UiHook.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AddonManager.App.Tests/AddonManager.App.Tests.csproj" />
     <Project Path="tests/AddonManager.Core.Tests/AddonManager.Core.Tests.csproj" />

@@ -37,6 +37,10 @@ public sealed class AirportDialogViewModelTests
     }
 
     [Fact]
+    public void With_gsx_turned_off_there_is_no_gsx_section()
+        => Assert.False(new AirportDialogViewModel(Lfcs, new DialogServices((_, _, _) => Task.FromResult(false), _ => Task.FromResult<System.Windows.Media.ImageSource?>(null), () => null, _ => { }), showGsx: false).Gsx.IsVisible);
+
+    [Fact]
     public void The_search_button_opens_flightsim()
     {
         var opened = new List<string>();

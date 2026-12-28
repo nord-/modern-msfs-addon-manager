@@ -29,7 +29,7 @@ public static class BoardBuilder
         }
 
         var board = new Board(Ordered(WithBuiltIns(cards, facts)));
-        return board with { Rings = AirportRings.Build(board, input) };
+        return board with { Rings = AirportRings.Build(board, input), ShowsGsx = state.ShowGsx };
     }
 
     private static List<PackageSummary> PackagesOf(IEnumerable<PackageKey> keys, IReadOnlyDictionary<PackageName, PackageSummary> summaries, IReadOnlyList<PackageSummary> profiles)

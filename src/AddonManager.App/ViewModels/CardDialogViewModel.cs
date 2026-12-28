@@ -104,7 +104,7 @@ public sealed partial class CardDialogViewModel : ObservableObject
         }
 
         BuiltIns = [.. found.BuiltIns.Select(BuiltInRow.Of)];
-        Gsx = GsxSectionViewModel.Build(found);
+        Gsx = board.ShowsGsx ? GsxSectionViewModel.Build(found) : GsxSectionViewModel.Hidden;
         Refresh();
         return true;
     }

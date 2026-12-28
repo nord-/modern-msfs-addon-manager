@@ -132,7 +132,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (ring.CardId is { } id && lastBoard?.Find(id) is { } card)
             Open(CardRef.Of(card), lastBoard);
         else
-            AirportDialog = new AirportDialogViewModel(ring, services);
+            AirportDialog = new AirportDialogViewModel(ring, services, lastBoard?.ShowsGsx ?? true);
     }
 
     /// <summary>✕ and a click outside: saves the name first, then closes. A refused save still closes and goes to the banner.</summary>

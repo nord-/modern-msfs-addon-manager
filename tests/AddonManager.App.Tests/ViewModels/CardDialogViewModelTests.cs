@@ -49,6 +49,15 @@ public sealed class CardDialogViewModelTests
         => new(session, board, CardRef.Of(card), services ?? Services(), notice ?? (_ => { }), changeStarting ?? (() => { }));
 
     [Fact]
+    public void With_gsx_turned_off_there_is_no_gsx_section()
+    {
+        var card = GsxCard(1, "Kiruna", "ESSA");
+
+        Assert.True(Dialog(new FakeSession(), card).Gsx.IsVisible);
+        Assert.False(Dialog(new FakeSession(), BoardOf(card) with { ShowsGsx = false }, card).Gsx.IsVisible);
+    }
+
+    [Fact]
     public void The_switch_shows_the_switchable_packages_only()
     {
         var vm = Dialog(new FakeSession(), CardOf(1, "Mixed", With("a"), With("locked", on: false, canSwitch: false), With("gone", on: false, canSwitch: false)));

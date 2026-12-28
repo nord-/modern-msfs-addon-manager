@@ -21,6 +21,9 @@ public sealed class UserState
     /// <summary>The Packages root (the folder holding Community and Official) when the user picked it; null when it is found from <c>UserCfg.opt</c>.</summary>
     public string? PackagesRoot { get; set; }
 
+    /// <summary>Whether GSX profiles are read and shown (#36). Off, the app acts as if there were no GSX folder, and the stored profiles are kept.</summary>
+    public bool ShowGsx { get; set; } = true;
+
     /// <summary>The id the next card gets; ids are never reused (rule R1).</summary>
     public long NextCardId { get; set; } = 1;
 

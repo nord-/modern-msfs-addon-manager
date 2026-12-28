@@ -69,6 +69,8 @@ internal sealed class FirstRunFakeSession : IAppSession
 
     public Task<string?> RemoveLibraryAsync(string path) => Task.FromResult(RemoveLibraryMessage);
 
+    public Task<string?> ShowGsxAsync(bool show) => Task.FromResult<string?>(null);
+
     public Task<string?> UseCopyAsync(CardRef card, PackageName package, string copyPath) => Task.FromResult<string?>(null);
 
     public Task<string?> SwitchCardAsync(CardRef card) => Task.FromResult<string?>(null);

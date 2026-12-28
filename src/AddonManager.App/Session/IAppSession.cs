@@ -48,6 +48,12 @@ public interface IAppSession
     /// <summary>Removes a folder from the list; same contract as <see cref="AddLibraryAsync"/>. Nothing on disk changes.</summary>
     Task<string?> RemoveLibraryAsync(string path);
 
+    /// <summary>
+    /// Turns everything about GSX on or off (#36) and rebuilds the wall without a scan; also while MSFS runs, since nothing on disk changes.
+    /// Returns the message of a failed save, or <c>null</c>. Outside the Ready phase it does nothing.
+    /// </summary>
+    Task<string?> ShowGsxAsync(bool show);
+
     /// <summary>The folders outside <paramref name="libraries"/> that Community links into, read now; empty when Community cannot be read.</summary>
     IReadOnlyList<LinkedFolder> LinkedFolders(IReadOnlyList<string> libraries);
 

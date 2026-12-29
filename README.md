@@ -6,8 +6,6 @@ An addon manager for Microsoft Flight Simulator 2020. It turns add-ons on and of
 
 Take `ModernMsfsAddonManager.exe` from the [latest release](https://github.com/nord-/modern-msfs-addon-manager/releases/latest) and run it from any folder; there is no installer. It needs Windows x64 and the [.NET 11 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/11.0), and Windows links you there when the runtime is missing. The exe is not signed, so Windows may stop the first start with "Windows protected your PC"; **More info → Run anyway** starts it.
 
-A merge to `master` makes a release when its commits call for one: `feat!` or `BREAKING CHANGE` raises the major version (the minor before 1.0), `feat` the minor, `fix`, `perf` and a revert the patch.
-
 ## Getting started
 
 On first start, pick the folders that hold your add-ons (your Libraries). Folders that Community already links into, for example from another addon manager, are suggested. You can add and remove Libraries later under Settings. The app scans them at startup, on F5 and after you add or remove a Library; nothing watches your folders in the background. While MSFS runs, nothing in Community or the GSX folder is changed.
@@ -22,7 +20,7 @@ On first start, pick the folders that hold your add-ons (your Libraries). Folder
 - **GSX Pro**: each airport card shows whether it has a profile, a switch per profile turns it off (renamed to `.off`) and on again, and profiles or a .zip dropped on the window are added. A profile with the same file name is overwritten. All of this can be turned off under Settings.
 - **Search flightsim.to** for scenery your flight lacks and for GSX profiles.
 
-The map is drawn with [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js) (BSD-3-Clause) on map data from [OpenFreeMap](https://openfreemap.org), © [OpenMapTiles](https://www.openmaptiles.org/), data from [OpenStreetMap](https://www.openstreetmap.org/copyright). The look is inspired by BOB Dispatcher.
+The map is drawn with [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js) (BSD-3-Clause) on map data from [OpenFreeMap](https://openfreemap.org), © [OpenMapTiles](https://www.openmaptiles.org/), data from [OpenStreetMap](https://www.openstreetmap.org/copyright).
 
 MSFS 2024 is not supported yet.
 

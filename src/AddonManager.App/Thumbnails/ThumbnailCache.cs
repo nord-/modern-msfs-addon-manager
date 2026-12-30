@@ -6,13 +6,14 @@ using AddonManager.Core.Packages;
 namespace AddonManager.App.Thumbnails;
 
 /// <summary>
-/// Loads card thumbnails on a background thread, decoded to card width and frozen so the UI thread can use them. Loaded images are
+/// Loads card thumbnails on a background thread, decoded to the size a card needs and frozen so the UI thread can use them. Loaded images are
 /// kept by normalised path; a failure (missing, locked or undecodable file) is not kept, so the thumbnail is tried again on the next board.
 /// A kept image is checked against the disk on every load, off the UI thread, and forgotten when its file is gone.
 /// </summary>
 public sealed class ThumbnailCache
 {
-    private const int DecodeWidth = 320;
+    /// <summary>The image area of a card (320 × 170) on a screen scaled to 200 %.</summary>
+    private const int CoverWidth = 640, CoverHeight = 340;
 
     private readonly ConcurrentDictionary<string, (ImageSource Image, (DateTime, long) Stamp)> loaded = new(StringComparer.OrdinalIgnoreCase);
 
@@ -58,9 +59,21 @@ public sealed class ThumbnailCache
         try
         {
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var frame = BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.None).Frames[0];
+            var (width, height) = (frame.PixelWidth, frame.PixelHeight);
+            stream.Position = 0;
+
             var image = new BitmapImage();
             image.BeginInit();
-            image.DecodePixelWidth = DecodeWidth;
+            // The card crops the image to fill, so the side that is cropped least sets the size: a panorama goes by its height. Never enlarged.
+            if (width > CoverWidth && height > CoverHeight)
+            {
+                if ((long)width * CoverHeight > (long)height * CoverWidth)
+                    image.DecodePixelHeight = CoverHeight;
+                else
+                    image.DecodePixelWidth = CoverWidth;
+            }
+
             image.CacheOption = BitmapCacheOption.OnLoad;
             image.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
             image.StreamSource = stream;

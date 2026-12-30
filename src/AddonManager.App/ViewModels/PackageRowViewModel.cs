@@ -3,11 +3,11 @@ using AddonManager.Core.Packages;
 
 namespace AddonManager.App.ViewModels;
 
-/// <summary>A built-in part of a card: its display name and "creator · version · built in".</summary>
-public sealed record BuiltInRow(string DisplayName, string Detail)
+/// <summary>A built-in part of a card: its display name and "creator · version · built in", and its folder.</summary>
+public sealed record BuiltInRow(string DisplayName, string Detail, string? FolderPath = null)
 {
     public static BuiltInRow Of(BuiltInPart part)
-        => new(part.DisplayName, CardText.Join(part.Creator, CardText.Version(part.Version), "built in"));
+        => new(part.DisplayName, CardText.Join(part.Creator, CardText.Version(part.Version), "built in"), part.Path);
 }
 
 /// <summary>
@@ -24,8 +24,11 @@ public sealed class PackageRowViewModel(CardPackage package, PackageCopy? copy)
     public string Detail { get; } = package.Presence == Presence.NotFound
         ? package.Path
         : copy is null
-            ? CardText.Join(package.Creator, CardText.Version(package.Version), package.Path)
-            : CardText.Join(copy.Manifest.Creator, CardText.Version(copy.Manifest.PackageVersion), copy.Path);
+            ? CardText.Join(package.Creator, CardText.Version(package.Version))
+            : CardText.Join(copy.Manifest.Creator, CardText.Version(copy.Manifest.PackageVersion));
+
+    /// <summary>The folder the row links to (#72); null when it is not found, where <see cref="Detail"/> says where it was.</summary>
+    public string? FolderPath { get; } = package.Presence == Presence.NotFound ? null : copy?.Path ?? package.Path;
 
     public bool InUse => inUse;
 

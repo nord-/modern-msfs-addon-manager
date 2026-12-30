@@ -166,6 +166,7 @@ public static class BoardBuilder
         {
             Creator = content.Manifest.Creator,
             Version = content.Manifest.PackageVersion,
+            Path = content.Path,
         };
 
     /// <summary>Section, tab, then the cards with a code by that code, then the rest by name. Ties go by name, then card id, never by input order.</summary>

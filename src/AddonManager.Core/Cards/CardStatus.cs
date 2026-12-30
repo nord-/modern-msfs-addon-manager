@@ -14,4 +14,7 @@ public sealed record BuiltInPart(PackageName Name, string DisplayName, AirportCo
 
     /// <summary>The manifest's package version.</summary>
     public string? Version { get; init; }
+
+    /// <summary>The Package folder in Official.</summary>
+    public string? Path { get; init; }
 }

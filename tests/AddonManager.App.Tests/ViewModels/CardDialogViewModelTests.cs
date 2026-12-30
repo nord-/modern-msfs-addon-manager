@@ -145,15 +145,15 @@ public sealed class CardDialogViewModelTests
     }
 
     [Theory]
-    [InlineData("Orbx", "1.2", @"Orbx · v1.2 · C:\Lib\a")]
-    [InlineData(null, "v1.2", @"v1.2 · C:\Lib\a")]
-    [InlineData("Orbx", " ", @"Orbx · C:\Lib\a")]
+    [InlineData("Orbx", "1.2", "Orbx · v1.2")]
+    [InlineData(null, "v1.2", "v1.2")]
+    [InlineData("Orbx", " ", "Orbx")]
     public void A_package_row_shows_creator_version_and_path(string? creator, string version, string detail)
     {
         var vm = Dialog(new FakeSession(), CardOf(1, "A", With("a") with { Creator = creator, Version = version }));
 
         var row = Assert.Single(vm.Rows);
-        Assert.Equal(("a", detail), (row.Title, row.Detail));
+        Assert.Equal(("a", detail, @"C:\Lib\a"), (row.Title, row.Detail, row.FolderPath));
         Assert.False(row.InUse);
         Assert.False(row.CanUse);
         Assert.False(vm.OnlyOneCanBeOn);
@@ -167,6 +167,7 @@ public sealed class CardDialogViewModelTests
         var row = Assert.Single(Dialog(new FakeSession(), CardOf(1, "A", gone)).Rows);
 
         Assert.Equal(("a · Not found", @"C:\Lib\a", true), (row.Title, row.Detail, row.CanRemove));
+        Assert.Null(row.FolderPath);
     }
 
     [Fact]
@@ -185,7 +186,7 @@ public sealed class CardDialogViewModelTests
     {
         var vm = Dialog(new FakeSession(), CardOf(1, "A", TwoCopies(on: true)));
 
-        Assert.Equal([(@"C:\Lib\a", true), (@"C:\Old\a", false)], vm.Rows.Select(r => (r.Detail, r.InUse)));
+        Assert.Equal([(@"C:\Lib\a", true), (@"C:\Old\a", false)], vm.Rows.Select(r => (r.FolderPath, r.InUse)));
         Assert.True(vm.OnlyOneCanBeOn);
     }
 

@@ -28,7 +28,7 @@ public static class BoardBuilder
             }
         }
 
-        var board = new Board(Ordered(WithBuiltIns(cards, facts)));
+        var board = new Board(Ordered(WithBuiltInAircraft(WithBuiltIns(cards, facts), input)));
         var airports = AirportFacts.Build(board, input);
         var shown = board.Cards.Select(c => c.Id).ToHashSet();
         return board with
@@ -112,7 +112,7 @@ public static class BoardBuilder
 
     /// <summary>
     /// Attaches Sim-managed content to the cards: an official Airport to every Scenery card with its ICAO code; a built-in aircraft
-    /// to every Aircraft card holding one of its liveries. No card is ever created for them.
+    /// to every Aircraft card holding one of its liveries. No card is created here; <see cref="WithBuiltInAircraft"/> adds those of the other aircraft.
     /// </summary>
     private static List<Card> WithBuiltIns(List<Card> cards, Facts facts)
     {
@@ -151,6 +151,30 @@ public static class BoardBuilder
             BuiltIns = [.. parts[i].DistinctBy(p => (p.Name, p.Code))
                 .OrderBy(p => p.Name.Value, Names).ThenBy(p => p.Code?.Value ?? "", StringComparer.Ordinal)],
         })];
+    }
+
+    /// <summary>Adds a card for every built-in aircraft that is on no card yet (#71). Nothing about it is stored.</summary>
+    private static List<Card> WithBuiltInAircraft(List<Card> cards, BoardInput input)
+    {
+        var shown = cards.Where(c => c.Section == Category.Aircraft).SelectMany(c => c.BuiltIns).Select(p => p.Name).ToHashSet();
+        // Numbered before the shown ones are left out, so a card keeps its id when a livery is added or removed.
+        var added = input.Analysis.Aircraft.OwnAircraft
+            .OrderBy(c => c.Name.Value, Names)
+            .Select((c, i) => (Content: c, Id: -1L - i))
+            .Where(a => !shown.Contains(a.Content.Name))
+            .Select(a => new Card(
+                a.Id,
+                Category.Aircraft,
+                CardTab.Aircraft,
+                CardLayout.TitleOrName(a.Content),
+                a.Content.ThumbnailPath,
+                [],
+                null,
+                [],
+                AircraftIndex.ProvidedDesignators(a.Content),
+                CardState.Locked,
+                [PartOf(a.Content, null)]));
+        return [.. cards, .. added];
     }
 
     /// <summary>The real links of Sim-managed packages (official content and Marketplace), one per package and ICAO code.</summary>

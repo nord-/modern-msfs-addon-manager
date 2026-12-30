@@ -854,7 +854,33 @@ public sealed class MainViewModelTests
         vm.Map.Click("LFCS");
 
         Assert.Null(vm.CardDialog);
-        Assert.Equal("LFCS", vm.AirportDialog?.Code.Value);
+        Assert.Equal("LFCS", vm.AirportDialog?.Code);
+    }
+
+    private static Card BuiltInAircraft(long id, string name)
+        => Card(id, name, Category.Aircraft, CardTab.Aircraft, packages: [], state: CardState.Locked,
+            builtIns: [new BuiltInPart(new PackageName(name), name, null)]);
+
+    [Fact]
+    public void A_built_in_aircraft_opens_the_read_only_dialog_and_takes_no_edit()
+    {
+        var vm = Create();
+        Show(Ready(Board(Card(1, "Jet", Category.Aircraft, CardTab.Aircraft), BuiltInAircraft(-1, "Cessna"), BuiltInAircraft(-2, "Cub"))));
+        vm.SelectedMenu = MenuSection.Aircraft;
+        var (jet, cessna, cub) = (vm.Cards[0], vm.Cards[1], vm.Cards[2]);
+
+        Assert.True(cessna.IsMarketplace);
+        Assert.False(cessna.HasSwitch);
+        Assert.False(cessna.IsNotFound);
+        Assert.False(vm.CanDropOnCard(jet, cessna));
+        Assert.False(vm.CanDropOnCard(cessna, jet));
+        Assert.False(vm.CanDropOnCard(cessna, cub));
+        Assert.False(vm.CanDropOnSection(cessna, MenuSection.Other));
+
+        vm.OpenCardCommand.Execute(cessna);
+
+        Assert.Null(vm.CardDialog);
+        Assert.Equal("Cessna", vm.AirportDialog?.Name);
     }
 
     [Fact]

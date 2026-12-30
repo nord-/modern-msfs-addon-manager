@@ -92,12 +92,16 @@ public sealed partial class CardViewModel : ObservableObject
     /// <summary>Names the card for the session, refreshed by <see cref="Update"/>.</summary>
     public CardRef Ref { get; private set; } = null!;
 
+    /// <summary>False for the card of a built-in aircraft, which cannot be dragged or take a drop.</summary>
+    public bool IsStored { get; private set; }
+
     /// <summary>UI Automation falls back to this for the card's name: the code and the title, as the card shows them.</summary>
     public override string ToString() => Code is null ? Name : $"{Code} {Title}";
 
     public void Update(Card card, string? subtitle, bool showGsx)
     {
         Ref = CardRef.Of(card);
+        IsStored = card.IsStored;
         Code = card.TitleCode;
         Name = card.Name;
         Title = TitleOf(Code, card.Name);
@@ -117,7 +121,7 @@ public sealed partial class CardViewModel : ObservableObject
         HasSwitch = CardSwitch.HasSwitchable(card);
         SwitchOn = CardSwitch.IsOn(card);
         HasDuplicates = card.HasDuplicates;
-        IsNotFound = card.Packages.All(p => p.Presence == Presence.NotFound);
+        IsNotFound = card.Packages.Count > 0 && card.Packages.All(p => p.Presence == Presence.NotFound);
         ImagePath = card.ImagePath;
         Tab = card.Tab;
         Section = card.Section;

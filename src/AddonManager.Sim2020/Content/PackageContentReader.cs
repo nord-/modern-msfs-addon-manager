@@ -65,7 +65,7 @@ public sealed class PackageContentReader(AirportNames airportNames) : IPackageCo
             airplanes.Configs,
             airplanes.Folders,
             airplanes.EncryptedFolders,
-            ThumbnailOf(target.Path, files));
+            ThumbnailOf(target.Path, files, target.Source));
     }
 
     /// <summary>False (vanished) when the folder is gone but its parent is there; throws when the parent is gone too, because then the folder is unreachable, not deleted.</summary>
@@ -163,7 +163,7 @@ public sealed class PackageContentReader(AirportNames airportNames) : IPackageCo
         return (airTraffic, configs, folders, encrypted);
     }
 
-    private static string? ThumbnailOf(string packagePath, List<string> files)
+    private static string? ThumbnailOf(string packagePath, List<string> files, PackageSource source)
     {
         var thumbnail = files.FirstOrDefault(f =>
         {
@@ -172,6 +172,16 @@ public sealed class PackageContentReader(AirportNames airportNames) : IPackageCo
                 && parts[0].Equals("ContentInfo", StringComparison.OrdinalIgnoreCase)
                 && parts[2].Equals("Thumbnail.jpg", StringComparison.OrdinalIgnoreCase);
         });
+        // Most of the sim's own aircraft have only the picture of their paint, "texture" being the standard one (#71).
+        if (thumbnail is null && source == PackageSource.SimManaged)
+        {
+            thumbnail = files.Where(f => f.StartsWith(AirplanesPrefix, StringComparison.OrdinalIgnoreCase)
+                    && f.Split('\\') is [_, _, _, var folder, var file]
+                    && folder.StartsWith("texture", StringComparison.OrdinalIgnoreCase)
+                    && file.Equals("thumbnail.jpg", StringComparison.OrdinalIgnoreCase))
+                .MinBy(f => f.Split('\\')[3].Length);
+        }
+
         return thumbnail is null ? null : Path.Combine(PathNormalizer.Normalize(packagePath), thumbnail);
     }
 }

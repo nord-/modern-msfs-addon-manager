@@ -24,8 +24,11 @@ public static class CategoryRules
     /// <summary>True for <c>INSTRUMENTS</c>: shown under Aircraft, but never part of Livery or attachment matching.</summary>
     public static bool IsInstruments(string? contentType) => IsType(contentType, "INSTRUMENTS");
 
+    /// <summary>True for <c>AIRCRAFT</c> only.</summary>
+    public static bool IsAircraft(string? contentType) => IsType(contentType, "AIRCRAFT");
+
     /// <summary>True for <c>AIRCRAFT</c> and <c>LIVERY</c>.</summary>
-    public static bool IsAircraftType(string? contentType) => IsType(contentType, "AIRCRAFT") || IsType(contentType, "LIVERY");
+    public static bool IsAircraftType(string? contentType) => IsAircraft(contentType) || IsType(contentType, "LIVERY");
 
     private static bool IsType(string? contentType, string expected) => string.Equals(contentType?.Trim(), expected, StringComparison.OrdinalIgnoreCase);
 }

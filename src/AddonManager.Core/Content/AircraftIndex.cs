@@ -44,6 +44,15 @@ public sealed class AircraftIndex
     /// <summary>Every built-in Package, without air traffic.</summary>
     public IEnumerable<PackageContent> BuiltIns => builtIns.Values;
 
+    /// <summary>
+    /// The built-in Packages that are an aircraft to fly (#71): not a livery, nor the shared parts of several aircraft, which the sim
+    /// ships as Packages of the same type named "…-common".
+    /// </summary>
+    public IEnumerable<PackageContent> OwnAircraft => builtIns.Values.Where(c =>
+        CategoryRules.IsAircraft(c.Manifest.ContentType)
+        && !c.Name.Value.EndsWith("-common", StringComparison.OrdinalIgnoreCase)
+        && ProvidedContainers(c).Count > 0);
+
     /// <summary>The Sim-managed Package of that name.</summary>
     public PackageContent? BuiltIn(string packageName) => builtIns.GetValueOrDefault(packageName);
 

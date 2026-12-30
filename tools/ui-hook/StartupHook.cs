@@ -82,12 +82,13 @@ internal class StartupHook
                 if (Find(window, drop[0]) is not { } on)
                     return $"error: no {drop[0]}";
                 return $"effects={Raise(on, DragDrop.PreviewDragOverEvent, DragDrop.DragOverEvent, drop[1])} dropped={Raise(on, DragDrop.PreviewDropEvent, DragDrop.DropEvent, drop[1])}";
-            // A card opens by mouse only, so the first card on the wall is opened through the view model.
+            // A card opens by mouse only, so the first card on the wall, or the first whose name holds the text, is opened through the view model.
             case "open-card":
-                if (Find(window, "CardView") is not FrameworkElement card)
+                var cards = (System.Collections.IEnumerable)window.DataContext.GetType().GetProperty("Cards")!.GetValue(window.DataContext)!;
+                if (cards.Cast<object>().FirstOrDefault(c => parts.Length < 2 || c.ToString()!.Contains(parts[1], StringComparison.OrdinalIgnoreCase)) is not { } card)
                     return "error: no card on the page";
                 var open = (ICommand)window.DataContext.GetType().GetProperty("OpenCardCommand")!.GetValue(window.DataContext)!;
-                open.Execute(card.DataContext);
+                open.Execute(card);
                 break;
             // A SimBrief answer from a file, so a run never calls SimBrief.
             case "flight":

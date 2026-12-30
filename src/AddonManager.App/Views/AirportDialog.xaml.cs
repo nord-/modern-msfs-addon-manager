@@ -4,7 +4,7 @@ using AddonManager.App.ViewModels;
 
 namespace AddonManager.App.Views;
 
-/// <summary>The read-only dialog panel of an airport without a card; bound to an <c>AirportDialogViewModel</c>.</summary>
+/// <summary>The read-only dialog panel of an airport without a card or of a built-in aircraft; bound to an <c>AirportDialogViewModel</c>.</summary>
 public partial class AirportDialog : UserControl
 {
     public AirportDialog()

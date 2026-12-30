@@ -42,7 +42,7 @@ public sealed class GsxScenarioTests
     public void Every_profile_only_card_is_on_airports()
     {
         var profilePackages = Wall.Cards.SelectMany(c => c.Packages).Count(p => p.Kind == PackageKind.GsxProfile);
-        var profileOnly = Wall.Cards.Where(c => c.Packages.All(p => p.Kind == PackageKind.GsxProfile)).ToList();
+        var profileOnly = Wall.Cards.Where(c => c.IsStored && c.Packages.All(p => p.Kind == PackageKind.GsxProfile)).ToList();
 
         Assert.Equal(33, profilePackages);
         Assert.NotEmpty(profileOnly);

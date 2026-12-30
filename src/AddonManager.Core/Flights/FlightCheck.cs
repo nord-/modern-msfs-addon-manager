@@ -75,7 +75,11 @@ public sealed record FlightCheck(
             return new AircraftCheck(type, AircraftStatus.Found, 0, on.Id, null);
 
         if (board.BuiltInAircraft.FirstOrDefault(a => a.TypeDesignators.Any(IsType)) is { } builtIn)
-            return new AircraftCheck(type, AircraftStatus.Found, 0, null, builtIn.Part);
+        {
+            // Its own card, or the livery card that shows it; none for a Package without a card of its own.
+            var card = board.Cards.FirstOrDefault(c => c.Section == Category.Aircraft && c.BuiltIns.Any(p => p.Name == builtIn.Part.Name));
+            return new AircraftCheck(type, AircraftStatus.Found, 0, card?.Id, builtIn.Part);
+        }
 
         if (matches.Count == 0)
             return new AircraftCheck(type, AircraftStatus.None, 0, null, null);

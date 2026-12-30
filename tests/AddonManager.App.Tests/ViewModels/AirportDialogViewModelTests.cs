@@ -19,12 +19,25 @@ public sealed class AirportDialogViewModelTests
     {
         var vm = Create();
 
-        Assert.Equal(("LFCS", "Léognan"), (vm.Code.Value, vm.Name));
+        Assert.Equal(("LFCS", "Léognan"), (vm.Code, vm.Name));
         Assert.Equal("Asobo · v1.0.0 · built in", Assert.Single(vm.BuiltIns).Detail);
         Assert.Equal("No GSX profile for LFCS.", Assert.IsType<GsxNoProfileRow>(Assert.Single(vm.Gsx.Rows)).Text);
         Assert.Empty(vm.Rows);
         Assert.False(vm.CanSplit);
         Assert.False(vm.OnlyOneCanBeOn);
+    }
+
+    [Theory]
+    [InlineData("C152", "C152")]
+    [InlineData(null, null)]
+    public void A_built_in_aircraft_shows_its_package_and_no_gsx(string? type, string? code)
+    {
+        var part = new BuiltInPart(new PackageName("asobo-aircraft-c152"), "Cessna 152", null) { Creator = "Asobo", Version = "1.0.0", Path = @"C:\Official\c152" };
+        var vm = new AirportDialogViewModel(Card(-1, "Cessna 152", Core.Content.Category.Aircraft, CardTab.Aircraft, packages: [], designators: type is null ? [] : [type], builtIns: [part]));
+
+        Assert.Equal((code, "Cessna 152"), (vm.Code, vm.Name));
+        Assert.Equal(new BuiltInRow("Cessna 152", "Asobo · v1.0.0 · built in", @"C:\Official\c152"), Assert.Single(vm.BuiltIns));
+        Assert.False(vm.Gsx.IsVisible);
     }
 
     [Fact]

@@ -123,7 +123,7 @@ public sealed class BoardScenarioTests
         var held = board.Cards.SelectMany(c => c.Packages).Select(p => (p.Kind, p.Name)).ToList();
 
         Assert.Equal(held.Count, held.Distinct().Count());
-        Assert.All(board.Cards, c => Assert.NotEmpty(c.Packages));
+        Assert.All(board.Cards, c => Assert.Equal(c.IsStored, c.Packages.Count > 0));
         Assert.All(state.Cards, c => Assert.NotEmpty(state.PackagesOn(c.Id)));
         Assert.Empty(catalog.Keys.Except(held.Where(h => h.Kind == PackageKind.Folder).Select(h => h.Name)));
     }

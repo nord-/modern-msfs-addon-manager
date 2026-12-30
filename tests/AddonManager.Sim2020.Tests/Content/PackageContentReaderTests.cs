@@ -62,6 +62,18 @@ public sealed class PackageContentReaderTests : IDisposable
         Assert.True(File.Exists(c.ThumbnailPath));
     }
 
+    [Theory]
+    [InlineData(PackageSource.SimManaged, @"SimObjects\Airplanes\A\TEXTURE\THUMBNAIL.JPG")]
+    [InlineData(PackageSource.Library, null)]
+    public void A_built_in_aircraft_without_a_content_thumbnail_takes_its_standard_paint(PackageSource source, string? expected)
+    {
+        var pkg = Package("p", (@"SimObjects\Airplanes\A\TEXTURE.01\THUMBNAIL.JPG", [1]), (@"SimObjects\Airplanes\A\TEXTURE\THUMBNAIL.JPG", [1]));
+
+        var c = _reader.Read(Target(pkg) with { Source = source }, _reader.ReadMarker(pkg)!)!;
+
+        Assert.Equal(expected is null ? null : Path.Combine(pkg, expected), c.ThumbnailPath);
+    }
+
     [Fact]
     public void Counts_unreadable_bgls_and_keeps_going()
     {

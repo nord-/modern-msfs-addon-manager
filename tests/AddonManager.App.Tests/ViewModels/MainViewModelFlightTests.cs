@@ -2,6 +2,7 @@ using System.Windows.Media;
 using AddonManager.App.Session;
 using AddonManager.App.ViewModels;
 using AddonManager.Core.Cards;
+using AddonManager.Core.Packages;
 using AddonManager.Infrastructure;
 using AddonManager.Sim2020;
 using static AddonManager.App.Tests.ViewModels.Boards;
@@ -266,6 +267,21 @@ public sealed class MainViewModelFlightTests
         vm.OpenFlightRowCommand.Execute(vm.FlightPanel.Rows[0]);
         Assert.Same(dialog, vm.CardDialog);
         Assert.Null(vm.AirportDialog);
+    }
+
+    [Fact]
+    public async Task The_aircraft_row_of_a_built_in_aircraft_opens_the_read_only_dialog()
+    {
+        var part = new BuiltInPart(new PackageName("asobo-a20n"), "Neo", null);
+        var card = Card(-1, "Neo", Core.Content.Category.Aircraft, CardTab.Aircraft, packages: [], builtIns: [part]);
+        Answer(new(Plan(type: "A20N"), null));
+        var vm = Create(Board(card) with { BuiltInAircraft = [new BuiltInAircraft(part, ["A20N"])] });
+        await vm.GetFlightCommand.ExecuteAsync(null);
+
+        vm.OpenFlightRowCommand.Execute(vm.FlightPanel!.Rows[^1]);
+
+        Assert.Null(vm.CardDialog);
+        Assert.Equal("Neo", vm.AirportDialog?.Name);
     }
 
     [Fact]

@@ -234,7 +234,7 @@ public sealed class CardStatusTests
     }
 
     [Fact]
-    public void Sim_managed_liveries_alone_never_make_a_card()
+    public void Sim_managed_liveries_get_no_card_beside_their_aircraft()
     {
         var w = NewWorld();
         w.SimManaged(Aircraft("Asobo_C152", [("C152", null)], source: PackageSource.SimManaged));
@@ -242,7 +242,7 @@ public sealed class CardStatusTests
 
         var board = Wall(w);
 
-        Assert.Empty(board.Cards);
+        Assert.Equal("Asobo_C152", Assert.Single(Assert.Single(board.Cards).BuiltIns).Name.Value);
     }
 
     // ---- duplicates and banner ----

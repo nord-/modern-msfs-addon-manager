@@ -61,7 +61,7 @@ public partial class CardView : UserControl
     /// <summary>A press that moves past the system drag distance starts a drag instead of a click.</summary>
     private void OnMove(object sender, MouseEventArgs e)
     {
-        if (!pressed || DataContext is not CardViewModel card)
+        if (!pressed || DataContext is not CardViewModel { IsStored: true } card)
             return;
         var moved = e.GetPosition(Frame) - start;
         if (Math.Abs(moved.X) <= SystemParameters.MinimumHorizontalDragDistance && Math.Abs(moved.Y) <= SystemParameters.MinimumVerticalDragDistance)

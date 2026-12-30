@@ -179,6 +179,24 @@ public sealed class FlightCheckTests
         Assert.Equal(AircraftStatus.Found, Check(w, type: "A20N").Aircraft!.Status);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_built_in_aircraft_names_the_card_that_shows_it(bool livery)
+    {
+        var w = NewWorld();
+        w.SimManaged(Plane("asobo-a20n", "A20N"));
+        if (livery)
+            w.Add(Aircraft("red", [("red", "asobo-a20n")]));
+        w.Place();
+        var board = BoardBuilder.Build(w.State, w.Input());
+
+        var check = FlightCheck.Of(board, Plan("ESSA", "EKCH", "A20N"));
+
+        Assert.Equal(Assert.Single(board.Cards).Id, check.Aircraft!.CardId);
+        Assert.Empty(check.CardsToTurnOn);
+    }
+
     [Fact]
     public void A_built_in_livery_is_no_built_in_aircraft()
     {

@@ -67,7 +67,7 @@ Opened by a click on a card. A built-in aircraft (4.2) opens a read-only dialog 
 - ⟳ reads everything on the card again, changed or not. Opening a card reads its changed Packages again in the background, and the dialog follows if anything was new (3.2) [R #47, R 2026-12-28].
 - Column "Tags", to the right of the sections: one row per tag with ×, and a text box with the tags of all cards as suggestions and the button Add [R #50, R 2026-12-28].
 - Section "Packages", one row per Package [R rule 121, R #30]:
-  - a Library Package: its name; "creator · vX"; its path; a Split button when the card has at least two Packages that are not GSX profiles [R 2026-10-28, K ok rule 41];
+  - a Library Package: a switch of its own, on one row when it has copies, which turns only that Package on or off, while the card's switch still sets them all [R 2026-12-30]; its name; "creator · vX"; its path; a Split button when the card has at least two Packages that are not GSX profiles [R 2026-10-28, K ok rule 41];
   - a built-in part: its name; "creator · vX · built in"; the MARKETPLACE pill [K ok]; its path;
   - on a card the user put on a built-in aircraft: the button "Unlink from built-in aircraft" [R #74];
   - a Not found Package: its name and "· Not found"; its path; Remove, which forgets it at once without a question [R rule 50, K ok rule 40];

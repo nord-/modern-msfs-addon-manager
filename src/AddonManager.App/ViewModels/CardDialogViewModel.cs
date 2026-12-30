@@ -44,6 +44,7 @@ public sealed partial class CardDialogViewModel : ObservableObject
         RemoveCommand = new AsyncRelayCommand<PackageRowViewModel>(RemoveAsync, row => row is { CanRemove: true });
         SplitCommand = new AsyncRelayCommand<PackageRowViewModel>(SplitAsync, row => row is { CanSplit: true } && CanSplit);
         UseCopyCommand = new AsyncRelayCommand<PackageRowViewModel>(UseCopyAsync, row => row is { CanUse: true });
+        SwitchPackageCommand = new AsyncRelayCommand<PackageRowViewModel>(SwitchPackageAsync, row => row is { CanSwitch: true });
         UnlinkCommand = new AsyncRelayCommand(() => SendAsync(() => session.UnlinkBuiltInAsync(cardRef)));
         SetImageCommand = new AsyncRelayCommand<string?>(SetImageAsync);
         ChooseImageCommand = new AsyncRelayCommand(ChooseImageAsync);
@@ -81,6 +82,8 @@ public sealed partial class CardDialogViewModel : ObservableObject
     public IAsyncRelayCommand<PackageRowViewModel> SplitCommand { get; }
 
     public IAsyncRelayCommand UnlinkCommand { get; }
+
+    public IAsyncRelayCommand<PackageRowViewModel> SwitchPackageCommand { get; }
 
     public IAsyncRelayCommand<PackageRowViewModel> UseCopyCommand { get; }
 
@@ -136,6 +139,12 @@ public sealed partial class CardDialogViewModel : ObservableObject
 
     private async Task ToggleAsync() => await SendAsync(() => session.SwitchCardAsync(cardRef));
 
+    private async Task SwitchPackageAsync(PackageRowViewModel? row)
+    {
+        if (row is not null)
+            await SendAsync(() => session.SwitchPackageAsync(cardRef, row.Key.Name));
+    }
+
     private async Task RemoveAsync(PackageRowViewModel? row)
     {
         if (row is not null)
@@ -176,7 +185,12 @@ public sealed partial class CardDialogViewModel : ObservableObject
             notice(refused);
         // The board this change published may still be queued; snapping to the card held here makes the switch flicker.
         if (session.Current.Board is not { } latest || !Update(latest))
+        {
+            // New row objects, so a refused Package switch snaps back.
+            for (var i = 0; i < Rows.Count; i++)
+                Rows[i] = Rows[i].Copy();
             Refresh();
+        }
     }
 
     private void Refresh()

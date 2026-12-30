@@ -216,6 +216,15 @@ internal sealed class FakeSession : IAppSession
         return Task.FromResult<string?>(null);
     }
 
+    /// <summary>The Package of each <c>SwitchPackageAsync</c> call.</summary>
+    public List<PackageName> PackagesSwitched { get; } = [];
+
+    public Task<string?> SwitchPackageAsync(CardRef card, PackageName package)
+    {
+        PackagesSwitched.Add(package);
+        return Task.FromResult<string?>(null);
+    }
+
     public Task<string?> SwitchCardAsync(CardRef card)
     {
         Switched.Add(card);

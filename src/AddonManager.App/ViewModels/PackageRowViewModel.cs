@@ -15,6 +15,9 @@ public sealed record BuiltInRow(string DisplayName, string Detail, string? Folde
 /// </summary>
 public sealed class PackageRowViewModel(CardPackage package, PackageCopy? copy)
 {
+    /// <summary>The same row as a new object, so its bindings are read again.</summary>
+    public PackageRowViewModel Copy() => new(package, copy);
+
     private readonly bool inUse = copy is not null && PathNormalizer.AreEqual(copy.Path, package.Path);
 
     public PackageKey Key { get; } = new(package.Kind, package.Name);
@@ -31,6 +34,11 @@ public sealed class PackageRowViewModel(CardPackage package, PackageCopy? copy)
     public string? FolderPath { get; } = package.Presence == Presence.NotFound ? null : copy?.Path ?? package.Path;
 
     public bool InUse => inUse;
+
+    /// <summary>The Package's own switch, on one row when it has several copies.</summary>
+    public bool CanSwitch { get; } = package.CanSwitch && (copy is null || PathNormalizer.AreEqual(copy.Path, package.Path));
+
+    public bool On { get; } = package.On;
 
     /// <summary>Another copy can take over only while the Package is on.</summary>
     public bool CanUse => copy is not null && !inUse && package.On;

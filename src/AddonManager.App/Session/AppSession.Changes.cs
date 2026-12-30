@@ -21,6 +21,11 @@ public sealed partial class AppSession
         return plan.Choices.Count == 0 ? null : links.Applier.SetChoices(latestInput!.Index, plan.Choices);
     }));
 
+    public Task<string?> SwitchPackageAsync(CardRef card, PackageName package) => Task.Run(() => Change(links =>
+        view.Board is { } shown && card.In(shown)?.Packages.FirstOrDefault(p => p.Kind == PackageKind.Folder && p.Name == package && p.CanSwitch) is { } found
+            ? links.Applier.SetChoices(latestInput!.Index, new Dictionary<PackageName, bool> { [package] = !found.On })
+            : null));
+
     public Task<string?> UseCopyAsync(CardRef card, PackageName package, string copyPath) => Task.Run(() => Change(links =>
         view.Board is { } shown && card.In(shown) is not null ? links.Applier.UseCopy(latestInput!.Index, package, copyPath) : null));
 

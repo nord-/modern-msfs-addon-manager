@@ -610,6 +610,8 @@ Rickards beslut:
 - **Manuell parning ska gå** när automatiken inte räcker: dra ett kort till ett inbyggt flygplans kort, och koppla loss i dialogen.
 - **Bilden i `texture`-mappen** används för alla flygplan utan bild i `ContentInfo`, inte bara de inbyggda.
 
+- **En switch per paket i dialogen** (utöver kortets), så att till exempel en ground fix kan stängas av utan att kortet delas. Den sköts upp i plan 5b och föll sedan bort.
+
 Utformning:
 
 - Redan sparade kort flyttas en gång, bara om paketet ligger ensamt på ett kort utan eget namn eller bild. Taggarna följer med.

@@ -34,6 +34,11 @@
                                        CommandParameter="{Binding}"
                                        Visibility="{Binding CanRemove, Converter={StaticResource BoolToVisibility}}" />
                         </StackPanel>
+                        <ui:ToggleSwitch DockPanel.Dock="Left" Margin="0,0,10,0" VerticalAlignment="Top" IsChecked="{Binding On, Mode=OneWay}"
+                                         AutomationProperties.Name="{Binding Title}" Style="{StaticResource CardSwitchStyle}"
+                                         Command="{Binding DataContext.SwitchPackageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                         CommandParameter="{Binding}"
+                                         Visibility="{Binding CanSwitch, Converter={StaticResource BoolToVisibility}}" />
                         <StackPanel>
                             <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
                             <TextBlock Text="{Binding Detail}" Opacity="0.8" TextWrapping="Wrap" Visibility="{Binding Detail, Converter={StaticResource Present}}" />

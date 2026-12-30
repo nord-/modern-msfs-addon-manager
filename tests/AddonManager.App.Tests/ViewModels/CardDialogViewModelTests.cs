@@ -634,6 +634,18 @@ public sealed class CardDialogViewModelTests
     }
 
     [Fact]
+    public async Task A_package_switch_sends_only_that_package()
+    {
+        var session = new FakeSession();
+        var vm = Dialog(session, CardOf(1, "A", With("a"), With("b")));
+
+        await vm.SwitchPackageCommand.ExecuteAsync(vm.Rows[1]);
+
+        Assert.Equal([new PackageName("b")], session.PackagesSwitched);
+        Assert.Empty(session.Switched);
+    }
+
+    [Fact]
     public async Task Image_choices_list_packages_with_thumbnails_and_automatic_clears()
     {
         var session = new FakeSession();

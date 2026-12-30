@@ -99,6 +99,9 @@ public interface IAppSession
     /// </summary>
     Task<string?> SwitchCardAsync(CardRef card);
 
+    /// <summary>One Package's switch in the card dialog: turns it on or off without touching the card's other Packages. Returns the message to show, or <c>null</c>.</summary>
+    Task<string?> SwitchPackageAsync(CardRef card, PackageName package);
+
     /// <summary>Removes a Not found Package (and the card it leaves empty) from the app's data. Returns the message to show, or <c>null</c> on success.</summary>
     Task<string?> RemoveAsync(CardRef card, PackageKey package);
 

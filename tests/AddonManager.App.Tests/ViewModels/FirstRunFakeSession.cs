@@ -109,6 +109,8 @@ internal sealed class FirstRunFakeSession : IAppSession
 
     public Task<string?> UnlinkBuiltInAsync(CardRef card) => Task.FromResult<string?>(null);
 
+    public Task<string?> SwitchPackageAsync(CardRef card, PackageName package) => Task.FromResult<string?>(null);
+
     public Task<string?> SplitAsync(CardRef card, PackageKey package) => Task.FromResult<string?>(null);
 
     public Task<string?> MergeAsync(CardRef dragged, CardRef target) => Task.FromResult<string?>(null);

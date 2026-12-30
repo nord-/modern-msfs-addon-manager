@@ -127,7 +127,7 @@ Read from `UserCfg.opt` (`InstalledPackagesPath`); when that fails, picked by th
 
 - A card is a stored entity; a Package has a reference to its card [R rule 46]. Scenery, Aircraft and Other cards are different kinds; only Scenery cards have ICAO codes [R rule 47].
 - The automatic grouping never changes a card that exists; it only places new Packages [rules 25, 26, simpler].
-- A card's name is computed until the user types one [rules 27, 28, simpler]. Its image is automatic until the user picks one.
+- A card's name is computed until the user types one [rules 27, 28, simpler]. Its image is automatic until the user picks one. The picked image is copied to `images` beside `userdata.db`, so the original may be moved or deleted (a picked image that still lies elsewhere is copied at start-up); a picked image that cannot be loaded gives way to the automatic one [R 2026-12-30].
 - A card's tab is computed from its codes, not stored (2.4) [rule 29, simpler].
 - A card with no Packages left is deleted [K ok, audit 2026-12-08].
 

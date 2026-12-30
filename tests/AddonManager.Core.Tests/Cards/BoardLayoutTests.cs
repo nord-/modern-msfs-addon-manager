@@ -216,7 +216,8 @@ public sealed class BoardLayoutTests
         Assert.Equal(@"C:\b.png", Assert.Single(Wall(w, place: false).Cards).ImagePath);
 
         card.ImagePath = @"D:\mine.png";
-        Assert.Equal(@"D:\mine.png", Assert.Single(BoardBuilder.Build(w.State, w.Input()).Cards).ImagePath);
+        var chosen = Assert.Single(BoardBuilder.Build(w.State, w.Input()).Cards);
+        Assert.Equal((@"D:\mine.png", @"C:\b.png"), (chosen.ImagePath, chosen.AutomaticImagePath));
     }
 
     [Fact]

@@ -622,6 +622,10 @@ Utformning:
 
 Rickards val av tre förslag: B med suddig, tonad bakgrund ("B2"). Kortet är 320×240 i stället för 320×320, så att mindre yta blir tom. Bilden fyller övre delen och texten ligger i en panel längst ned, över en suddig och mörkad kopia av bilden, med en smal toning i överkanten. Panelen växer uppåt när taggarna radbryts (högst tre rader), så alla kort är lika höga. Texten "On"/"Off" vid switcharna är borttagen eftersom den inte säger något utöver själva switchen.
 
+## Egna kortbilder kopieras (2026-12-30)
+
+En bild som användaren väljer till ett kort kopieras till `images` bredvid `userdata.db`, även när den kommer från ett pakets thumbnail. Originalet kan då flyttas eller raderas. Bilder som valdes innan kopieringen fanns kopieras vid uppstart. Biblioteken rörs inte. Går bilden ändå inte att läsa visas den automatiska bilden i stället. Kopior som inget kort längre använder städas inte bort.
+
 ## Komponenter och bedömd svårighet
 
 | Del | Svårighet | Anteckning |

@@ -337,12 +337,35 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
             run = null;
             var state = State;
             var input = latestInput = outcome.ToBoardInput();
-            SaveStep(() => Settlement.Apply(state, Reanalyzed(input), DateTimeOffset.UtcNow));
+            SaveStep(() => KeepImages(state) | Settlement.Apply(state, Reanalyzed(input), DateTimeOffset.UtcNow));
             // The repair error comes from the run's discovery.
             raise = Publish(new SessionView(SessionPhase.Ready, BuildBoard(input), null, repairError));
         }
 
         Raise(raise);
+    }
+
+    /// <summary>
+    /// Copies the chosen images that still lie elsewhere, from before the app kept copies. One that cannot be read keeps its path, and the next
+    /// scan tries again. Returns true when a card changed. Caller holds the lock.
+    /// </summary>
+    private bool KeepImages(UserState state)
+    {
+        var folder = ImagesFolder;
+        var changed = false;
+        foreach (var card in state.Cards.Where(c => c.ImagePath is { } path && !PathNormalizer.IsUnder(path, folder)))
+        {
+            try
+            {
+                card.ImagePath = CardImages.Keep(folder, card.ImagePath!);
+                changed = true;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            {
+            }
+        }
+
+        return changed;
     }
 
     private void Fail(Exception e)

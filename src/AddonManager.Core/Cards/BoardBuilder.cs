@@ -91,6 +91,7 @@ public static class BoardBuilder
             StateOf(cardPackages),
             [])
         {
+            AutomaticImagePath = layout.AutomaticImagePath,
             Gsx = gsxAirports.Count > 0 ? gsxAirports[0].Status : GsxMark.None,
             GsxAirports = gsxAirports,
             Tags = CardTags.Of(record, packages),

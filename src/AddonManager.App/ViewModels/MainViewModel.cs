@@ -544,7 +544,7 @@ public sealed partial class MainViewModel : ObservableObject
                 kept[key] = vm;
             }
 
-            // Every board asks again: a cache hit is cheap, and a file that is gone clears the image.
+            // Every board asks again: a cache hit is cheap, and a file that is gone gives way to the automatic image.
             if (vm.ImagePath is { } path)
                 _ = LoadImageAsync(vm, path);
         }
@@ -567,17 +567,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     private async Task LoadImageAsync(CardViewModel vm, string path)
     {
-        ImageSource? result;
-        try
-        {
-            result = await services.LoadImage(path).ConfigureAwait(false);
-        }
-        catch (Exception)
-        {
-            // A thumbnail that cannot be loaded leaves the card without an image; the next board tries again.
-            result = null;
-        }
-
+        var result = await services.LoadCardImageAsync(path, vm.AutomaticImagePath).ConfigureAwait(false);
         post(() =>
         {
             if (vm.ImagePath == path)

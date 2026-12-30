@@ -59,6 +59,9 @@ public sealed partial class CardViewModel : ObservableObject
     [ObservableProperty]
     private string? imagePath;
 
+    /// <summary>Shown when <see cref="ImagePath"/> cannot be loaded.</summary>
+    public string? AutomaticImagePath { get; private set; }
+
     [ObservableProperty]
     private CardTab tab;
 
@@ -123,6 +126,7 @@ public sealed partial class CardViewModel : ObservableObject
         HasDuplicates = card.HasDuplicates;
         IsNotFound = card.Packages.Count > 0 && card.Packages.All(p => p.Presence == Presence.NotFound);
         ImagePath = card.ImagePath;
+        AutomaticImagePath = card.AutomaticImagePath;
         Tab = card.Tab;
         Section = card.Section;
     }

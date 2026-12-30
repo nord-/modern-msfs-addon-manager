@@ -205,40 +205,25 @@ public sealed partial class CardDialogViewModel
 
     private Task RemoveCodeAsync(AirportCode code) => SendAsync(() => session.RemoveCodeAsync(cardRef, code));
 
-    /// <summary>Loads the card's image again on every board, so a file that is gone shows the placeholder, and rebuilds the image menu
+    /// <summary>Loads the card's image again on every board, so a file that is gone shows the automatic image, and rebuilds the image menu
     /// from the Package thumbnails.</summary>
     private void RefreshImages()
     {
         Tab = card.Tab;
-        _ = LoadImageAsync(card.ImagePath);
+        _ = LoadImageAsync(card.ImagePath, card.AutomaticImagePath);
         ImageChoices = [.. card.Packages.Where(p => p.ThumbnailPath is not null).Select(p => new ImageChoice(p.DisplayName, p.ThumbnailPath!))];
         foreach (var choice in ImageChoices)
             _ = LoadChoiceAsync(choice);
     }
 
-    private async Task LoadImageAsync(string? path)
+    private async Task LoadImageAsync(string? path, string? automaticPath)
     {
-        var result = await TryLoadAsync(path);
+        var result = await services.LoadCardImageAsync(path, automaticPath);
         if (card.ImagePath == path)
             Image = result;
     }
 
-    private async Task LoadChoiceAsync(ImageChoice choice) => choice.Image = await TryLoadAsync(choice.Path);
-
-    private async Task<ImageSource?> TryLoadAsync(string? path)
-    {
-        if (path is null)
-            return null;
-        try
-        {
-            return await services.LoadImage(path);
-        }
-        catch (Exception)
-        {
-            // An image that cannot be loaded shows the placeholder; the next board tries again.
-            return null;
-        }
-    }
+    private async Task LoadChoiceAsync(ImageChoice choice) => choice.Image = await services.TryLoadAsync(choice.Path);
 
     private Task SetImageAsync(string? path) => SendAsync(() => session.SetImageAsync(cardRef, path));
 

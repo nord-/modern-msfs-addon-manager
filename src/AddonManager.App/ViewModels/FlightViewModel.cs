@@ -41,6 +41,9 @@ public sealed partial class FlightRowViewModel : ObservableObject
 
     public string? ImagePath { get; init; }
 
+    /// <summary>Shown when <see cref="ImagePath"/> cannot be loaded.</summary>
+    public string? AutomaticImagePath { get; init; }
+
     [ObservableProperty]
     private ImageSource? image;
 }
@@ -111,6 +114,7 @@ public sealed partial class FlightViewModel : ObservableObject
             FlightGsx.Missing => ("No GSX profile", FlightTone.Missing),
             _ => ((string?)null, FlightTone.Neutral),
         };
+        var card = check.CardId is { } id ? board.Find(id) : null;
         return new FlightRowViewModel
         {
             Code = code.Value,
@@ -124,7 +128,8 @@ public sealed partial class FlightViewModel : ObservableObject
             GsxSearch = check.Gsx == FlightGsx.Missing ? GsxStatus.SearchLink(code) : null,
             Airport = code,
             CardId = check.CardId,
-            ImagePath = check.CardId is { } id ? board.Find(id)?.ImagePath : null,
+            ImagePath = card?.ImagePath,
+            AutomaticImagePath = card?.AutomaticImagePath,
         };
     }
 
@@ -146,6 +151,7 @@ public sealed partial class FlightViewModel : ObservableObject
             StatusTone = tone,
             CardId = check.CardId,
             ImagePath = card?.ImagePath,
+            AutomaticImagePath = card?.AutomaticImagePath,
         };
     }
 }

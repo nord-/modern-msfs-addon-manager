@@ -123,7 +123,7 @@ public interface IAppSession
     /// <summary>Sets the user's name of the card; an empty name brings the computed name back.</summary>
     Task<string?> RenameAsync(CardRef card, string? name);
 
-    /// <summary>Sets the user's image of the card (only the path is stored); <c>null</c> brings the automatic image back.</summary>
+    /// <summary>Sets the user's image of the card (a copy in the app's data folder is kept, so the file may be moved or deleted); <c>null</c> brings the automatic image back.</summary>
     Task<string?> SetImageAsync(CardRef card, string? path);
 
     /// <summary>Adds an ICAO code to a Scenery card. The outcome says whether it was added, invalid or taken (and by which card); it is <c>null</c> when the edit did not run.</summary>

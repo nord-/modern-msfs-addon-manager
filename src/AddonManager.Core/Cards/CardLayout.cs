@@ -12,7 +12,8 @@ internal sealed record CardLayout(
     IReadOnlyList<AirportCode> Codes,
     string? AirportName,
     string Name,
-    string? ImagePath)
+    string? ImagePath,
+    string? AutomaticImagePath)
 {
     /// <summary>The layout of a card; <paramref name="packages"/> must be sorted by name and not empty.</summary>
     public static CardLayout Compute(CardRecord card, IReadOnlyList<PackageSummary> packages, ContentAnalysis analysis)
@@ -43,12 +44,11 @@ internal sealed record CardLayout(
         // A card of a built-in aircraft shows that aircraft's picture when a mod is on it (#74), else a livery's, else the aircraft's.
         var builtIn = section == Category.Aircraft ? sources.Where(p => p.Aircraft?.Kind == AircraftPlaceKind.BuiltIn).ToList() : [];
         var builtInImage = builtIn.Count > 0 ? analysis.Aircraft.BuiltIn(builtIn[0].Aircraft!.Name)?.ThumbnailPath : null;
-        var image = card.ImagePath
-            ?? linked?.ThumbnailPath
+        var automaticImage = linked?.ThumbnailPath
             ?? (builtIn.Any(p => !p.Aircraft!.Extends) ? builtInImage : null)
             ?? sources.FirstOrDefault(p => p.ThumbnailPath is not null)?.ThumbnailPath
             ?? builtInImage;
-        return new CardLayout(section, tab, codes, airportName, name, image);
+        return new CardLayout(section, tab, codes, airportName, name, card.ImagePath ?? automaticImage, automaticImage);
     }
 
     /// <summary>The built-in aircraft the user put the card on, while it is installed.</summary>

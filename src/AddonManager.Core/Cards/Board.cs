@@ -88,6 +88,9 @@ public sealed record Card(
     /// <summary>The code shown before the title: "(several)" for several ICAO codes, else <see cref="SortCode"/>.</summary>
     public string? TitleCode => Several ? "(several)" : SortCode;
 
+    /// <summary>The image without the user's choice; shown when the chosen one cannot be loaded.</summary>
+    public string? AutomaticImagePath { get; init; }
+
     /// <summary>The built-in aircraft the user put the card on (#74); also one of <see cref="BuiltIns"/>.</summary>
     public BuiltInPart? LinkedBuiltIn { get; init; }
 

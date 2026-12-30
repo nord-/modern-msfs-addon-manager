@@ -98,12 +98,14 @@
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding Kind}" Value="MarketplaceReplaced">
                                             <Setter TargetName="Pill" Property="Background" Value="{StaticResource StatusAmberBrush}" />
+                                            <Setter TargetName="Pill" Property="TextElement.Foreground" Value="{StaticResource PillOnAmberTextBrush}" />
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding Kind}" Value="Installed">
                                             <Setter TargetName="Pill" Property="Background" Value="{StaticResource StatusGreenBrush}" />
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding Kind}" Value="TwoProfiles">
                                             <Setter TargetName="Pill" Property="Background" Value="{StaticResource StatusAmberBrush}" />
+                                            <Setter TargetName="Pill" Property="TextElement.Foreground" Value="{StaticResource PillOnAmberTextBrush}" />
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding Kind}" Value="Missing">
                                             <Setter TargetName="Pill" Property="Background" Value="{StaticResource StatusRedBrush}" />

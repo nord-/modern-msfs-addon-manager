@@ -15,7 +15,8 @@
     <SolidColorBrush x:Key="StatusAmberBrush" Color="#FFB000" />
     <SolidColorBrush x:Key="StatusRedBrush" Color="#E5484D" />
     <SolidColorBrush x:Key="SourceBlueBrush" Color="#3B82F6" />
-    <SolidColorBrush x:Key="PillTextBrush" Color="#111111" />
+    <SolidColorBrush x:Key="PillTextBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="PillOnAmberTextBrush" Color="#333333" />
     <SolidColorBrush x:Key="TagBrush" Color="#3F3F3F" />
     <SolidColorBrush x:Key="TagTextBrush" Color="#DDDDDD" />
 
@@ -60,7 +61,8 @@
 
     <Style x:Key="PillStyle" TargetType="Border">
         <Setter Property="CornerRadius" Value="{StaticResource ItemCornerRadius}" />
-        <Setter Property="Padding" Value="8,1" />
+        <!-- The font keeps room for descenders, so capitals need less above and more below to sit in the middle. -->
+        <Setter Property="Padding" Value="8,0.5,8,1.5" />
         <Setter Property="TextElement.Foreground" Value="{StaticResource PillTextBrush}" />
         <Setter Property="TextElement.FontSize" Value="11" />
         <Setter Property="TextElement.FontWeight" Value="SemiBold" />

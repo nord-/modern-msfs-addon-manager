@@ -15,6 +15,8 @@ public static class BglFile
     public const uint AirportSectionType = 0x03;
     public const ushort AirportRecordId = 0x0056;
     public const ushort NameRecordId = 0x0019;
+    public const ushort DeleteAirportRecordId = 0x0033;
+    public const ushort RunwayRecordId = 0x00CE;
 
     private const uint Magic = 0x19920201;
     private const int HeaderSize = 0x38;

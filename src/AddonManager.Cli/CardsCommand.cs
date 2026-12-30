@@ -90,9 +90,11 @@ internal static class CardsCommand
             if (card.Gsx != GsxMark.None)
                 line += $"  GSX {MarkText(card.Gsx)}";
             if (card.BuiltIns.Count > 0)
-                line += "  Built-in";
+                line += card.ReplacesBuiltIn ? "  Built-in (replaced)" : "  Built-in";
             if (card.HasDuplicates)
                 line += "  ! Duplicates";
+            foreach (var conflict in card.Conflicts)
+                line += $"  ! Conflict at {conflict.Code}: {string.Join(", ", conflict.Packages)}";
             foreach (var p in card.Packages.Where(p => p.Presence == Presence.NotFound))
                 line += $"  ! Not found: {p.Name}";
             o.WriteLine(line);

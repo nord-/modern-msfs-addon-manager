@@ -12,7 +12,7 @@ namespace AddonManager.Sim2020.Content;
 public sealed class PackageContentReader(AirportNames airportNames) : IPackageContentReader
 {
     // Raise when Read takes something else from an unchanged Package.
-    private const int Version = 1;
+    private const int Version = 2;
 
     private const string ManifestFile = "manifest.json";
     private const string LayoutFile = "layout.json";

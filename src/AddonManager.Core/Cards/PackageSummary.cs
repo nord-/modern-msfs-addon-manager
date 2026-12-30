@@ -45,6 +45,9 @@ public sealed record PackageSummary(
     /// <summary>The manifest's creator; null for a Package whose content is not read.</summary>
     public string? Creator { get; init; }
 
+    /// <summary>The ICAO codes of the airports it replaces (<see cref="AirportRecord.Replaces"/>); empty for a Package whose content is not read.</summary>
+    public IReadOnlyList<AirportCode> Replaces { get; init; } = [];
+
     /// <summary>The scenery a GSX profile says it is made for; null for other Packages.</summary>
     public string? Scenario { get; init; }
 

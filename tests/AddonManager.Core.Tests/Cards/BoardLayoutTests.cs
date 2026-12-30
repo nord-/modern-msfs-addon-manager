@@ -31,6 +31,53 @@ public sealed class BoardLayoutTests
 
     private static string[] Names(IEnumerable<Card> cards) => [.. cards.Select(c => c.Name)];
 
+    // ---- replaced airports ----
+
+    private static PackageContent Replacing(string name) => Scenery(name, fullRecords: [World.At("ESSA") with { Replaces = true }]);
+
+    [Fact]
+    public void Two_add_ons_that_replace_an_airport_conflict_only_while_both_are_on_also_on_different_cards()
+    {
+        var w = NewWorld();
+        w.Marketplace("ESSA");
+        w.Add(Replacing("a-essa"));
+        w.Add(Replacing("b-essa"));
+        w.AddOn("lights-essa", "ESSA");
+        w.Group(Category.Scenery, "a-essa", "lights-essa").Codes.Add(Code("ESSA"));
+        w.Group(Category.Scenery, "b-essa");
+        w.Linked("a-essa");
+        w.Linked("lights-essa");
+
+        var one = Wall(w, place: false);
+        Assert.True(CardOf(one, "a-essa").ReplacesBuiltIn);
+        Assert.All(one.Cards, c => Assert.Empty(c.Conflicts));
+
+        w.Linked("b-essa");
+        var both = Wall(w, place: false);
+        Assert.All(["a-essa", "b-essa"], name =>
+        {
+            var conflict = Assert.Single(CardOf(both, name).Conflicts);
+            Assert.Equal(Code("ESSA"), conflict.Code);
+            Assert.Equal(["a-essa", "b-essa"], conflict.Packages);
+        });
+    }
+
+    [Fact]
+    public void An_add_on_that_only_adds_to_a_built_in_airport_neither_replaces_nor_conflicts()
+    {
+        var w = NewWorld();
+        w.Marketplace("ESSA");
+        w.AddOn("lights-essa", "ESSA");
+        w.AddOn("trees-essa", "ESSA");
+        w.Linked("lights-essa");
+        w.Linked("trees-essa");
+
+        var card = CardOf(Wall(w), "lights-essa");
+        Assert.NotEmpty(card.BuiltIns);
+        Assert.False(card.ReplacesBuiltIn);
+        Assert.Empty(card.Conflicts);
+    }
+
     // ---- section, visibility ----
 
     [Fact]

@@ -21,6 +21,19 @@ public class BglContentReaderTests
         return record;
     }
 
+    [Theory]
+    [InlineData(true, 0x0033, 0x00CE)]
+    [InlineData(false, 0x0033)]
+    [InlineData(false, 0x00CE)]
+    [InlineData(false)]
+    public void An_airport_is_replaced_by_a_record_that_deletes_it_and_has_runways(bool replaces, params int[] children)
+    {
+        byte[] record = [.. BglBuilder.Airport("EHAM", "Schiphol", 52.3086, 4.7639, 0x44), .. children.SelectMany(id => BglBuilder.Record((ushort)id, new byte[6]))];
+        BitConverter.GetBytes((uint)record.Length).CopyTo(record, 2);
+
+        Assert.Equal(replaces, Assert.Single(ReadAirports(record).Airports).Replaces);
+    }
+
     [Fact]
     public void Reads_eham_from_its_real_shape()
     {

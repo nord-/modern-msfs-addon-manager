@@ -243,6 +243,17 @@ public sealed class PackageContentReaderTests : IDisposable
         Assert.Equal(before, Snapshot(library));
     }
 
+    [Theory]
+    [InlineData("0", "1", false)]
+    [InlineData("1", "0", false)]
+    [InlineData("1", "1", true)]
+    [InlineData("", "1", false)]
+    public void An_aircraft_with_a_variant_to_fly_is_no_air_traffic(string first, string second, bool expected)
+    {
+        var pkg = Package("p", (@"SimObjects\Airplanes\A\aircraft.cfg", Cfg($"[FLTSIM.0]\r\n{(first.Length > 0 ? "isAirTraffic = " + first : "")} ; x\r\n[FLTSIM.1]\r\nisAirTraffic = {second}")));
+        Assert.Equal(expected, Read(pkg).IsAirTraffic);
+    }
+
     [Fact]
     public void The_package_reader_passes_the_type_designator_on()
     {

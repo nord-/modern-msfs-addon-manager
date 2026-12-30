@@ -6,10 +6,10 @@ namespace AddonManager.App.Tests.Thumbnails;
 
 public class ThumbnailCacheTests
 {
-    private static string WriteJpeg(TempFolder temp, string name = "Thumbnail.jpg")
+    private static string WriteJpeg(TempFolder temp, string name = "Thumbnail.jpg", int width = 64, int height = 64)
     {
-        var pixels = new byte[64 * 64 * 3];
-        var source = BitmapSource.Create(64, 64, 96, 96, PixelFormats.Rgb24, null, pixels, 64 * 3);
+        var pixels = new byte[width * height * 3];
+        var source = BitmapSource.Create(width, height, 96, 96, PixelFormats.Rgb24, null, pixels, width * 3);
         var encoder = new JpegBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(source));
         var path = Path.Combine(temp.Root, name);
@@ -26,6 +26,21 @@ public class ThumbnailCacheTests
 
         Assert.NotNull(image);
         Assert.True(image!.IsFrozen);
+    }
+
+    [Theory]
+    [InlineData(3560, 802, 1509, 340)] // a panorama is cropped at the sides
+    [InlineData(1920, 1080, 640, 360)]
+    [InlineData(1000, 2000, 640, 1280)]
+    [InlineData(412, 170, 412, 170)] // never enlarged
+    [InlineData(2000, 300, 2000, 300)]
+    public async Task A_large_image_is_decoded_to_cover_the_card(int width, int height, int decodedWidth, int decodedHeight)
+    {
+        using var temp = new TempFolder();
+        var image = Assert.IsAssignableFrom<BitmapSource>(await new ThumbnailCache().LoadAsync(WriteJpeg(temp, width: width, height: height)));
+
+        Assert.InRange(image.PixelWidth, decodedWidth - 1, decodedWidth + 1);
+        Assert.InRange(image.PixelHeight, decodedHeight - 1, decodedHeight + 1);
     }
 
     [Fact]

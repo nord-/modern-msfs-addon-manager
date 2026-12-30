@@ -882,7 +882,7 @@ public sealed class AppSessionTests : SessionHarness
     private static readonly Dictionary<string, Func<AppSession, CardRef, Task<string?>>> EditCalls = new()
     {
         ["Rename"] = (session, card) => session.RenameAsync(card, "Home"),
-        ["SetImage"] = (session, card) => session.SetImageAsync(card, @"C:\Images\home.png"),
+        ["SetImage"] = (session, card) => session.SetImageAsync(card, typeof(AppSession).Assembly.Location), // any file that exists
         ["AddCode"] = async (session, card) => (await session.AddCodeAsync(card, "EHGG")).Message,
         ["RemoveCode"] = (session, card) => session.RemoveCodeAsync(card, Code("EHAM")),
         ["Split"] = (session, card) => session.SplitAsync(card, Pkg("ehrd-x")),
@@ -1083,13 +1083,59 @@ public sealed class AppSessionTests : SessionHarness
     }
 
     [Fact]
-    public async Task SetImage_and_RemoveCode_reach_the_editor()
+    public async Task SetImage_keeps_a_copy_and_a_file_that_cannot_be_read_changes_nothing()
     {
         var session = await AirportsStartedAsync();
         var card = CardRef.Of(CardOf(session.Current, "eham-x"));
+        var file = Path.Combine(machine.Root, "home.png");
+        File.WriteAllBytes(file, [1, 2, 3]);
 
-        Assert.Null(await Bounded(session.SetImageAsync(card, @"C:\Images\home.png")));
-        Assert.Equal(@"C:\Images\home.png", CardOf(session.Current, "eham-x").ImagePath);
+        Assert.Null(await Bounded(session.SetImageAsync(card, file)));
+        File.Delete(file);
+
+        var copy = CardOf(session.Current, "eham-x").ImagePath!;
+        Assert.Equal(Path.Combine(Path.GetDirectoryName(machine.DatabaseFile)!, "images"), Path.GetDirectoryName(copy));
+        Assert.Equal([1, 2, 3], File.ReadAllBytes(copy));
+
+        Assert.NotNull(await Bounded(session.SetImageAsync(card, file)));
+        Assert.Equal(copy, CardOf(session.Current, "eham-x").ImagePath);
+
+        Assert.Null(await Bounded(session.SetImageAsync(card, null)));
+        Assert.Null(CardOf(session.Current, "eham-x").ImagePath);
+    }
+
+    [Fact]
+    public async Task Startup_copies_an_image_chosen_before_copies_were_kept_and_leaves_one_that_is_gone()
+    {
+        var first = await AirportsStartedAsync();
+        var file = Path.Combine(machine.Root, "home.png");
+        var gone = Path.Combine(machine.Root, "gone.png");
+        File.WriteAllBytes(file, [1, 2, 3]);
+        first.Dispose();
+        using (var database = UserDataDatabase.Open(machine.DatabaseFile, UserDataAccess.Full))
+        {
+            var store = new SqliteUserStateStore(database);
+            var state = store.Load();
+            state.CardOf(Pkg("eham-x"))!.ImagePath = file;
+            state.CardOf(Pkg("ehrd-x"))!.ImagePath = gone;
+            store.Save(state);
+        }
+
+        var session = NewSession();
+        await Bounded(session.StartAsync());
+        File.Delete(file);
+
+        var copy = CardOf(session.Current, "eham-x").ImagePath!;
+        Assert.Equal([1, 2, 3], File.ReadAllBytes(copy));
+        Assert.Contains(Reload().Cards, c => c.ImagePath == copy);
+        Assert.Equal(gone, CardOf(session.Current, "ehrd-x").ImagePath);
+    }
+
+    [Fact]
+    public async Task RemoveCode_reaches_the_editor()
+    {
+        var session = await AirportsStartedAsync();
+        var card = CardRef.Of(CardOf(session.Current, "eham-x"));
 
         Assert.Null(await Bounded(session.RemoveCodeAsync(card, Code("EHAM"))));
         Assert.Empty(CardOf(session.Current, "eham-x").Codes);

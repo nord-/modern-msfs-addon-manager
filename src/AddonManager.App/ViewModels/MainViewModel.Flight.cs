@@ -137,16 +137,7 @@ public sealed partial class MainViewModel
 
     private async Task LoadFlightImageAsync(FlightRowViewModel row, string path)
     {
-        ImageSource? result;
-        try
-        {
-            result = await services.LoadImage(path).ConfigureAwait(false);
-        }
-        catch (Exception)
-        {
-            result = null;
-        }
-
+        var result = await services.LoadCardImageAsync(path, row.AutomaticImagePath).ConfigureAwait(false);
         post(() => row.Image = result);
     }
 }

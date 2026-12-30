@@ -74,7 +74,10 @@ public sealed partial class AppSession
         => Task.Run(() => Edit([card], (links, _, ids) => links.Editor.Rename(State, ids[0], name)));
 
     public Task<string?> SetImageAsync(CardRef card, string? path)
-        => Task.Run(() => Edit([card], (links, _, ids) => links.Editor.SetImage(State, ids[0], path)));
+        => Task.Run(() => Edit([card], (links, _, ids) => links.Editor.SetImage(State, ids[0], path is null ? null : CardImages.Keep(ImagesFolder, path))));
+
+    /// <summary>Beside the database file, so --data-dir covers it.</summary>
+    private string ImagesFolder => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(DatabaseFile))!, "images");
 
     public Task<(CodeOutcome? Outcome, string? Message)> AddCodeAsync(CardRef card, string text)
         => Task.Run(() => Edit([card], (links, board, ids) => links.Editor.AddCode(State, board, ids[0], text)));

@@ -565,6 +565,68 @@ public sealed class BoardLayoutTests
         Assert.Equal(["a-red", "b-blue"], CardSwitch.All(card, true).Choices.Keys.Select(n => n.Value).Order());
     }
 
+    private static PackageContent BuiltIn(string name, string container, string type = "AIRCRAFT", string? baseContainer = null)
+        => Aircraft(name, airplaneFolders: [container]) with
+        {
+            Manifest = new Manifest(name + " title", "Asobo Studio", type, "1.2.3", []),
+            AircraftConfigs = [new AircraftConfig(container, baseContainer, "C152")],
+        };
+
+    [Fact]
+    public void A_built_in_aircraft_gets_a_card_that_is_not_stored()
+    {
+        var w = NewWorld();
+        w.SimManaged(BuiltIn("asobo-aircraft-c152", "Asobo_C152") with { ThumbnailPath = @"C:\t.jpg" });
+
+        var card = Assert.Single(Wall(w).Cards);
+
+        Assert.Equal((Category.Aircraft, "asobo-aircraft-c152 title", "C152", @"C:\t.jpg"), (card.Section, card.Name, card.TitleCode, card.ImagePath));
+        Assert.Equal(new CardCredit("Asobo Studio", "1.2.3"), CardCredit.Of(card));
+        Assert.Equal(@"C:\Sim\Official\asobo-aircraft-c152", Assert.Single(card.BuiltIns).Path);
+        Assert.False(card.IsStored);
+        Assert.False(CardSwitch.HasSwitchable(card));
+        Assert.False(CardSwitch.Changes(card, true) || CardSwitch.Changes(card, false));
+        Assert.Empty(w.State.Cards);
+    }
+
+    [Fact]
+    public void Built_in_liveries_shared_parts_and_other_types_get_no_card()
+    {
+        var w = NewWorld();
+        w.SimManaged(BuiltIn("asobo-aircraft-c152-livery-01", "Asobo_C152_01", baseContainer: "Asobo_C152"));
+        w.SimManaged(BuiltIn("asobo-aircraft-pitts-sam", "Asobo_Pitts_Sam", type: "LIVERY"));
+        w.SimManaged(BuiltIn("asobo-aircraft-gliders-common", "Asobo_Gliders_Common"));
+        w.SimManaged(BuiltIn("asobo-aircraft-generic-privatejet", "Asobo_Generic", type: "CORE"));
+        w.SimManaged(BuiltIn("asobo-traffic", "Traffic") with { IsAirTraffic = true });
+
+        Assert.Empty(Wall(w).Cards);
+    }
+
+    [Fact]
+    public void A_built_in_aircraft_without_a_readable_cfg_gets_a_card()
+    {
+        var w = NewWorld();
+        w.SimManaged(BuiltIn("asobo-aircraft-sr22", "Asobo_SR22") with { AircraftConfigs = [] });
+
+        Assert.Null(Assert.Single(Wall(w).Cards).TitleCode);
+    }
+
+    [Fact]
+    public void A_livery_card_replaces_the_built_in_card_and_the_other_ids_stay()
+    {
+        var w = NewWorld();
+        w.SimManaged(BuiltIn("asobo-aircraft-c152", "Asobo_C152"));
+        w.SimManaged(BuiltIn("asobo-aircraft-dv20", "Asobo_DV20"));
+        var before = Wall(w).Cards.Single(c => c.BuiltIns[0].Name.Value == "asobo-aircraft-dv20").Id;
+        w.Add(Aircraft("a-red", [("C152_Red", "Asobo_C152")]));
+
+        var cards = Wall(w).Cards;
+
+        Assert.Equal(2, cards.Count);
+        Assert.True(cards.Single(c => c.BuiltIns[0].Name.Value == "asobo-aircraft-c152").IsStored);
+        Assert.Equal(before, cards.Single(c => !c.IsStored).Id);
+    }
+
     [Fact]
     public void An_add_on_aircraft_names_the_card_it_shares_with_a_built_in_livery()
     {

@@ -75,7 +75,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private CardDialogViewModel? cardDialog;
 
-    /// <summary>The open dialog of a Marketplace airport without a card, or <c>null</c>.</summary>
+    /// <summary>The open read-only dialog of a Marketplace airport without a card or of a built-in aircraft, or <c>null</c>.</summary>
     [ObservableProperty]
     private AirportDialogViewModel? airportDialog;
 
@@ -152,8 +152,15 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>The card's dialog: read-only for a card that is not stored.</summary>
     private void Open(CardRef card, Board board)
     {
+        if (card.In(board) is { IsStored: false } builtIn)
+        {
+            AirportDialog = new AirportDialogViewModel(builtIn);
+            return;
+        }
+
         CardDialog = new CardDialogViewModel(session, board, card, services, ShowNotice, ClearNotice);
         _ = CardDialog.RefreshOpenedAsync();
     }
@@ -288,13 +295,13 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void UpdateBanner() => BannerLines = notice is null ? sessionLines : [.. sessionLines, notice];
 
-    /// <summary>A card takes a drop of any other card; the wall shows only one section, so both are in it.</summary>
+    /// <summary>A stored card takes a drop of any other stored card; the wall shows only one section, so both are in it.</summary>
     public bool CanDropOnCard(CardViewModel dragged, CardViewModel target)
-        => dragged.Ref.Id != target.Ref.Id;
+        => dragged.IsStored && target.IsStored && dragged.Ref.Id != target.Ref.Id;
 
     /// <summary>Scenery, Aircraft and Other take a drop of a stored card from another section; Settings never does.</summary>
     public bool CanDropOnSection(CardViewModel dragged, MenuSection section)
-        => CategoryOf(section) is { } category && category != dragged.Section;
+        => dragged.IsStored && CategoryOf(section) is { } category && category != dragged.Section;
 
     /// <summary>Merges the dragged card into the target after a confirmation.</summary>
     public Task DropOnCardAsync(CardViewModel dragged, CardViewModel target)

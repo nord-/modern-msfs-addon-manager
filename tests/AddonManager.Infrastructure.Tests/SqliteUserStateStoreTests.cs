@@ -96,6 +96,7 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         card.RemoveTag("scenery", fromFolder: true);
         state.Cards.Add(card);
         state.Cards.Add(Card(5, Category.Aircraft));
+        state.Cards[^1].BuiltIn = "asobo-aircraft-c152";
         state.Packages[new("Acme")] = new PackageState { CardId = 4, Memo = Memo() };
         state.Packages[new("Off")] = new PackageState();
         state.Profiles[new("LPMA-x.ini")] = new PackageState { CardId = 5, Memo = Memo() };
@@ -120,6 +121,7 @@ public sealed class SqliteUserStateStoreTests : IDisposable
         Assert.Equal(4, p.CardId);
         Assert.True(Memo().SameAs(p.Memo));
         Assert.Equal(Category.Aircraft, loaded.FindCard(5)!.Section);
+        Assert.Equal("asobo-aircraft-c152", loaded.FindCard(5)!.BuiltIn);
         var profile = loaded.Profiles[new("lpma-x.ini")];
         Assert.Equal(5, profile.CardId);
         Assert.True(Memo().SameAs(profile.Memo));

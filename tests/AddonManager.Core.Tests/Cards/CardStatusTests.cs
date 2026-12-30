@@ -190,7 +190,7 @@ public sealed class CardStatusTests
     }
 
     [Fact]
-    public void A_built_in_aircraft_part_attaches_only_to_aircraft_cards_with_its_liveries()
+    public void A_built_in_aircraft_part_attaches_only_to_aircraft_cards_with_its_liveries_or_mods()
     {
         var w = NewWorld();
         w.SimManaged(Aircraft("Asobo_C152", [("C152", null)], source: PackageSource.SimManaged));
@@ -204,7 +204,7 @@ public sealed class CardStatusTests
         var board = Wall(w);
 
         Assert.Equal([Name("Asobo_C152")], CardOf(board, "c152-livery").BuiltIns.Select(b => b.Name));
-        Assert.Empty(CardOf(board, "c152-mod").BuiltIns);
+        Assert.Equal([Name("Asobo_C152")], CardOf(board, "c152-mod").BuiltIns.Select(b => b.Name));
         Assert.Empty(CardOf(board, "c152-other").BuiltIns);
     }
 

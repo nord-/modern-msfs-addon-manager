@@ -67,5 +67,7 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
+        <ui:Button Content="Unlink from built-in aircraft" HorizontalAlignment="Left" Command="{Binding UnlinkCommand}"
+                   Visibility="{Binding CanUnlink, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
     </StackPanel>
 </UserControl>

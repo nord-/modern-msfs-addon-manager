@@ -53,6 +53,16 @@ public sealed class SimMachine : IDisposable
         return path;
     }
 
+    /// <summary>Creates an aircraft that comes with the sim, with one Container.</summary>
+    public void AddBuiltInAircraft(string name, string container)
+    {
+        var path = Path.Combine(PackagesRoot, "Official", "Steam", name);
+        var folder = Directory.CreateDirectory(Path.Combine(path, "SimObjects", "Airplanes", container)).FullName;
+        File.WriteAllText(Path.Combine(folder, "aircraft.cfg"), "[GENERAL]");
+        File.WriteAllText(Path.Combine(path, "manifest.json"), $$"""{"title":"{{name}}","content_type":"AIRCRAFT","package_version":"1.0.0"}""");
+        File.WriteAllText(Path.Combine(path, "layout.json"), $$"""{"content":[{"path":"SimObjects/Airplanes/{{container}}/aircraft.cfg","size":9,"date":0}]}""");
+    }
+
     /// <summary>Links a Package of a Library in Community, under its own name or under <paramref name="linkName"/> (as another tool would).</summary>
     public void Link(string name, string library = "Lib", string? linkName = null)
     {

@@ -94,7 +94,17 @@ public sealed partial class AppSession
         => Task.Run(() => Edit([card], (links, _, ids) => links.Editor.Split(State, ids[0], package)).Message);
 
     public Task<string?> MergeAsync(CardRef dragged, CardRef target)
-        => Task.Run(() => Edit([dragged, target], (links, board, ids) => links.Editor.Merge(State, ids[0], ids[1])));
+        => Task.Run(() => Edit([dragged], (links, board, ids) =>
+        {
+            // The card of a built-in aircraft is not stored: the dragged card is put on that aircraft instead.
+            if (target.In(board) is { IsStored: false } builtIn)
+                links.Editor.LinkBuiltIn(State, ids[0], builtIn.BuiltIns[0].Name.Value);
+            else
+                links.Editor.Merge(State, ids[0], StoredId(target, board));
+        }));
+
+    public Task<string?> UnlinkBuiltInAsync(CardRef card)
+        => Task.Run(() => Edit([card], (links, _, ids) => links.Editor.UnlinkBuiltIn(State, ids[0])));
 
     public Task<string?> MoveToSectionAsync(CardRef card, Category section)
         => Task.Run(() => Edit([card], (links, _, ids) => links.Editor.MoveToSection(State, Reanalyzed(latestInput!), ids[0], section)));
@@ -161,10 +171,12 @@ public sealed partial class AppSession
             if (view.Board is not { } shown)
                 throw new CardGoneException();
 
-            // A card the shown board lists but the state no longer has is as gone as one the board does not list.
-            var ids = cards.Select(c => c.In(shown)?.Id is { } id && State.FindCard(id) is not null ? id : throw new CardGoneException()).ToArray();
-            return (edit(links, shown, ids), (ApplyResult?)null);
+            return (edit(links, shown, [.. cards.Select(c => StoredId(c, shown))]), (ApplyResult?)null);
         }, CardGoneText);
+
+    /// <summary>A card the shown board lists but the state no longer has is as gone as one the board does not list.</summary>
+    private long StoredId(CardRef card, Board shown)
+        => card.In(shown)?.Id is { } id && State.FindCard(id) is not null ? id : throw new CardGoneException();
 
     private string? Edit(IReadOnlyList<CardRef> cards, Action<AppLinks, Board, long[]> edit)
         => Edit(cards, (links, board, ids) =>

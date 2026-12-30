@@ -29,6 +29,8 @@ public static class Settlement
         }
 
         var summaries = PackageCatalog.Build(state, input);
+        // Read before Remember overwrites it.
+        var before = state.Packages.ToDictionary(p => p.Key, p => p.Value.Memo?.Aircraft);
         var changed = PackageCatalog.Remember(state, summaries, input);
         changed |= Forget(state, input, summaries);
 
@@ -39,6 +41,38 @@ public static class Settlement
         var profiles = ProfileCatalog.Build(state, input);
         changed |= ForgetProfiles(state, input, profiles);
         changed |= CardPlacer.Place(state, summaries, candidates, now, profiles);
+        changed |= Regroup(state, summaries, before);
+        return changed;
+    }
+
+    /// <summary>
+    /// Moves a Package whose aircraft has changed since it was last seen to the card of that aircraft, when it sits alone on a card without
+    /// a name, image or built-in aircraft of the user's. Once only: the memo then holds the new place, so a card the user splits off stays.
+    /// </summary>
+    private static bool Regroup(UserState state, IReadOnlyDictionary<PackageName, PackageSummary> summaries, IReadOnlyDictionary<PackageName, AircraftPlace?> before)
+    {
+        var changed = false;
+        foreach (var summary in summaries.Values.OrderBy(s => s.Name.Value, StringComparer.OrdinalIgnoreCase))
+        {
+            var key = PackageKey.Folder(summary.Name);
+            // The aircraft itself never moves to its livery: only a livery, added files or a mod of a built-in one.
+            if (summary.Aircraft is not { } place || place is { Kind: AircraftPlaceKind.Container, Extends: false } || !before.TryGetValue(summary.Name, out var was) || place.SameAs(was)
+                || state.CardOf(key) is not { Section: Category.Aircraft, Name: null, ImagePath: null, BuiltIn: null } card
+                || state.PackagesOn(card.Id).Count() > 1)
+            {
+                continue;
+            }
+
+            if (CardPlacer.AircraftCard(state, summaries, place, except: card.Id) is not { } target)
+            {
+                continue;
+            }
+
+            // Tags go along, so they are no reason to leave a card behind.
+            CardEditor.MoveOnto(state, card, target);
+            changed = true;
+        }
+
         return changed;
     }
 

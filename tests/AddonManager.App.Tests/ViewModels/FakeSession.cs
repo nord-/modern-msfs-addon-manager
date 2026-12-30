@@ -321,6 +321,8 @@ internal sealed class FakeSession : IAppSession
         return Task.FromResult(RemoveTagMessage);
     }
 
+    public Task<string?> UnlinkBuiltInAsync(CardRef card) => Task.FromResult<string?>(null);
+
     /// <summary>The card and Package of each <c>SplitAsync</c> call.</summary>
     public List<(CardRef Card, PackageKey Package)> Splits { get; } = [];
 

@@ -44,6 +44,7 @@ public sealed partial class CardDialogViewModel : ObservableObject
         RemoveCommand = new AsyncRelayCommand<PackageRowViewModel>(RemoveAsync, row => row is { CanRemove: true });
         SplitCommand = new AsyncRelayCommand<PackageRowViewModel>(SplitAsync, row => row is { CanSplit: true } && CanSplit);
         UseCopyCommand = new AsyncRelayCommand<PackageRowViewModel>(UseCopyAsync, row => row is { CanUse: true });
+        UnlinkCommand = new AsyncRelayCommand(() => SendAsync(() => session.UnlinkBuiltInAsync(cardRef)));
         SetImageCommand = new AsyncRelayCommand<string?>(SetImageAsync);
         ChooseImageCommand = new AsyncRelayCommand(ChooseImageAsync);
         AddCodeCommand = new AsyncRelayCommand(AddSelectedOrTypedAsync);
@@ -78,6 +79,8 @@ public sealed partial class CardDialogViewModel : ObservableObject
     public IAsyncRelayCommand<PackageRowViewModel> RemoveCommand { get; }
 
     public IAsyncRelayCommand<PackageRowViewModel> SplitCommand { get; }
+
+    public IAsyncRelayCommand UnlinkCommand { get; }
 
     public IAsyncRelayCommand<PackageRowViewModel> UseCopyCommand { get; }
 
@@ -127,6 +130,9 @@ public sealed partial class CardDialogViewModel : ObservableObject
         if (await session.RefreshCardAsync(cardRef, full: false) is { } failed)
             notice(failed);
     }
+
+    /// <summary>The user put this card on a built-in aircraft, so they can take it off again.</summary>
+    public bool CanUnlink => card.LinkedBuiltIn is not null;
 
     private async Task ToggleAsync() => await SendAsync(() => session.SwitchCardAsync(cardRef));
 
@@ -178,6 +184,7 @@ public sealed partial class CardDialogViewModel : ObservableObject
         OnPropertyChanged(nameof(SwitchOn));
         OnPropertyChanged(nameof(HasSwitch));
         OnPropertyChanged(nameof(CanSplit));
+        OnPropertyChanged(nameof(CanUnlink));
         OnPropertyChanged(nameof(OnlyOneCanBeOn));
         OnPropertyChanged(nameof(ShowCodes));
         OnPropertyChanged(nameof(CodeChips));

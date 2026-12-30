@@ -20,7 +20,7 @@ _Avoid_: Label, category
 A Package with a card whose folder is gone, whose Library folder is not there, or whose Library folder cannot be read. It keeps its card and all its user data, and shows Remove, until the user removes it.
 
 **Built-in part**:
-A part of a card that comes from the sim itself: a built-in Airport, or a built-in aircraft. A built-in aircraft that no Livery card repaints has a card of its own, which is not stored. It is computed on every analysis, never stored, listed after the Packages in the dialog and not counted towards the card's state.
+A part of a card that comes from the sim itself: a built-in Airport, or a built-in aircraft. A built-in aircraft that no Package's card shows has a card of its own, which is not stored. It is computed on every analysis, never stored, listed after the Packages in the dialog and not counted towards the card's state.
 
 **Uses**:
 A relation from one card to another it needs but doesn't contain. Not in the MVP.
@@ -94,7 +94,7 @@ The identity of an aircraft in the sim: the folder name under `SimObjects\Airpla
 The aircraft's ICAO type from `icao_type_designator` in its `aircraft.cfg`, such as `C152`. It never decides grouping.
 
 **Livery**:
-An Aircraft Package that repaints an aircraft provided by something else. The Liveries of one built-in aircraft share one card; any other Livery gets a card of its own.
+An Aircraft Package that repaints an aircraft provided by something else. It is on that aircraft's card, as are files added to the aircraft's folder and mods of a built-in aircraft; one whose aircraft isn't installed gets a card of its own.
 
 **Duplicate copy**:
 The same Package name present more than once across the Libraries. All copies are one row each on one card, which shows "Duplicates", and only the copy in use can be on: the one Community links to, else the one with the highest version, else the first by path.

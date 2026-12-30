@@ -872,7 +872,8 @@ public sealed class MainViewModelTests
         Assert.True(cessna.IsMarketplace);
         Assert.False(cessna.HasSwitch);
         Assert.False(cessna.IsNotFound);
-        Assert.False(vm.CanDropOnCard(jet, cessna));
+        // A stored card can be put on a built-in aircraft; the built-in card itself cannot be dragged.
+        Assert.True(vm.CanDropOnCard(jet, cessna));
         Assert.False(vm.CanDropOnCard(cessna, jet));
         Assert.False(vm.CanDropOnCard(cessna, cub));
         Assert.False(vm.CanDropOnSection(cessna, MenuSection.Other));

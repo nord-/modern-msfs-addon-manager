@@ -88,6 +88,9 @@ public sealed record Card(
     /// <summary>The code shown before the title: "(several)" for several ICAO codes, else <see cref="SortCode"/>.</summary>
     public string? TitleCode => Several ? "(several)" : SortCode;
 
+    /// <summary>The built-in aircraft the user put the card on (#74); also one of <see cref="BuiltIns"/>.</summary>
+    public BuiltInPart? LinkedBuiltIn { get; init; }
+
     /// <summary>The card's tags (<see cref="CardTags"/>), sorted by name.</summary>
     public IReadOnlyList<string> Tags { get; init; } = [];
 

@@ -53,10 +53,11 @@ First run is a start with no Libraries [rule 99, simpler].
   - the title: the code, muted, followed by the name [R rule 124]; a card without a code shows only its name. On Scenery cards the code is the ICAO code; on Aircraft cards it is the type designator, the first when the card has several [R 2026-12-08];
   - the Package name as a subtitle when two cards on the tab have the same title [R rule 56];
   - creator and version, each shown alone when the other is missing [R rule 121];
+  - "⚠ Conflict" in yellow when a Package of the card that is on replaces an airport that another Package that is on, on any card, replaces too; the tooltip names them (3.5) [R 2026-12-30];
   - "⚠ Duplicates" in yellow when the card holds two or more copies of one Package (3.3) [R 2026-12-08];
   - the foot: the switch on the left, the pills right-aligned [R 2026-12-08].
 - The switch [R rules 118–120]: on when any switchable Package of the card is on; a click on a card that is partly on turns all off; no switch when nothing on the card can be switched, such as a built-in aircraft (4.2). A refused click goes to the banner and the switch snaps back [K ok, rule 78].
-- Pills, from the right: GSX, text only, green with one profile that is on, amber with more than one, red with none (6) [R rules 92, 93]; MARKETPLACE only on a card that holds nothing but built-in parts and GSX profiles, with at least one built-in part [R rule 122]; then the card's tags in grey (4.5), wrapping upward [R #50, R 2026-12-28], at most three lines.
+- Pills, from the right: GSX, text only, green with one profile that is on, amber with more than one, red with none (6) [R rules 92, 93]; MARKETPLACE on every card with at least one built-in part, also beside the user's own Packages, since that is a duplicate or an add-on to it; blue, and amber with a tooltip while a Package that is on replaces the airport instead of adding to it (3.5) [R rule 122, R 2026-12-30]; then the card's tags in grey (4.5), wrapping upward [R #50, R 2026-12-28], at most three lines.
 - A card whose Packages are all Not found shows "Not found" and a Remove button instead of the switch [R rule 50].
 - Drag a card onto another card to merge (asks first), onto a menu section to move (never asks) [R rules 48, 53, 54]. A card cannot be dragged to a tab, since the tab follows the code [rule 29, simpler]. The card of a built-in aircraft (4.2) cannot be dragged; an Aircraft card dropped on it is put on that aircraft (asks first) [R #74, R 2026-12-30].
 
@@ -122,6 +123,10 @@ The same Package name more than once across the Libraries.
 ### 3.4 The Packages root
 
 Read from `UserCfg.opt` (`InstalledPackagesPath`); when that fails, picked by the user and saved (2.1).
+
+### 3.5 Packages that replace an airport
+
+A Package replaces an airport when an airport record in its BGL files has both a delete record (`0x33`) and runways (`0xCE`); any other airport record only adds to the airport. Measured on 11 add-ons for 8 built-in airports: 8 replace and 3 add. That `0x33` deletes the airport below is known from the FSX format, not verified for MSFS. Only Packages that are on count [R 2026-12-30].
 
 ## 4. Cards
 
@@ -362,7 +367,7 @@ Outcome: **keep** (decided by Rickard before, still holds), **yes** (approved 20
 | 119 | On when any Package is on; Mixed click turns all off | keep | R before #35 |
 | 120 | No switch when nothing can be switched | keep | R 2026-12-07 |
 | 121 | Creator and version separately | keep | R 2026-12-07 |
-| 122 | MARKETPLACE pill | keep | R 2026-12-07 |
+| 122 | MARKETPLACE pill | keep; since 2026-12-30 also on a card with own Packages | R 2026-12-07, R 2026-12-30 |
 | 123 | BOB look | keep | R #25 |
 | 124 | Code muted, then the name | keep | R before #35 |
 

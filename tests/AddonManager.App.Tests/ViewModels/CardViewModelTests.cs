@@ -118,12 +118,35 @@ public sealed class CardViewModelTests
     }
 
     [Fact]
-    public void Marketplace_only_on_a_card_of_built_in_parts_and_gsx_profiles()
+    public void Marketplace_is_amber_only_while_an_add_on_that_replaces_the_airport_is_on()
+    {
+        var replacing = Package("Arlanda") with { Replaces = [Code("ESSA")], On = true };
+        var card = Card(1, "Arlanda", codes: ["ESSA"]) with { BuiltIns = [BuiltIn() with { Code = Code("ESSA") }] };
+
+        string KindWith(CardPackage package) => Assert.Single(new CardViewModel(WithPackages(card, package), null, true).Pills).Kind;
+
+        Assert.Equal("MarketplaceReplaced", KindWith(replacing));
+        Assert.Equal("Marketplace", KindWith(replacing with { On = false }));
+        Assert.Equal("Marketplace", KindWith(replacing with { Replaces = [] }));
+    }
+
+    [Fact]
+    public void A_conflict_names_the_airport_and_the_packages()
+    {
+        var card = Card(1, "Arlanda", codes: ["ESSA"]);
+
+        Assert.Null(new CardViewModel(card, null, true).Conflict);
+        Assert.Equal("ESSA is replaced by a and b. Turn all but one off.",
+            new CardViewModel(card with { Conflicts = [new AirportConflict(Code("ESSA"), ["a", "b"])] }, null, true).Conflict);
+    }
+
+    [Fact]
+    public void Marketplace_on_every_card_with_a_built_in_part_also_beside_an_add_on()
     {
         var card = Card(1, "Arlanda", codes: ["ESSA"]);
 
         Assert.True(new CardViewModel(WithPackages(card with { BuiltIns = [BuiltIn()] }, Profile("p.ini")), null, true).IsMarketplace);
-        Assert.False(new CardViewModel(card with { BuiltIns = [BuiltIn()] }, null, true).IsMarketplace);
+        Assert.True(new CardViewModel(card with { BuiltIns = [BuiltIn()] }, null, true).IsMarketplace);
         Assert.False(new CardViewModel(WithPackages(card, Profile("p.ini")), null, true).IsMarketplace);
     }
 

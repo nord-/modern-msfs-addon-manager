@@ -28,7 +28,7 @@ public static class BoardBuilder
             }
         }
 
-        var board = new Board(Ordered(WithBuiltInAircraft(WithBuiltIns(cards, facts), input)));
+        var board = new Board(Ordered(WithBuiltInAircraft(WithConflicts(WithBuiltIns(cards, facts)), input)));
         var airports = AirportFacts.Build(board, input);
         var shown = board.Cards.Select(c => c.Id).ToHashSet();
         return board with
@@ -71,7 +71,7 @@ public static class BoardBuilder
             p.Codes,
             facts.IsOn(p),
             p.Presence == Presence.Found && p.Lock == LockReason.None && p.Copies.Count > 0,
-            p.Presence == Presence.NotFound) { ThumbnailPath = p.ThumbnailPath, Airports = p.Airports, Creator = p.Creator, Scenario = p.Scenario, Off = p.Off, OwnCodes = p.OwnCodes, TypeDesignators = facts.ProvidedDesignatorsOf(p) }).ToList();
+            p.Presence == Presence.NotFound) { ThumbnailPath = p.ThumbnailPath, Airports = p.Airports, Creator = p.Creator, Scenario = p.Scenario, Off = p.Off, OwnCodes = p.OwnCodes, Replaces = p.Replaces, TypeDesignators = facts.ProvidedDesignatorsOf(p) }).ToList();
 
         // Type designators are shown on Aircraft cards only (spec 6.4).
         IReadOnlyList<string> designators = layout.Section == Category.Aircraft
@@ -158,6 +158,23 @@ public static class BoardBuilder
             TypeDesignators = [.. designators[i].Distinct(Names).Order(Names)],
             BuiltIns = [.. parts[i].DistinctBy(p => (p.Name, p.Code))
                 .OrderBy(p => p.Name.Value, Names).ThenBy(p => p.Code?.Value ?? "", StringComparer.Ordinal)],
+        })];
+    }
+
+    /// <summary>Tells the cards which airports two or more Packages that are on replace; the Packages may be on different cards.</summary>
+    private static List<Card> WithConflicts(List<Card> cards)
+    {
+        static IEnumerable<(AirportCode Code, string Package)> ReplacedOn(Card card)
+            => card.Packages.Where(p => p.On).SelectMany(p => p.Replaces.Select(code => (code, p.Name.Value)));
+
+        var conflicts = cards.SelectMany(ReplacedOn)
+            .GroupBy(r => r.Code, r => r.Package)
+            .Where(g => g.Count() > 1)
+            .ToDictionary(g => g.Key, g => new AirportConflict(g.Key, [.. g.Order(Names)]));
+        return conflicts.Count == 0 ? cards : [.. cards.Select(c => c with
+        {
+            Conflicts = [.. ReplacedOn(c).Select(r => r.Code).Distinct().Where(conflicts.ContainsKey)
+                .OrderBy(code => code.Value, StringComparer.Ordinal).Select(code => conflicts[code])],
         })];
     }
 

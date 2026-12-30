@@ -626,6 +626,18 @@ Rickards val av tre förslag: B med suddig, tonad bakgrund ("B2"). Kortet är 32
 
 En bild som användaren väljer till ett kort kopieras till `images` bredvid `userdata.db`, även när den kommer från ett pakets thumbnail. Originalet kan då flyttas eller raderas. Bilder som valdes innan kopieringen fanns kopieras vid uppstart. Biblioteken rörs inte. Går bilden ändå inte att läsa visas den automatiska bilden i stället. Kopior som inget kort längre använder städas inte bort.
 
+## MARKETPLACE även på kort med egna tillägg (2026-12-30)
+
+Rickard: finns både ett eget tillägg och en inbyggd del är det antingen en dubblett eller ett tillägg till den inbyggda, och i båda fallen ska det synas på kortet. Pillret visas därför på varje kort med minst en inbyggd del. Ersätter villkoret från 2026-12-07 att alla andra Packages skulle vara GSX-profiler.
+
+## Tillägg som ersätter eller kompletterar en flygplats (2026-12-30)
+
+Rickard vill se på kortet om ett tillägg krockar med den inbyggda flygplatsen eller bara förbättrar den. Skillnaden syns i flygplatsposten i BGL-filen: ett tillägg som ersätter har både `0x33` (tar bort flygplatsen, enligt FSX-formatet; inte bekräftat för MSFS) och egna banor (`0xCE`). Mätt på 11 tillägg till 8 inbyggda flygplatser: 8 ersätter (även LFPG från Xavios, som saknar egna byggnader) och 3 kompletterar (KSFO, två till EHAM).
+
+- MARKETPLACE är blått när påslagna tillägg bara kompletterar och gult när ett påslaget ersätter.
+- "⚠ Conflict" visas när två eller fler egna, påslagna tillägg ersätter samma flygplats, även på olika kort. På Rickards maskin gäller det EDDF.
+- Kartans ring är oförändrad: gul för varje påslaget tillägg till en inbyggd flygplats.
+
 ## Komponenter och bedömd svårighet
 
 | Del | Svårighet | Anteckning |

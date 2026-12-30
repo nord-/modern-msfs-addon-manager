@@ -74,6 +74,12 @@ public sealed record Card(
     /// <summary>A Package of the card has two or more copies.</summary>
     public bool HasDuplicates => Packages.Any(p => p.Copies.Count > 1);
 
+    /// <summary>A Package of the card that is on replaces an airport the sim has, instead of only adding to it.</summary>
+    public bool ReplacesBuiltIn => Packages.Any(p => p.On && p.Replaces.Any(code => BuiltIns.Any(b => b.Code == code)));
+
+    /// <summary>The airports that a Package of the card and another one, on any card, both replace while on.</summary>
+    public IReadOnlyList<AirportConflict> Conflicts { get; init; } = [];
+
     /// <summary>More than one ICAO code: the card shows as "(several)".</summary>
     public bool Several => Codes.Count > 1;
 
@@ -104,6 +110,9 @@ public sealed record Card(
     public IReadOnlyList<GsxAirport> GsxAirports { get; init; } = [];
 }
 
+/// <summary>An airport that two or more Packages replace while on, with their names.</summary>
+public sealed record AirportConflict(AirportCode Code, IReadOnlyList<string> Packages);
+
 /// <summary>A Package on a card, with what the card list shows about it. <c>Removable</c>: the dialog offers "Remove" (Not found).</summary>
 public sealed record CardPackage(
     PackageKind Kind,
@@ -133,6 +142,9 @@ public sealed record CardPackage(
 
     /// <summary>A GSX profile that is turned off.</summary>
     public bool Off { get; init; }
+
+    /// <summary>The ICAO codes of the airports the Package replaces.</summary>
+    public IReadOnlyList<AirportCode> Replaces { get; init; } = [];
 
     /// <summary>A GSX profile's scenario; null for other Packages and when the file names none.</summary>
     public string? Scenario { get; init; }

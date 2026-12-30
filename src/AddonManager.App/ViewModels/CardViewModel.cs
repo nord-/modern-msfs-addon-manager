@@ -9,8 +9,8 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AddonManager.App.ViewModels;
 
-/// <summary>A pill on a wall card; <c>Kind</c> picks its colour: Tag, Marketplace or the name of a <see cref="GsxMark"/>.</summary>
-public sealed record Pill(string Text, string Kind);
+/// <summary>A pill on a wall card; <c>Kind</c> picks its colour: Tag, Marketplace, MarketplaceReplaced or the name of a <see cref="GsxMark"/>.</summary>
+public sealed record Pill(string Text, string Kind, string? ToolTip = null);
 
 /// <summary>One card on the wall. Refreshed in place by <see cref="Update"/> so the wall keeps its scroll position.</summary>
 public sealed partial class CardViewModel : ObservableObject
@@ -32,7 +32,7 @@ public sealed partial class CardViewModel : ObservableObject
     [ObservableProperty]
     private CreditLine? credit;
 
-    /// <summary>Only built-in parts and GSX profiles: the scenery is not installed.</summary>
+    /// <summary>The card has a built-in part, on its own or beside the user's Packages.</summary>
     [ObservableProperty]
     private bool isMarketplace;
 
@@ -45,6 +45,10 @@ public sealed partial class CardViewModel : ObservableObject
 
     [ObservableProperty]
     private bool hasDuplicates;
+
+    /// <summary>Which Packages replace the same airport while on, a line for each airport; null without a conflict.</summary>
+    [ObservableProperty]
+    private string? conflict;
 
     /// <summary>Every Package of the card is gone: the card shows "Not found" and Remove instead of a switch.</summary>
     [ObservableProperty]
@@ -111,11 +115,13 @@ public sealed partial class CardViewModel : ObservableObject
         Subtitle = subtitle;
         var cardCredit = CardCredit.Of(card);
         Credit = CreditLine.Of(cardCredit.Creator, cardCredit.Version);
-        IsMarketplace = card.BuiltIns.Count > 0 && card.Packages.All(p => p.Kind == PackageKind.GsxProfile);
+        IsMarketplace = card.BuiltIns.Count > 0;
         GsxPill = showGsx && card.Gsx != GsxMark.None ? card.Gsx : null;
         List<Pill> next = [.. card.Tags.Select(t => new Pill(t, "Tag"))];
         if (IsMarketplace)
-            next.Add(new Pill("MARKETPLACE", "Marketplace"));
+            next.Add(card.ReplacesBuiltIn
+                ? new Pill("MARKETPLACE", "MarketplaceReplaced", "An add-on that is on replaces the airport that comes with the sim.")
+                : new Pill("MARKETPLACE", "Marketplace"));
         if (GsxPill is { } gsx)
             next.Add(new Pill("GSX", gsx.ToString()));
         // Unchanged pills are left alone, so a new board does not rebuild them on every card.
@@ -124,6 +130,8 @@ public sealed partial class CardViewModel : ObservableObject
         HasSwitch = CardSwitch.HasSwitchable(card);
         SwitchOn = CardSwitch.IsOn(card);
         HasDuplicates = card.HasDuplicates;
+        Conflict = card.Conflicts.Count == 0 ? null : string.Join("\n", card.Conflicts.Select(c =>
+            $"{c.Code} is replaced by {string.Join(" and ", c.Packages)}. Turn all but one off."));
         IsNotFound = card.Packages.Count > 0 && card.Packages.All(p => p.Presence == Presence.NotFound);
         ImagePath = card.ImagePath;
         AutomaticImagePath = card.AutomaticImagePath;

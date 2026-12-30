@@ -175,6 +175,7 @@ public static class PackageCatalog
                 content is not null ? DesignatorsOf(content) : remembered?.TypeDesignators ?? [])
             {
                 Creator = manifest?.Creator,
+                Replaces = content is null ? [] : [.. content.UsableAirports().Where(a => a.Replaces).Select(a => a.Code).Distinct()],
             };
         }
 

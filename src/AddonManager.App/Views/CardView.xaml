@@ -65,6 +65,8 @@
                         <TextBlock FontSize="12" TextTrimming="CharacterEllipsis" ToolTip="{Binding Credit.Text}" Visibility="{Binding Credit, Converter={StaticResource Present}}"><Run Text="{Binding Credit.Creator, Mode=OneWay}" /><Run Text="{Binding Credit.VersionPart, Mode=OneWay}" Foreground="{StaticResource DimmedTextBrush}" /></TextBlock>
                         <TextBlock FontSize="12" Text="&#x26A0; Duplicates" Foreground="{StaticResource StatusAmberBrush}"
                                    Visibility="{Binding HasDuplicates, Converter={StaticResource BoolVisibility}}" />
+                        <TextBlock FontSize="12" Text="&#x26A0; Conflict" ToolTip="{Binding Conflict}" Foreground="{StaticResource StatusAmberBrush}"
+                                   Visibility="{Binding Conflict, Converter={StaticResource Present}}" />
                     </StackPanel>
 
                     <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" LastChildFill="False">
@@ -82,7 +84,7 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border x:Name="Pill" Style="{StaticResource PillStyle}" Margin="6,2,0,2">
+                                    <Border x:Name="Pill" Style="{StaticResource PillStyle}" Margin="6,2,0,2" ToolTip="{Binding ToolTip}">
                                         <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
                                     </Border>
                                     <DataTemplate.Triggers>
@@ -93,6 +95,9 @@
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding Kind}" Value="Marketplace">
                                             <Setter TargetName="Pill" Property="Background" Value="{StaticResource SourceBlueBrush}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Kind}" Value="MarketplaceReplaced">
+                                            <Setter TargetName="Pill" Property="Background" Value="{StaticResource StatusAmberBrush}" />
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding Kind}" Value="Installed">
                                             <Setter TargetName="Pill" Property="Background" Value="{StaticResource StatusGreenBrush}" />

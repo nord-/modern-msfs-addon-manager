@@ -1000,6 +1000,27 @@ public sealed class AppSessionTests : SessionHarness
     }
 
     [Fact]
+    public async Task A_card_dropped_on_a_built_in_aircraft_is_put_on_it_until_unlinked()
+    {
+        var lib = machine.AddLibrary();
+        machine.AddPackage("panel", contentType: "AIRCRAFT");
+        machine.AddBuiltInAircraft("asobo-aircraft-c152", "Asobo_C152");
+        var session = await StartedAsync(lib);
+        var card = CardRef.Of(CardOf(session.Current, "panel"));
+        var builtIn = Assert.Single(session.Current.Board!.Cards, c => !c.IsStored);
+
+        Assert.Null(await Bounded(session.MergeAsync(card, CardRef.Of(builtIn))));
+
+        Assert.Equal("asobo-aircraft-c152", Reload().FindCard(card.Id)!.BuiltIn);
+        Assert.Equal("asobo-aircraft-c152", Assert.Single(session.Current.Board!.Cards).LinkedBuiltIn!.Name.Value);
+
+        Assert.Null(await Bounded(session.UnlinkBuiltInAsync(card)));
+
+        Assert.Null(Reload().FindCard(card.Id)!.BuiltIn);
+        Assert.Equal(2, session.Current.Board!.Cards.Count);
+    }
+
+    [Fact]
     public async Task Merging_a_card_into_itself_returns_a_message_and_throws_nothing()
     {
         var lib = machine.AddLibrary();

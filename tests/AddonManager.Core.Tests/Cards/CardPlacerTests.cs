@@ -363,7 +363,7 @@ public sealed class CardPlacerTests
     }
 
     [Fact]
-    public void A_livery_pack_for_an_add_on_gets_its_own_card()
+    public void A_livery_pack_for_an_add_on_shares_its_card()
     {
         var w = NewWorld();
         w.Add(Aircraft("plane", [("P", null)]));
@@ -371,7 +371,7 @@ public sealed class CardPlacerTests
 
         Place(w);
 
-        Assert.Equal(2, w.State.Cards.Count);
+        Assert.Single(w.State.Cards);
     }
 
     [Fact]

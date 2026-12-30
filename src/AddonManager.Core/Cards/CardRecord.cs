@@ -24,6 +24,9 @@ public sealed class CardRecord
     /// <summary>The user's image; <c>null</c> lets the board take the first thumbnail (rule R6).</summary>
     public string? ImagePath { get; set; }
 
+    /// <summary>The built-in aircraft the user put this card on by hand (#74), by package name; <c>null</c> for none.</summary>
+    public string? BuiltIn { get; set; }
+
     /// <summary>Tags the user added (#50). The ones that come from the folders are never stored.</summary>
     public HashSet<string> AddedTags { get; init; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -64,6 +67,7 @@ public sealed class CardRecord
         Codes = [.. Codes],
         Name = Name,
         ImagePath = ImagePath,
+        BuiltIn = BuiltIn,
         AddedTags = new(AddedTags, AddedTags.Comparer),
         RemovedTags = new(RemovedTags, RemovedTags.Comparer),
     };

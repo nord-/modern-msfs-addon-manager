@@ -33,7 +33,7 @@ public class AircraftIndexTests
         var livery = Aircraft("c152-livery", cfgs: [("C152_Red", "asobo_c152"), ("C152_RedFloat", "C152_Red")]);
         var index = AircraftIndex.Build([livery, C152()]);
 
-        Assert.Equal(BuiltIn("asobo-aircraft-c152"), index.PlaceOf(livery));
+        Assert.Equal(BuiltIn("asobo-aircraft-c152") with { Extends = true }, index.PlaceOf(livery));
         Assert.Equal("asobo-aircraft-c152", index.BuiltIn("ASOBO-aircraft-c152")!.Name.Value);
         Assert.Null(index.BuiltIn("c152-livery"));
     }
@@ -44,22 +44,46 @@ public class AircraftIndexTests
         var other = Aircraft("asobo-aircraft-x", airplaneFolders: ["Asobo_C152"], source: SimManaged);
         var livery = Aircraft("livery", cfgs: [("L_B", "Asobo_C152"), ("L_A", "Addon_Base")]);
 
-        Assert.Equal(BuiltIn("asobo-aircraft-c152"), PlaceOf(livery, other, C152()));
+        Assert.Equal(BuiltIn("asobo-aircraft-c152") with { Extends = true }, PlaceOf(livery, other, C152()));
     }
 
     [Fact]
-    public void A_livery_of_an_add_on_aircraft_has_no_place()
-        => Assert.Null(PlaceOf(
+    public void A_livery_of_an_add_on_aircraft_goes_by_its_container()
+        => Assert.Equal(Container("Aerosoft_CRJ_900") with { Extends = true }, PlaceOf(
             Aircraft("sas", cfgs: [("SAS_EIGEH", "Aerosoft_CRJ_900")]),
             Aircraft("aerosoft-crj", cfgs: [("Aerosoft_CRJ_900", null)])));
 
     [Fact]
-    public void A_package_without_a_cfg_has_no_place()
-        => Assert.Null(PlaceOf(Aircraft("cabin", airplaneFolders: ["Asobo_C152"], dependencies: ["asobo-aircraft-c152"]), C152()));
+    public void A_livery_of_any_variant_goes_with_the_aircraft()
+        => Assert.Equal(Container("CRJ_1000") with { Extends = true }, PlaceOf(
+            Aircraft("sas", cfgs: [("SAS", "CRJ_900")]),
+            Aircraft("crj", cfgs: [("CRJ_900", null), ("CRJ_1000", null)])));
 
     [Fact]
-    public void A_package_that_provides_a_built_in_container_goes_by_the_container()
-        => Assert.Equal(Container("Asobo_C152"), PlaceOf(Aircraft("mge-c152", cfgs: [("Asobo_C152", null)]), C152()));
+    public void A_livery_goes_with_the_aircraft_and_not_with_a_mod_of_one_variant_that_sorts_first()
+        => Assert.Equal(Container("P_A") with { Extends = true }, PlaceOf(
+            Aircraft("livery", cfgs: [("Red", "P_B")]),
+            Aircraft("a-mod", cfgs: [("P_B", null)]),
+            Aircraft("plane", cfgs: [("P_A", null), ("P_B", null)])));
+
+    [Fact]
+    public void A_package_without_a_cfg_adds_to_the_aircraft_whose_folder_it_fills()
+    {
+        var cabin = Aircraft("cabin", airplaneFolders: ["FlyByWire_A320_NEO"]);
+
+        Assert.Equal(Container("FlyByWire_A320_NEO") with { Extends = true },
+            PlaceOf(cabin, Aircraft("fbw", cfgs: [("FlyByWire_A320_NEO", null)])));
+        Assert.Equal(BuiltIn("asobo-aircraft-c152") with { Extends = true },
+            PlaceOf(Aircraft("seats", airplaneFolders: ["Asobo_C152"]), C152()));
+        Assert.Null(PlaceOf(cabin));
+    }
+
+    [Fact]
+    public void A_package_that_provides_a_built_in_container_is_a_mod_of_that_aircraft()
+    {
+        Assert.Equal(BuiltIn("asobo-aircraft-c152"), PlaceOf(Aircraft("mge-c152", cfgs: [("Asobo_C152", null)]), C152()));
+        Assert.Equal(Container("Asobo_C152"), PlaceOf(Aircraft("own-too", cfgs: [("Asobo_C152", null), ("Own", null)]), C152()));
+    }
 
     [Fact]
     public void Instruments_air_traffic_scenery_and_built_in_packages_have_no_place()

@@ -602,6 +602,20 @@ Byggda i en gemensam PR. Rickards beslut:
 - **Bilderna** ligger för de flesta av Asobos flygplan i `texture`-mappen. Skanningens cache töms inte av uppdateringen, så bilderna, TBM 930 och C172 G1000 syns först efter en F5.
 - **Sökvägen i dialogen** (#72) är en länk som öppnar mappen i Utforskaren.
 
+## Liveries, tillägg och moddar hör till sitt flygplan (2026-12-30, #74)
+
+Rickards beslut:
+
+- **Det som hör till ett flygplan visas på dess kort**, vare sig flygplanet är inbyggt eller ligger i Community: liveries, rena filtillägg (utan `aircraft.cfg`) och moddar av inbyggda flygplan. Ersätter beslutet 2026-12-08 att bara liveries till inbyggda grupperades.
+- **Manuell parning ska gå** när automatiken inte räcker: dra ett kort till ett inbyggt flygplans kort, och koppla loss i dialogen.
+- **Bilden i `texture`-mappen** används för alla flygplan utan bild i `ContentInfo`, inte bara de inbyggda.
+
+Utformning:
+
+- Redan sparade kort flyttas en gång, bara om paketet ligger ensamt på ett kort utan eget namn eller bild. Taggarna följer med.
+- Kopplingen sparas som en inställning, så databasens version är oförändrad.
+- Skanningens cache har en läsarversion, så uppdateringen läser om paketen utan F5.
+
 ## Komponenter och bedömd svårighet
 
 | Del | Svårighet | Anteckning |

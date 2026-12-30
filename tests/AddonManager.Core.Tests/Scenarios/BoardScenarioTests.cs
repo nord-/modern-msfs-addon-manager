@@ -89,12 +89,12 @@ public sealed class BoardScenarioTests
     }
 
     [Fact]
-    public void A_livery_for_an_add_on_aircraft_is_on_a_card_of_its_own()
+    public void A_livery_for_an_add_on_aircraft_is_on_that_aircrafts_card()
     {
         var card = CardOf("AS_CRJ_900_SAS_New_EIGEH");
 
         Assert.Equal(Category.Aircraft, card.Section);
-        Assert.Single(card.Packages);
+        Assert.Contains(card.Packages, p => p.Name.Value == "aerosoft-crj");
         Assert.Empty(card.BuiltIns);
     }
 
@@ -164,8 +164,8 @@ public sealed class BoardScenarioTests
     }
 
     [Fact]
-    public void A_mod_of_a_built_in_aircraft_has_no_built_in_part()
-        => Assert.Empty(CardOf("mge-asobo-aircraft-c152").BuiltIns);
+    public void A_mod_of_a_built_in_aircraft_has_that_aircrafts_part()
+        => Assert.Equal("asobo-aircraft-c152", Assert.Single(CardOf("mge-asobo-aircraft-c152").BuiltIns).Name.Value);
 
     [Theory]
     [InlineData("pms50-instrument-gtn750-pro")]

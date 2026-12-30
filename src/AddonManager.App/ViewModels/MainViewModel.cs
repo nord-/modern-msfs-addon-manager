@@ -295,9 +295,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void UpdateBanner() => BannerLines = notice is null ? sessionLines : [.. sessionLines, notice];
 
-    /// <summary>A stored card takes a drop of any other stored card; the wall shows only one section, so both are in it.</summary>
+    /// <summary>A stored card can be dropped on any other card, also a built-in aircraft's; the wall shows only one section, so both are in it.</summary>
     public bool CanDropOnCard(CardViewModel dragged, CardViewModel target)
-        => dragged.IsStored && target.IsStored && dragged.Ref.Id != target.Ref.Id;
+        => dragged.IsStored && dragged.Ref.Id != target.Ref.Id;
 
     /// <summary>Scenery, Aircraft and Other take a drop of a stored card from another section; Settings never does.</summary>
     public bool CanDropOnSection(CardViewModel dragged, MenuSection section)

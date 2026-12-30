@@ -101,11 +101,12 @@ public class ContentScenarioTests
         => Assert.True(Place("sal1800-cessna-170b-backcountry")!.SameAs(Place("sal1800-cessna-super-170b-OPTIONAL")));
 
     [Fact]
-    public void Mge_c152_goes_by_the_container_it_provides()
-        => Assert.Equal(AircraftPlaceKind.Container, Place("mge-asobo-aircraft-c152")!.Kind);
+    public void Mge_c152_is_a_mod_of_the_built_in_aircraft()
+        => Assert.Equal((AircraftPlaceKind.BuiltIn, "asobo-aircraft-c152"), (Place("mge-asobo-aircraft-c152")!.Kind, Place("mge-asobo-aircraft-c152")!.Name));
 
-    [Theory, InlineData("flybywire_A320Neo_Cabin"), InlineData("simflight-C152-interior-navtablet")]
-    public void Packages_without_cfg_have_no_place(string name) => Assert.Null(Place(name));
+    [Theory, InlineData("flybywire_A320Neo_Cabin", "flybywire-aircraft-a320-neo"), InlineData("simflight-C152-interior-navtablet", "mge-asobo-aircraft-c152")]
+    public void A_package_without_a_cfg_shares_the_place_of_its_aircraft(string name, string aircraft)
+        => Assert.True(Place(name)!.Extends && Place(name)!.SameAs(Place(aircraft)));
 
     [Fact]
     public void Sayintentions_template_airport_at_0_0_is_not_an_airport()

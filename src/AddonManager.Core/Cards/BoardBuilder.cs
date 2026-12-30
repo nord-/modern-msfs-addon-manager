@@ -94,6 +94,7 @@ public static class BoardBuilder
             Gsx = gsxAirports.Count > 0 ? gsxAirports[0].Status : GsxMark.None,
             GsxAirports = gsxAirports,
             Tags = CardTags.Of(record, packages),
+            LinkedBuiltIn = CardLayout.Linked(record, facts.Input.Analysis) is { } linked ? PartOf(linked, null) : null,
         };
     }
 
@@ -133,6 +134,12 @@ public static class BoardBuilder
             if (cards[i].Section != Category.Aircraft)
             {
                 continue;
+            }
+
+            if (cards[i].LinkedBuiltIn is { } link && facts.Input.Analysis.Aircraft.BuiltIn(link.Name.Value) is { } linked)
+            {
+                parts[i].Add(link);
+                designators[i].AddRange(linked.AircraftConfigs.Select(c => c.TypeDesignator).OfType<string>());
             }
 
             foreach (var package in cards[i].Packages)

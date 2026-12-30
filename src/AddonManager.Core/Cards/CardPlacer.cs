@@ -7,7 +7,7 @@ namespace AddonManager.Core.Cards;
 /// <summary>
 /// Gives Packages that are on no card a card of their own (spec 6.5). Placement only adds cards: it never moves, merges or edits
 /// an existing one. New Scenery Packages are placed one at a time, fewest ICAO codes first, and may join a card made in the same call.
-/// A new aircraft Package joins the oldest Aircraft card holding a Package with the same place (Container or built-in aircraft).
+/// A new aircraft Package joins the oldest Aircraft card of the same place (Container or built-in aircraft).
 /// </summary>
 public static class CardPlacer
 {
@@ -53,10 +53,7 @@ public static class CardPlacer
 
             if (summary.Section == Category.Aircraft && summary.Aircraft is { } place)
             {
-                var card = state.Cards
-                    .Where(c => c.Section == Category.Aircraft && state.PackagesOn(c.Id)
-                        .Any(k => k.Kind == PackageKind.Folder && place.SameAs(packages.GetValueOrDefault(k.Name)?.Aircraft)))
-                    .MinBy(c => c.Id) ?? state.NewCard(Category.Aircraft, [], now);
+                var card = AircraftCard(state, packages, place) ?? state.NewCard(Category.Aircraft, [], now);
                 state.SetCard(summary.Key, card.Id);
                 placed = true;
                 continue;
@@ -89,6 +86,15 @@ public static class CardPlacer
 
         return changed;
     }
+
+    /// <summary>The oldest Aircraft card of that aircraft: one holding a Package with the same place, or one the user put on that built-in aircraft.</summary>
+    internal static CardRecord? AircraftCard(
+        UserState state, IReadOnlyDictionary<PackageName, PackageSummary> packages, AircraftPlace place, long? except = null)
+        => state.Cards
+            .Where(c => c.Id != except && c.Section == Category.Aircraft
+                && ((c.BuiltIn is { } linked && place.SameAs(new AircraftPlace(AircraftPlaceKind.BuiltIn, linked)))
+                    || state.PackagesOn(c.Id).Any(k => k.Kind == PackageKind.Folder && place.SameAs(packages.GetValueOrDefault(k.Name)?.Aircraft))))
+            .MinBy(c => c.Id);
 
     /// <summary>The Scenery card with exactly these ICAO codes, else the oldest that has them all.</summary>
     internal static CardRecord? JoinableCard(UserState state, IReadOnlyList<AirportCode> set)

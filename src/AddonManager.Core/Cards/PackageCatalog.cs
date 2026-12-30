@@ -38,12 +38,13 @@ public static class PackageCatalog
                 continue;
             }
 
+            var current = state.Packages.GetValueOrDefault(name);
             var memo = new PackageMemo(s.Path, s.Source, s.DisplayName, s.ContentType, s.Version, s.ThumbnailPath, [.. s.OwnCodes], [.. s.Airports])
             {
                 TypeDesignators = [.. s.TypeDesignators],
-                Aircraft = s.Aircraft,
+                // Kept while its aircraft is away, so that the aircraft coming back is not a change that moves the Package again.
+                Aircraft = s.Aircraft ?? current?.Memo?.Aircraft,
             };
-            var current = state.Packages.GetValueOrDefault(name);
             if (current is null || !memo.SameAs(current.Memo))
             {
                 state.Packages[name] = (current ?? new PackageState()) with { Memo = memo };

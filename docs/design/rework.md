@@ -57,7 +57,7 @@ First run is a start with no Libraries [rule 99, simpler].
 - The switch [R rules 118–120]: on when any switchable Package of the card is on; a click on a card that is partly on turns all off; no switch when nothing on the card can be switched, such as a built-in aircraft (4.2). A refused click goes to the banner and the switch snaps back [K ok, rule 78].
 - Pills, from the right: GSX, text only, green with one profile that is on, amber with more than one, red with none (6) [R rules 92, 93]; MARKETPLACE only on a card that holds nothing but built-in parts and GSX profiles, with at least one built-in part [R rule 122]; then the card's tags in grey (4.5), wrapping upward [R #50, R 2026-12-28], at most three lines.
 - A card whose Packages are all Not found shows "Not found" and a Remove button instead of the switch [R rule 50].
-- Drag a card onto another card to merge (asks first), onto a menu section to move (never asks) [R rules 48, 53, 54]. A card cannot be dragged to a tab, since the tab follows the code [rule 29, simpler]. The card of a built-in aircraft (4.2) can neither be dragged nor take a drop [R #71, R 2026-12-30].
+- Drag a card onto another card to merge (asks first), onto a menu section to move (never asks) [R rules 48, 53, 54]. A card cannot be dragged to a tab, since the tab follows the code [rule 29, simpler]. The card of a built-in aircraft (4.2) cannot be dragged; an Aircraft card dropped on it is put on that aircraft (asks first) [R #74, R 2026-12-30].
 
 ### 2.5 Card dialog
 
@@ -69,6 +69,7 @@ Opened by a click on a card. A built-in aircraft (4.2) opens a read-only dialog 
 - Section "Packages", one row per Package [R rule 121, R #30]:
   - a Library Package: its name; "creator · vX"; its path; a Split button when the card has at least two Packages that are not GSX profiles [R 2026-10-28, K ok rule 41];
   - a built-in part: its name; "creator · vX · built in"; the MARKETPLACE pill [K ok]; its path;
+  - on a card the user put on a built-in aircraft: the button "Unlink from built-in aircraft" [R #74];
   - a Not found Package: its name and "· Not found"; its path; Remove, which forgets it at once without a question [R rule 50, K ok rule 40];
   - copies of one Package: the copy in use reads "In use", every other copy has "Use this copy", and the dialog says "Only one can be on." [R 2026-12-08]. "Use this copy" is shown only while the Package is on, since no choice is stored [R 2026-12-26].
   - a path is a link that opens the folder in Explorer; a folder that is gone since the scan is said in the banner. The path of a Not found Package is plain text [R #72, R 2026-12-30].
@@ -140,11 +141,15 @@ Read from `UserCfg.opt` (`InstalledPackagesPath`); when that fails, picked by th
 
 ### 4.2 Aircraft
 
-- One card per Container [R rule 51, rule 36 simpler]. A Package with several Containers goes by its first Container by name [K ok, audit 2026-12-08]. A Package with `content_type` `INSTRUMENTS` is an Aircraft Package and gets a card of its own.
-- A livery for a built-in aircraft (its `base_container` names a built-in Container) goes to one card per built-in aircraft, which holds every such livery and the built-in part. The card takes its title, creator and version from the built-in aircraft and its image from a livery; its switch turns all its liveries on or off [R 2026-12-08, R rule 52].
-- Every other built-in aircraft installed in Official, Marketplace purchases included, gets a card of its own with its type designator, name, creator, version, image and the MARKETPLACE pill. Which ones there are follows from the edition, since only what is installed counts. Built-in liveries, air traffic, Packages of another `content_type` than `AIRCRAFT` and the shared parts named "…-common" get none. The card is computed, not stored: it has no switch and cannot be edited, merged or moved [R #71, R 2026-12-30].
-- The image of a built-in Package without a thumbnail in `ContentInfo` is the `thumbnail.jpg` of its paint, `texture` before `texture.<name>` [R #71].
-- Every other Aircraft Package, such as a livery pack for an add-on aircraft, gets a card of its own, which the user drags onto the aircraft [rule 36, simpler].
+- One card per aircraft [R rule 51, rule 36 simpler]. A Package with several Containers goes by its first Container by name [K ok, audit 2026-12-08]. A Package with `content_type` `INSTRUMENTS` is an Aircraft Package and gets a card of its own.
+- What belongs to another aircraft goes to that aircraft's card: a livery (its `base_container` names the aircraft's Container), files added to the aircraft's folder (a Package without any `aircraft.cfg`), and a mod of a built-in aircraft (every Container it provides is that aircraft's). The aircraft can be built-in or an add-on [R #74, R 2026-12-30].
+- A card of a built-in aircraft holds everything that belongs to it and the built-in part. It takes its title, creator and version from the built-in aircraft, and its image from the built-in when a mod is on it, else from a livery, else from the built-in; its switch turns all its Packages on or off [R 2026-12-08, R rule 52, R #74].
+- A card of an add-on aircraft takes its name, credit and image from the aircraft before what extends it.
+- A Package that shows up to belong to an aircraft is moved to that aircraft's card when it is alone on a card without a name, image or built-in aircraft of the user's, and its tags go along; once only, so a card split off later stays [R #74].
+- The user can drop any Aircraft card on a built-in aircraft's card; the card is then shown as that aircraft until unlinked. Later liveries and mods of that aircraft join it, and a merge onto another card does not take the link along. The link is a setting in `userdata.db`, so the database version is unchanged and an older build drops it [R #74].
+- Every other built-in aircraft installed in Official, Marketplace purchases included, gets a card of its own with its type designator, name, creator, version, image and the MARKETPLACE pill. Which ones there are follows from the edition, since only what is installed counts. Built-in liveries, air traffic, Packages of another `content_type` than `AIRCRAFT` and the shared parts named "…-common" get none. The card is computed, not stored: it has no switch and cannot be edited or moved [R #71, R 2026-12-30].
+- The image of a Package without a thumbnail in `ContentInfo` is the `thumbnail.jpg` of its paint, `texture` before `texture.<name>` [R #71, R 2026-12-30].
+- Every other Aircraft Package gets a card of its own, which the user can drag onto an aircraft [rule 36, simpler].
 - `icao_type_designator` is read from `aircraft.cfg` and shown muted before the card's name, the first when the card has several [R rule 51, R 2026-12-08].
 
 ### 4.3 Other

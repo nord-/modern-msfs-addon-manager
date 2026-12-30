@@ -34,6 +34,27 @@ public sealed class CardEditor(IUserStateStore store, TimeProvider clock)
         store.Save(state);
     }
 
+    /// <summary>Puts a card on a built-in aircraft's card (#74): it is shown as that aircraft from then on.</summary>
+    public void LinkBuiltIn(UserState state, long card, string aircraft)
+    {
+        using var change = store.BeginChange();
+        var record = Require(state, card);
+        if (record.Section != Category.Aircraft)
+        {
+            throw new InvalidOperationException("Only an Aircraft card can be put on a built-in aircraft.");
+        }
+
+        record.BuiltIn = aircraft;
+        store.Save(state);
+    }
+
+    public void UnlinkBuiltIn(UserState state, long card)
+    {
+        using var change = store.BeginChange();
+        Require(state, card).BuiltIn = null;
+        store.Save(state);
+    }
+
     /// <summary>
     /// Moves a card to a section. Its ICAO codes are kept, and used only in Scenery. A card entering Scenery without codes takes the
     /// ones every Package shares, and one with codes another card already covers is merged into that card. A move to the card's own
@@ -201,7 +222,7 @@ public sealed class CardEditor(IUserStateStore store, TimeProvider clock)
         store.Save(state);
     }
 
-    private static void MoveOnto(UserState state, CardRecord from, CardRecord into)
+    internal static void MoveOnto(UserState state, CardRecord from, CardRecord into)
     {
         foreach (var code in from.Codes)
         {

@@ -22,6 +22,8 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
     private const string HideGsxKey = "hide_gsx";
     private const string SimBriefNameKey = "simbrief_name";
     private const string FiltersKey = "filters";
+    // A setting, not a column: the file keeps its version, so an older build still opens it (and drops these links when it saves).
+    private const string BuiltInLinksKey = "builtin_links";
 
     // The scan cache's options plus enum names: a reordered enum must not change a stored memo, and an unknown name or a number is damage.
     private static readonly JsonSerializerOptions Json = new(ContentJson.Options)
@@ -86,6 +88,13 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
         state.SimBriefName = settings.GetValueOrDefault(SimBriefNameKey);
         if (settings.TryGetValue(FiltersKey, out var filters))
             state.Filters = JsonSerializer.Deserialize<Dictionary<Category, IReadOnlyList<string>>>(filters, Json) ?? throw Damaged("The filters are empty.");
+
+        if (settings.TryGetValue(BuiltInLinksKey, out var json))
+        {
+            var links = JsonSerializer.Deserialize<Dictionary<long, string>>(json, Json) ?? throw Damaged("The built-in links are empty.");
+            foreach (var card in state.Cards)
+                card.BuiltIn = links.GetValueOrDefault(card.Id);
+        }
 
         var stored = settings.TryGetValue(NextCardIdKey, out var next) ? long.Parse(next, NumberStyles.None, CultureInfo.InvariantCulture) : 0;
         state.NextCardId = Math.Max(Math.Max(stored, maxId + 1), 1);
@@ -219,6 +228,8 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
         Put(HideGsxKey, state.ShowGsx ? null : "1");
         Put(SimBriefNameKey, state.SimBriefName);
         Put(FiltersKey, state.Filters.Values.Any(f => f.Count > 0) ? JsonSerializer.Serialize(state.Filters, Json) : null);
+        var links = state.Cards.Where(card => card.BuiltIn is not null).ToDictionary(card => card.Id, card => card.BuiltIn!);
+        Put(BuiltInLinksKey, links.Count > 0 ? JsonSerializer.Serialize(links, Json) : null);
     }
 
     private UserDataException Damaged(string detail) => UserDataException.Damaged(db.FilePath, detail);

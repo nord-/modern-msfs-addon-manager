@@ -2,6 +2,7 @@ using AddonManager.Core.Cards;
 using AddonManager.Core.Content;
 using AddonManager.Core.Packages;
 using AddonManager.Core.State;
+using AddonManager.Core.Tests.Fakes;
 using static AddonManager.Core.Tests.Content.ContentBuilder;
 
 namespace AddonManager.Core.Tests.Cards;
@@ -571,6 +572,71 @@ public sealed class BoardLayoutTests
             Manifest = new Manifest(name + " title", "Asobo Studio", type, "1.2.3", []),
             AircraftConfigs = [new AircraftConfig(container, baseContainer, "C152")],
         };
+
+    [Fact]
+    public void A_mod_of_a_built_in_aircraft_is_shown_on_that_aircrafts_card()
+    {
+        var w = NewWorld();
+        w.SimManaged(BuiltIn("asobo-aircraft-c152", "Asobo_C152") with { ThumbnailPath = @"C:\c152.jpg" });
+        w.Add(Titled(Aircraft("c152-mod", [("Asobo_C152", null)]), "Better 152") with { ThumbnailPath = @"C:\mod.jpg" });
+
+        var card = Assert.Single(Wall(w).Cards);
+
+        Assert.True(card.IsStored);
+        Assert.Equal(("asobo-aircraft-c152 title", @"C:\c152.jpg"), (card.Name, card.ImagePath));
+        Assert.Equal(new CardCredit("Asobo Studio", "1.2.3"), CardCredit.Of(card));
+        Assert.Equal("asobo-aircraft-c152", Assert.Single(card.BuiltIns).Name.Value);
+        Assert.Equal("c152-mod", Assert.Single(card.Packages).Name.Value);
+        Assert.True(CardSwitch.HasSwitchable(card));
+    }
+
+    [Fact]
+    public void A_livery_and_added_files_come_after_their_add_on_aircraft_on_its_card()
+    {
+        var w = NewWorld();
+        w.Add(Titled(Aircraft("z-plane", [("P", null)]), "Plane") with { ThumbnailPath = @"C:\plane.jpg" });
+        w.Add(Titled(Aircraft("a-livery", [("P_Red", "P")]), "Red") with { ThumbnailPath = @"C:\red.jpg" });
+        w.Add(Titled(Aircraft("b-cabin", airplaneFolders: ["P"]), "Cabin"));
+        w.Place();
+
+        var card = Assert.Single(Wall(w).Cards);
+
+        Assert.Equal(("Plane", @"C:\plane.jpg", 3), (card.Name, card.ImagePath, card.Packages.Count));
+    }
+
+    [Fact]
+    public void A_card_the_user_put_on_a_built_in_aircraft_is_shown_as_that_aircraft()
+    {
+        var w = NewWorld();
+        w.SimManaged(BuiltIn("asobo-aircraft-c152", "Asobo_C152") with { ThumbnailPath = @"C:\c152.jpg" });
+        w.Add(Titled(Aircraft("panel", airplaneFolders: ["Unknown"]), "Panel"));
+        w.Place();
+        w.State.Cards[0].BuiltIn = "asobo-aircraft-c152";
+
+        var card = Assert.Single(Wall(w).Cards);
+
+        Assert.Equal(("asobo-aircraft-c152 title", @"C:\c152.jpg", "C152"), (card.Name, card.ImagePath, card.TitleCode));
+        Assert.Equal(new CardCredit("Asobo Studio", "1.2.3"), CardCredit.Of(card));
+        Assert.Equal("asobo-aircraft-c152", Assert.Single(card.BuiltIns).Name.Value);
+    }
+
+    [Fact]
+    public void A_card_put_on_a_built_in_aircraft_does_not_take_that_aircraft_along_in_a_merge()
+    {
+        var w = NewWorld();
+        w.SimManaged(BuiltIn("asobo-aircraft-c152", "Asobo_C152"));
+        w.Add(Titled(Aircraft("plane", [("P", null)]), "Plane"));
+        w.Add(Titled(Aircraft("panel", airplaneFolders: ["Unknown"]), "Panel"));
+        w.Place();
+        var target = w.State.CardOf(PackageKey.Folder(new PackageName("plane")))!;
+        var linked = w.State.CardOf(PackageKey.Folder(new PackageName("panel")))!;
+        linked.BuiltIn = "asobo-aircraft-c152";
+
+        new CardEditor(new InMemoryUserStateStore(), TimeProvider.System).Merge(w.State, linked.Id, target.Id);
+
+        var card = Assert.Single(Wall(w).Cards, c => c.IsStored);
+        Assert.Equal(("Plane", 2, 0), (card.Name, card.Packages.Count, card.BuiltIns.Count));
+    }
 
     [Fact]
     public void A_built_in_aircraft_gets_a_card_that_is_not_stored()

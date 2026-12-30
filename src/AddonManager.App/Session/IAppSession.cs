@@ -144,6 +144,9 @@ public interface IAppSession
     /// <summary>Moves the Packages of <paramref name="dragged"/> onto <paramref name="target"/> and removes the emptied card.</summary>
     Task<string?> MergeAsync(CardRef dragged, CardRef target);
 
+    /// <summary>Takes a card the user put on a built-in aircraft (#74) off it again.</summary>
+    Task<string?> UnlinkBuiltInAsync(CardRef card);
+
     /// <summary>Moves the card to a menu section; one entering Scenery is merged into the card that has its ICAO codes.</summary>
     Task<string?> MoveToSectionAsync(CardRef card, Category section);
 }

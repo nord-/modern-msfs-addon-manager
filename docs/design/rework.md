@@ -47,6 +47,7 @@ First run is a start with no Libraries [rule 99, simpler].
 - "Enable all" and "Disable all", to the right of the tabs, turn the cards shown now on or off (the section and tab, after the filters and the text) in one change. They ask first and say how many cards change; a button with nothing to change is disabled [R #67, R 2026-12-29].
 - Tabs only in Scenery: "Airports" (cards with an ICAO code) and "Landscapes / Other" (all other cards). Aircraft and Other have no tabs [R 2026-12-08, rule 33]. Holding a dragged card over a tab for half a second switches to it, so the card can be dropped on a card there [R 2026-12-26].
 - Order: cards with a code by their (first) code, then cards without a code by name [K ok, rule 117].
+- Every card has the same size. The image fills the upper part; the text and the foot lie in a panel at the bottom, over a blurred, darkened copy of the image with a short fade at its top, and the panel grows upwards when the pills wrap [R 2026-12-30].
 - A card shows, top to bottom:
   - the image;
   - the title: the code, muted, followed by the name [R rule 124]; a card without a code shows only its name. On Scenery cards the code is the ICAO code; on Aircraft cards it is the type designator, the first when the card has several [R 2026-12-08];

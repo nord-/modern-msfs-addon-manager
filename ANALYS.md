@@ -618,6 +618,10 @@ Utformning:
 - Kopplingen sparas som en inställning, så databasens version är oförändrad.
 - Skanningens cache har en läsarversion, så uppdateringen läser om paketen utan F5.
 
+## Kortens utseende (2026-12-30)
+
+Rickards val av tre förslag: B med suddig, tonad bakgrund ("B2"). Kortet är 320×240 i stället för 320×320, så att mindre yta blir tom. Bilden fyller övre delen och texten ligger i en panel längst ned, över en suddig och mörkad kopia av bilden, med en smal toning i överkanten. Panelen växer uppåt när taggarna radbryts (högst tre rader), så alla kort är lika höga. Texten "On"/"Off" vid switcharna är borttagen eftersom den inte säger något utöver själva switchen.
+
 ## Komponenter och bedömd svårighet
 
 | Del | Svårighet | Anteckning |

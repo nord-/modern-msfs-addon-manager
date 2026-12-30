@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:local="clr-namespace:AddonManager.App.Views"
-             Width="320" Height="320" Margin="0,0,12,12">
+             Width="320" Height="240" Margin="0,0,12,12">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolVisibility" />
         <local:TabSymbolConverter x:Key="TabSymbol" />
@@ -20,72 +20,96 @@
     </UserControl.Resources>
     <Border x:Name="Frame" Style="{StaticResource CardFrameStyle}" Cursor="Hand" MouseLeftButtonDown="OnPress" MouseLeftButtonUp="OnRelease" LostMouseCapture="OnCaptureLost"
             MouseMove="OnMove" AllowDrop="True" DragOver="OnDragOver" DragLeave="OnDragLeave" Drop="OnDrop">
+        <!-- The picture fills the top and the panel at the bottom grows upwards over it, so every card is as high as the next. -->
         <Grid>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="{StaticResource CardImageHeight}" />
-                <RowDefinition Height="*" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-
-            <Grid Grid.Row="0">
-                <ui:SymbolIcon FontSize="64" Symbol="{Binding Tab, Converter={StaticResource TabSymbol}}"
+            <Grid Height="170" VerticalAlignment="Top">
+                <ui:SymbolIcon FontSize="56" Symbol="{Binding Tab, Converter={StaticResource TabSymbol}}" Margin="0,0,0,22"
                                Foreground="{StaticResource PlaceholderBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
                                Visibility="{Binding Image, Converter={StaticResource Present}, ConverterParameter=Invert}" />
-                <Image Source="{Binding Image}" Stretch="UniformToFill" />
+                <Border>
+                    <Border.Background>
+                        <ImageBrush ImageSource="{Binding Image}" Stretch="UniformToFill" AlignmentY="Top" />
+                    </Border.Background>
+                </Border>
             </Grid>
 
-            <StackPanel Grid.Row="1" Margin="12,10">
-                <!-- One line: the code, dimmed, then the name without the code (Rickard, 2026-11-15). A null code shows nothing, not the space. -->
-                <TextBlock TextTrimming="CharacterEllipsis" FontSize="16" ToolTip="{Binding Name}">
-                    <Run Text="{Binding Code, Mode=OneWay, StringFormat='{}{0} '}" Foreground="{StaticResource DimmedTextBrush}" /><Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" />
-                </TextBlock>
-                <TextBlock Style="{StaticResource CardText}" Text="{Binding Subtitle, TargetNullValue=''}" />
-                <TextBlock TextTrimming="CharacterEllipsis" ToolTip="{Binding Credit.Text}" Visibility="{Binding Credit, Converter={StaticResource Present}}"><Run Text="{Binding Credit.Creator, Mode=OneWay}" /><Run Text="{Binding Credit.VersionPart, Mode=OneWay}" Foreground="{StaticResource DimmedTextBrush}" /></TextBlock>
-                <TextBlock Text="&#x26A0; Duplicates" Foreground="{StaticResource StatusAmberBrush}"
-                           Visibility="{Binding HasDuplicates, Converter={StaticResource BoolVisibility}}" />
-            </StackPanel>
+            <Grid VerticalAlignment="Bottom" MinHeight="82" ClipToBounds="True">
+                <!-- A short fade at the top, so the edge against the picture is not sharp. -->
+                <Grid>
+                    <Grid.OpacityMask>
+                        <LinearGradientBrush MappingMode="Absolute" StartPoint="0,0" EndPoint="0,14">
+                            <GradientStop Color="Transparent" Offset="0" />
+                            <GradientStop Color="Black" Offset="1" />
+                        </LinearGradientBrush>
+                    </Grid.OpacityMask>
+                    <!-- A blurred, darkened copy of the picture. A brush, so it takes its size from the text and not from the picture. -->
+                    <Border Margin="-30">
+                        <Border.Background>
+                            <ImageBrush ImageSource="{Binding Image}" Stretch="UniformToFill" />
+                        </Border.Background>
+                        <Border.Effect>
+                            <BlurEffect Radius="36" RenderingBias="Performance" />
+                        </Border.Effect>
+                    </Border>
+                    <Border Background="{StaticResource CardTintBrush}" />
+                </Grid>
 
-            <DockPanel Grid.Row="2" Margin="12,0,12,10" LastChildFill="False">
-                <ui:ToggleSwitch DockPanel.Dock="Left" VerticalAlignment="Bottom" AutomationProperties.Name="{Binding Title}" IsChecked="{Binding SwitchOn, Mode=OneWay}" Command="{Binding ToggleCommand}"
-                                 Style="{StaticResource CardSwitchStyle}" Visibility="{Binding HasSwitch, Converter={StaticResource BoolVisibility}}" />
-                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Bottom" Visibility="{Binding IsNotFound, Converter={StaticResource BoolVisibility}}">
-                    <TextBlock Text="Not found" Foreground="{StaticResource StatusAmberBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                    <ui:Button Content="Remove" Command="{Binding RemoveCommand}" />
-                </StackPanel>
-                <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Pills}" VerticalAlignment="Center" Margin="8,0,0,0" Focusable="False">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <local:PillPanel />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Border x:Name="Pill" Style="{StaticResource PillStyle}" Margin="6,2,0,2">
-                                <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
-                            </Border>
-                            <DataTemplate.Triggers>
-                                <DataTrigger Binding="{Binding Kind}" Value="Tag">
-                                    <Setter TargetName="Pill" Property="Background" Value="{StaticResource TagBrush}" />
-                                    <Setter TargetName="Pill" Property="TextElement.Foreground" Value="{StaticResource TagTextBrush}" />
-                                    <Setter TargetName="Pill" Property="TextElement.FontWeight" Value="Normal" />
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding Kind}" Value="Marketplace">
-                                    <Setter TargetName="Pill" Property="Background" Value="{StaticResource SourceBlueBrush}" />
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding Kind}" Value="Installed">
-                                    <Setter TargetName="Pill" Property="Background" Value="{StaticResource StatusGreenBrush}" />
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding Kind}" Value="TwoProfiles">
-                                    <Setter TargetName="Pill" Property="Background" Value="{StaticResource StatusAmberBrush}" />
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding Kind}" Value="Missing">
-                                    <Setter TargetName="Pill" Property="Background" Value="{StaticResource StatusRedBrush}" />
-                                </DataTrigger>
-                            </DataTemplate.Triggers>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </DockPanel>
+                <!-- The text starts at the top of the panel and the foot is at its bottom, so spare height never lands above the title. -->
+                <DockPanel Margin="12,8,12,10" LastChildFill="False">
+                    <StackPanel DockPanel.Dock="Top">
+                        <!-- One line: the code, dimmed, then the name without the code (Rickard, 2026-11-15). A null code shows nothing, not the space. -->
+                        <TextBlock TextTrimming="CharacterEllipsis" FontSize="15" ToolTip="{Binding Name}">
+                            <Run Text="{Binding Code, Mode=OneWay, StringFormat='{}{0} '}" Foreground="{StaticResource DimmedTextBrush}" /><Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" />
+                        </TextBlock>
+                        <TextBlock Style="{StaticResource CardText}" FontSize="12" Text="{Binding Subtitle, TargetNullValue=''}" />
+                        <TextBlock FontSize="12" TextTrimming="CharacterEllipsis" ToolTip="{Binding Credit.Text}" Visibility="{Binding Credit, Converter={StaticResource Present}}"><Run Text="{Binding Credit.Creator, Mode=OneWay}" /><Run Text="{Binding Credit.VersionPart, Mode=OneWay}" Foreground="{StaticResource DimmedTextBrush}" /></TextBlock>
+                        <TextBlock FontSize="12" Text="&#x26A0; Duplicates" Foreground="{StaticResource StatusAmberBrush}"
+                                   Visibility="{Binding HasDuplicates, Converter={StaticResource BoolVisibility}}" />
+                    </StackPanel>
+
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" LastChildFill="False">
+                        <ui:ToggleSwitch DockPanel.Dock="Left" VerticalAlignment="Bottom" AutomationProperties.Name="{Binding Title}" IsChecked="{Binding SwitchOn, Mode=OneWay}" Command="{Binding ToggleCommand}"
+                                         Style="{StaticResource CardSwitchStyle}" Visibility="{Binding HasSwitch, Converter={StaticResource BoolVisibility}}" />
+                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Bottom" Visibility="{Binding IsNotFound, Converter={StaticResource BoolVisibility}}">
+                            <TextBlock Text="Not found" Foreground="{StaticResource StatusAmberBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <ui:Button Content="Remove" Command="{Binding RemoveCommand}" />
+                        </StackPanel>
+                        <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Pills}" VerticalAlignment="Center" Margin="8,0,0,0" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <local:PillPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border x:Name="Pill" Style="{StaticResource PillStyle}" Margin="6,2,0,2">
+                                        <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                                    </Border>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding Kind}" Value="Tag">
+                                            <Setter TargetName="Pill" Property="Background" Value="{StaticResource TagBrush}" />
+                                            <Setter TargetName="Pill" Property="TextElement.Foreground" Value="{StaticResource TagTextBrush}" />
+                                            <Setter TargetName="Pill" Property="TextElement.FontWeight" Value="Normal" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Kind}" Value="Marketplace">
+                                            <Setter TargetName="Pill" Property="Background" Value="{StaticResource SourceBlueBrush}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Kind}" Value="Installed">
+                                            <Setter TargetName="Pill" Property="Background" Value="{StaticResource StatusGreenBrush}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Kind}" Value="TwoProfiles">
+                                            <Setter TargetName="Pill" Property="Background" Value="{StaticResource StatusAmberBrush}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Kind}" Value="Missing">
+                                            <Setter TargetName="Pill" Property="Background" Value="{StaticResource StatusRedBrush}" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </DockPanel>
+                </DockPanel>
+            </Grid>
         </Grid>
     </Border>
 </UserControl>

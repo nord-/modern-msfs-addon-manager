@@ -19,7 +19,7 @@
             <ItemsControl.Resources>
                 <DataTemplate DataType="{x:Type vm:GsxProfileRow}">
                     <DockPanel Margin="0,0,0,6">
-                        <ui:ToggleSwitch DockPanel.Dock="Left" Margin="0,0,10,0" VerticalAlignment="Center" IsChecked="{Binding On, Mode=OneWay}"
+                        <ui:ToggleSwitch DockPanel.Dock="Left" Margin="0,0,10,0" VerticalAlignment="Center" Style="{StaticResource CardSwitchStyle}" IsChecked="{Binding On, Mode=OneWay}"
                                          AutomationProperties.Name="{Binding Name}" Click="OnProfileSwitchClick" />
                         <StackPanel VerticalAlignment="Center">
                             <StackPanel.Style>

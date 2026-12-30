@@ -54,23 +54,24 @@ First run is a start with no Libraries [rule 99, simpler].
   - creator and version, each shown alone when the other is missing [R rule 121];
   - "⚠ Duplicates" in yellow when the card holds two or more copies of one Package (3.3) [R 2026-12-08];
   - the foot: the switch on the left, the pills right-aligned [R 2026-12-08].
-- The switch [R rules 118–120]: on when any switchable Package of the card is on; a click on a card that is partly on turns all off; no switch when nothing on the card can be switched. A refused click goes to the banner and the switch snaps back [K ok, rule 78].
+- The switch [R rules 118–120]: on when any switchable Package of the card is on; a click on a card that is partly on turns all off; no switch when nothing on the card can be switched, such as a built-in aircraft (4.2). A refused click goes to the banner and the switch snaps back [K ok, rule 78].
 - Pills, from the right: GSX, text only, green with one profile that is on, amber with more than one, red with none (6) [R rules 92, 93]; MARKETPLACE only on a card that holds nothing but built-in parts and GSX profiles, with at least one built-in part [R rule 122]; then the card's tags in grey (4.5), wrapping upward [R #50, R 2026-12-28], at most three lines.
 - A card whose Packages are all Not found shows "Not found" and a Remove button instead of the switch [R rule 50].
-- Drag a card onto another card to merge (asks first), onto a menu section to move (never asks) [R rules 48, 53, 54]. A card cannot be dragged to a tab, since the tab follows the code [rule 29, simpler].
+- Drag a card onto another card to merge (asks first), onto a menu section to move (never asks) [R rules 48, 53, 54]. A card cannot be dragged to a tab, since the tab follows the code [rule 29, simpler]. The card of a built-in aircraft (4.2) can neither be dragged nor take a drop [R #71, R 2026-12-30].
 
 ### 2.5 Card dialog
 
-Opened by a click on a card.
+Opened by a click on a card. A built-in aircraft (4.2) opens a read-only dialog with its code, name and built-in part, as a Marketplace airport on the World Map does [R #71, R 2026-12-30].
 
 - Header: the image with the menu "Image ▾" (the Packages' thumbnails, "Choose file…", "Automatic"), the Refresh button ⟳ and the close button, the name (editable, saved at once), the ICAO codes as chips with × and an "add code…" field with suggestions, and the card's switch [R 2026-10-28, R rule 58, R rule 118].
 - ⟳ reads everything on the card again, changed or not. Opening a card reads its changed Packages again in the background, and the dialog follows if anything was new (3.2) [R #47, R 2026-12-28].
 - Column "Tags", to the right of the sections: one row per tag with ×, and a text box with the tags of all cards as suggestions and the button Add [R #50, R 2026-12-28].
 - Section "Packages", one row per Package [R rule 121, R #30]:
-  - a Library Package: its name; "creator · vX · <path>"; a Split button when the card has at least two Packages that are not GSX profiles [R 2026-10-28, K ok rule 41];
-  - a built-in part: its name; "creator · vX · built in"; the MARKETPLACE pill [K ok];
+  - a Library Package: its name; "creator · vX"; its path; a Split button when the card has at least two Packages that are not GSX profiles [R 2026-10-28, K ok rule 41];
+  - a built-in part: its name; "creator · vX · built in"; the MARKETPLACE pill [K ok]; its path;
   - a Not found Package: its name and "· Not found"; its path; Remove, which forgets it at once without a question [R rule 50, K ok rule 40];
   - copies of one Package: the copy in use reads "In use", every other copy has "Use this copy", and the dialog says "Only one can be on." [R 2026-12-08]. "Use this copy" is shown only while the Package is on, since no choice is stored [R 2026-12-26].
+  - a path is a link that opens the folder in Explorer; a folder that is gone since the scan is said in the banner. The path of a Not found Package is plain text [R #72, R 2026-12-30].
 - Section "GSX", on every card with an ICAO code:
   - the heading "GSX" with no pill, and a magnifier button (tooltip "Search flightsim.to") that opens `https://flightsim.to/miscellaneous/gsx-pro?q=<first code>` [R #30, R 2026-12-08];
   - one row per profile: a switch that turns it on and off (6), dimmed while off [R #53, R 2026-12-28], its file name, and "by <creator> · v<version> · for <scenario>" on one line, cut with "…" at the row's width, the full line as a tooltip; no path [R 2026-12-08, tooltip K ok];
@@ -141,6 +142,8 @@ Read from `UserCfg.opt` (`InstalledPackagesPath`); when that fails, picked by th
 
 - One card per Container [R rule 51, rule 36 simpler]. A Package with several Containers goes by its first Container by name [K ok, audit 2026-12-08]. A Package with `content_type` `INSTRUMENTS` is an Aircraft Package and gets a card of its own.
 - A livery for a built-in aircraft (its `base_container` names a built-in Container) goes to one card per built-in aircraft, which holds every such livery and the built-in part. The card takes its title, creator and version from the built-in aircraft and its image from a livery; its switch turns all its liveries on or off [R 2026-12-08, R rule 52].
+- Every other built-in aircraft installed in Official, Marketplace purchases included, gets a card of its own with its type designator, name, creator, version, image and the MARKETPLACE pill. Which ones there are follows from the edition, since only what is installed counts. Built-in liveries, air traffic, Packages of another `content_type` than `AIRCRAFT` and the shared parts named "…-common" get none. The card is computed, not stored: it has no switch and cannot be edited, merged or moved [R #71, R 2026-12-30].
+- The image of a built-in Package without a thumbnail in `ContentInfo` is the `thumbnail.jpg` of its paint, `texture` before `texture.<name>` [R #71].
 - Every other Aircraft Package, such as a livery pack for an add-on aircraft, gets a card of its own, which the user drags onto the aircraft [rule 36, simpler].
 - `icao_type_designator` is read from `aircraft.cfg` and shown muted before the card's name, the first when the card has several [R rule 51, R 2026-12-08].
 
@@ -283,7 +286,7 @@ Outcome: **keep** (decided by Rickard before, still holds), **yes** (approved 20
 | 49 | Oldest card with all codes | keep | R before #35 |
 | 50 | Not found with Remove | keep | R before #35 |
 | 51 | Aircraft by Container, designator read | keep; designator muted before the name | R 2026-10-29, R 2026-12-08 |
-| 52 | Built-in shown when the user has an add-on | keep; Scenery by code, Aircraft via liveries of a built-in aircraft, one card per built-in aircraft | R before #35, R 2026-12-08 |
+| 52 | Built-in shown when the user has an add-on | keep; Scenery by code, Aircraft always, one card per built-in aircraft, shared with its liveries (#71) | R before #35, R 2026-12-08, R 2026-12-30 |
 | 53 | Merge asks first | keep | R before #35 |
 | 54 | A move never asks | keep | R before #35 |
 | 55 | Moved to Scenery gets codes | keep | R before #35 |

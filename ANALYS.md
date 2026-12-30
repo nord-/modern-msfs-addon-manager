@@ -591,6 +591,17 @@ Byggda i en gemensam PR; den manuella kontrollen återstår. Rickards beslut:
 - **Taggar i Settings** (#69): × tar bort taggen från alla kort. Ett nytt tillägg i en mapp med det namnet får den igen.
 - **Nästa release är 1.0.** En commit med raden `Release-As: 1.0.0` bestämmer versionen (`tools/next-version.ps1`), eftersom commit-typerna aldrig höjer major före 1.0.
 
+## Inbyggda flygplan och länk till mappen (2026-12-30, #71, #72)
+
+Byggda i en gemensam PR. Rickards beslut:
+
+- **Inbyggda flygplan får egna kort** (#71) med MARKETPLACE och utan switch. Ersätter att de bara syntes via liveries. Finns redan ett kort med liveries för flygplanet används det.
+- **Listan kommer från `Official`**, inte från en lista på webben, så den stämmer med den installerade utgåvan. Köp på Marketplace kommer med.
+- **Korten sparas inte.** De kan inte döpas om, taggas, slås ihop eller flyttas, och databasens version är oförändrad.
+- **Ett flygplan räknas som AI-trafik bara när ingen variant går att flyga.** Tidigare räckte en AI-variant, så TBM 930 och C172 G1000 saknades, även i kontrollen av SimBrief-flygningen.
+- **Bilderna** ligger för de flesta av Asobos flygplan i `texture`-mappen. Skanningens cache töms inte av uppdateringen, så bilderna, TBM 930 och C172 G1000 syns först efter en F5.
+- **Sökvägen i dialogen** (#72) är en länk som öppnar mappen i Utforskaren.
+
 ## Komponenter och bedömd svårighet
 
 | Del | Svårighet | Anteckning |

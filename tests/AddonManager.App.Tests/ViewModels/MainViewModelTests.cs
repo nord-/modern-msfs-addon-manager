@@ -17,6 +17,7 @@ public sealed class MainViewModelTests
     private readonly List<(string Caption, string Text)> prompts = [];
     private readonly List<bool> defaults = [];
     private bool answer = true;
+    private Action<string> openLink = _ => { };
     private Func<string?, Task<ImageSource?>> loader;
 
     public MainViewModelTests() => loader = _ => Task.FromResult<ImageSource?>(null);
@@ -31,7 +32,7 @@ public sealed class MainViewModelTests
         {
             loads.Add(path);
             return loader(path);
-        }, () => null, _ => { }), _ => Task.FromResult(new Infrastructure.SimBriefResult(null, null)));
+        }, () => null, link => openLink(link)), _ => Task.FromResult(new Infrastructure.SimBriefResult(null, null)));
 
     private static string[] Names(MainViewModel vm) => [.. vm.Cards.Select(c => c.Name)];
 
@@ -854,6 +855,33 @@ public sealed class MainViewModelTests
 
         Assert.Null(vm.CardDialog);
         Assert.Equal("LFCS", vm.AirportDialog?.Code.Value);
+    }
+
+    [Fact]
+    public void A_folder_opens_with_a_trailing_separator()
+    {
+        var opened = new List<string>();
+        openLink = opened.Add;
+        var folder = Path.TrimEndingDirectorySeparator(Path.GetTempPath());
+
+        var vm = Create();
+        vm.OpenFolderCommand.Execute(folder);
+
+        Assert.Equal([folder + Path.DirectorySeparatorChar], opened);
+        Assert.Empty(vm.BannerLines);
+    }
+
+    [Fact]
+    public void A_folder_that_is_gone_or_will_not_open_goes_to_the_banner()
+    {
+        openLink = _ => throw new InvalidOperationException();
+        var vm = Create();
+
+        vm.OpenFolderCommand.Execute(@"C:\no\such\folder");
+        Assert.Equal([@"C:\no\such\folder is gone. Press F5 to rescan."], vm.BannerLines);
+
+        vm.OpenFolderCommand.Execute(Path.GetTempPath());
+        Assert.Equal([$"{Path.GetTempPath()} could not be opened."], vm.BannerLines);
     }
 
     [Fact]

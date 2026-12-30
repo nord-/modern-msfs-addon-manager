@@ -130,6 +130,28 @@ public sealed partial class MainViewModel : ObservableObject
         Open(card.Ref, lastBoard);
     }
 
+    /// <summary>The path of a dialog row: opens the folder in Explorer (#72).</summary>
+    [RelayCommand]
+    private void OpenFolder(string path)
+    {
+        ClearNotice();
+        if (!Directory.Exists(path))
+        {
+            ShowNotice($"{path} is gone. Press F5 to rescan.");
+            return;
+        }
+
+        try
+        {
+            // The trailing separator names the folder, never a program beside it such as "name.exe".
+            services.OpenLink(Path.TrimEndingDirectorySeparator(path) + Path.DirectorySeparatorChar);
+        }
+        catch (Exception)
+        {
+            ShowNotice($"{path} could not be opened.");
+        }
+    }
+
     private void Open(CardRef card, Board board)
     {
         CardDialog = new CardDialogViewModel(session, board, card, services, ShowNotice, ClearNotice);

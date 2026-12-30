@@ -5,6 +5,7 @@
              xmlns:local="clr-namespace:AddonManager.App.Views">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <local:PresentToVisibilityConverter x:Key="Present" />
     </UserControl.Resources>
     <StackPanel>
         <TextBlock Text="Packages" FontWeight="SemiBold" FontSize="16" Margin="0,0,0,6" />
@@ -35,7 +36,10 @@
                         </StackPanel>
                         <StackPanel>
                             <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                            <TextBlock Text="{Binding Detail}" Opacity="0.8" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Detail}" Opacity="0.8" TextWrapping="Wrap" Visibility="{Binding Detail, Converter={StaticResource Present}}" />
+                            <TextBlock TextWrapping="Wrap" Visibility="{Binding FolderPath, Converter={StaticResource Present}}">
+                                <Hyperlink Command="{Binding DataContext.OpenFolderCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding FolderPath}" ToolTip="Open in Explorer" Foreground="{StaticResource SourceBlueBrush}"><Run Text="{Binding FolderPath, Mode=OneWay}" /></Hyperlink>
+                            </TextBlock>
                         </StackPanel>
                     </DockPanel>
                 </DataTemplate>
@@ -56,6 +60,9 @@
                                 <TextBlock Text="MARKETPLACE" />
                             </Border>
                         </WrapPanel>
+                        <TextBlock TextWrapping="Wrap" Visibility="{Binding FolderPath, Converter={StaticResource Present}}">
+                            <Hyperlink Command="{Binding DataContext.OpenFolderCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding FolderPath}" ToolTip="Open in Explorer" Foreground="{StaticResource SourceBlueBrush}"><Run Text="{Binding FolderPath, Mode=OneWay}" /></Hyperlink>
+                        </TextBlock>
                     </StackPanel>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>

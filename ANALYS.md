@@ -652,6 +652,17 @@ Issue #78, Rickard: tillägg i Aircraft som inte direkt hör till ett flygplan s
 
 FSLTL har `content_type` `AIRCRAFT` och hamnar där av sig självt. AIG har `MISC` och hamnar i menysektionen Other tills användaren flyttar det. Ingen regel för AI-trafik, eftersom den även skulle flytta till exempel `apronlife-jetway-helper`.
 
+## Snabbare start och filbevakning (2026-12-31)
+
+Issue #80, spec [`2026-12-31-start-faster-design.md`](https://github.com/nord-/modern-msfs-addon-manager/blob/703c22829096530b84827e4105eddc3c517957d5/docs/superpowers/specs/2026-12-31-start-faster-design.md). Det här ersätter #34:s beslut att inte bevaka några mappar och att inte visa något förrän skanningen är klar. Skälet till #34 var att väggen annars byggdes av halva resultat och att bevakningen blev en andra sorts skanning med egna regler. Nu väntar väggen inte längre på något halvt (den byggs av den senaste färdiga skanningen i cachen), och det finns bara en skanning, som kan få en lista med paketmappar. Bevakningen och Refresh på ett kort använder samma väg.
+
+- Bara korten i och nära vyn skapas (`VirtualizingWrapPanel`).
+- Väggen visas från cachen direkt vid start och går att använda; skanningen går bakom den. En tom cache fylls helt eller inte alls.
+- Kort kan slås om och ändras under en skanning; Library-listan och "Show GSX profiles" är låsta så länge.
+- En uppdateringsknapp vid sidrubriken gör samma sak som F5 och är en snurra medan en skanning går.
+- Analysen görs bara när ett paket är nytt, borta eller ändrat, eller när kopplingarna ändrats.
+- Libraries (med undermappar) och GSX-mappen bevakas, med 2 sekunders tystnad före skanningen. **Community bevakas fortfarande inte.**
+
 ## Komponenter och bedömd svårighet
 
 | Del | Svårighet | Anteckning |

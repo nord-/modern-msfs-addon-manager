@@ -202,19 +202,32 @@ public sealed class AirportRingsTests
     }
 
     [Fact]
-    public void A_marketplace_airport_without_a_card_has_no_card_id_and_lists_its_packages()
+    public void A_marketplace_airport_without_an_add_on_has_its_built_in_card()
     {
         var w = NewWorld();
         var content = Scenery("asobo-airport", creator: "Asobo", fullRecords: [World.At("ESSA", "Arlanda")]);
-        w.SimManaged(content with { Manifest = content.Manifest with { PackageVersion = "1.0.0" } });
+        w.SimManaged(content with { Manifest = content.Manifest with { PackageVersion = "1.0.0" }, ThumbnailPath = @"C:\t.jpg" });
 
         var ring = Ring(w, "ESSA")!;
+        var card = Assert.Single(BoardBuilder.Build(w.State, w.Input()).Cards);
 
-        Assert.Null(ring.CardId);
-        Assert.Equal("Arlanda", ring.Name);
-        Assert.Equal(new GeoPoint(59, 17), ring.Position);
-        var part = Assert.Single(ring.Marketplace);
-        Assert.Equal(("Asobo", "1.0.0"), (part.Creator, part.Version));
+        Assert.Equal((card.Id, "Arlanda", new GeoPoint(59, 17)), (ring.CardId, ring.Name, ring.Position));
+        Assert.Equal((false, CardTab.Airports, "ESSA Arlanda", @"C:\t.jpg"), (card.IsStored, card.Tab, card.Name, card.ImagePath));
+        Assert.Equal(new CardCredit("Asobo", "1.0.0"), CardCredit.Of(card));
+        Assert.Empty(w.State.Cards);
+    }
+
+    [Fact]
+    public void A_marketplace_airport_opens_the_add_on_card_that_was_moved_out_of_scenery()
+    {
+        var w = NewWorld();
+        Marketplace(w, "ESSA");
+        w.Add(Scenery("essa-x", ["ESSA"]));
+        w.Place();
+        var card = Assert.Single(w.State.Cards);
+        card.Section = Category.Other;
+
+        Assert.Equal(card.Id, Ring(w, "ESSA")!.CardId);
     }
 
     [Fact]

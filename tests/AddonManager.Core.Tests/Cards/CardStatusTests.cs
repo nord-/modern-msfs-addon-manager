@@ -209,14 +209,14 @@ public sealed class CardStatusTests
     }
 
     [Fact]
-    public void A_built_in_airport_without_a_user_card_gives_no_card()
+    public void A_built_in_airport_without_a_user_card_gives_a_card_that_is_not_stored()
     {
         var w = NewWorld();
         w.SimManaged(Scenery("asobo-airport-eham", ["EHAM"]));
 
         var board = Wall(w);
 
-        Assert.Empty(board.Cards);
+        Assert.False(Assert.Single(board.Cards).IsStored);
     }
 
     [Fact]

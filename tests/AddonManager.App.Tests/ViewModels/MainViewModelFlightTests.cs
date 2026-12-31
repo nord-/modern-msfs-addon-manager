@@ -229,24 +229,23 @@ public sealed class MainViewModelFlightTests
     }
 
     [Theory]
-    //          ring   ring's card  card   opens card  opens airport
-    [InlineData(true,  true,        true,  true,       false)]
-    [InlineData(true,  false,       false, false,      true)]
-    [InlineData(false, false,       true,  true,       false)]
-    [InlineData(false, false,       false, false,      false)]
-    public async Task A_row_opens_what_the_ring_opens(bool ring, bool ringCard, bool card, bool opensCard, bool opensAirport)
+    //          ring   card   opens card
+    [InlineData(true,  true,  true)]
+    [InlineData(false, true,  true)]
+    [InlineData(false, false, false)]
+    public async Task A_row_opens_what_the_ring_opens(bool ring, bool card, bool opensCard)
     {
         var board = Board(Card(1, "ESSA Arlanda", codes: ["ESSA"]));
         if (card)
             board = board.With(Facts("ESSA", addOns: [1], card: 1));
         if (ring)
-            board = board with { Rings = [Ring("ESSA", cardId: ringCard ? 1 : null)] };
+            board = board with { Rings = [Ring("ESSA", cardId: 1)] };
         var vm = Create(board);
         await vm.GetFlightCommand.ExecuteAsync(null);
 
         vm.OpenFlightRowCommand.Execute(vm.FlightPanel!.Rows[0]);
 
-        Assert.Equal((opensCard, opensAirport), (vm.CardDialog is not null, vm.AirportDialog is not null));
+        Assert.Equal(opensCard, vm.CardDialog is not null);
     }
 
     [Fact]
@@ -266,7 +265,6 @@ public sealed class MainViewModelFlightTests
 
         vm.OpenFlightRowCommand.Execute(vm.FlightPanel.Rows[0]);
         Assert.Same(dialog, vm.CardDialog);
-        Assert.Null(vm.AirportDialog);
     }
 
     [Fact]

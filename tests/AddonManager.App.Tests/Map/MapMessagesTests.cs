@@ -16,7 +16,7 @@ public sealed class MapMessagesTests
         CultureInfo.CurrentCulture = new CultureInfo("sv-SE");
         try
         {
-            var ring = new AirportRing(Code("EHAM"), "Schiphol", new GeoPoint(52.3, 4.75), RingColor.Yellow, true, 1, []);
+            var ring = new AirportRing(Code("EHAM"), "Schiphol", new GeoPoint(52.3, 4.75), RingColor.Yellow, true, 1);
             Assert.Equal(
                 """{"type":"rings","rings":[{"code":"EHAM","name":"Schiphol","lat":52.3,"lon":4.75,"color":"yellow","dashed":true}]}""",
                 MapMessages.Rings([ring]));

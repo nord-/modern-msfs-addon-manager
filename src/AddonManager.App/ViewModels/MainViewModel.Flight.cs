@@ -102,7 +102,7 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private void OpenFlightRow(FlightRowViewModel? row)
     {
-        if (row is null || lastBoard is null || CardDialog is not null || AirportDialog is not null)
+        if (row is null || lastBoard is null || CardDialog is not null)
             return;
 
         if (row.Airport is { } code && lastBoard.Rings.FirstOrDefault(r => r.Code == code) is { } ring)

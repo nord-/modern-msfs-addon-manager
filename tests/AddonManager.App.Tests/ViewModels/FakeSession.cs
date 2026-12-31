@@ -150,6 +150,15 @@ internal sealed class FakeSession : IAppSession
         return FiltersHold?.Task ?? Task.FromResult(FiltersMessage);
     }
 
+    /// <summary>What each <c>ShowBuiltInAirportsAsync</c> call asked for; it returns <c>FiltersMessage</c>.</summary>
+    public List<bool> BuiltInShown { get; } = [];
+
+    public Task<string?> ShowBuiltInAirportsAsync(bool show)
+    {
+        BuiltInShown.Add(show);
+        return Task.FromResult(FiltersMessage);
+    }
+
     /// <summary>The cards of each <c>SetCardsAsync</c> call that turns on.</summary>
     public List<IReadOnlyList<CardRef>> TurnedOn { get; } = [];
 
@@ -406,8 +415,8 @@ internal static class Boards
 
     public static Board Board(params Card[] cards) => new(cards);
 
-    public static AirportRing Ring(string code, string? name = null, long? cardId = null, params BuiltInPart[] marketplace)
-        => new(Code(code), name, new GeoPoint(1, 1), RingColor.Blue, false, cardId, marketplace);
+    public static AirportRing Ring(string code, string? name = null, long? cardId = null)
+        => new(Code(code), name, new GeoPoint(1, 1), RingColor.Blue, false, cardId);
 
     public static SessionView Ready(Board board, ScanProgress? progress = null, string? error = null) => new(SessionPhase.Ready, board, progress, error);
 }

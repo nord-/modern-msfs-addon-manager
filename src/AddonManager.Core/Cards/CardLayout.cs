@@ -71,7 +71,7 @@ internal sealed record CardLayout(
     }
 
     /// <summary>A Scenery card with exactly one ICAO code whose Airport has a known name: "EHAM Schiphol".</summary>
-    private static string? SceneryName(Category section, IReadOnlyList<AirportCode> codes, string? airportName)
+    internal static string? SceneryName(Category section, IReadOnlyList<AirportCode> codes, string? airportName)
         => section == Category.Scenery && codes.Count == 1 && airportName is not null ? $"{codes[0].Value} {airportName}" : null;
 
     /// <summary>An Aircraft card: its first add-on aircraft Package by name, else the built-in aircraft it shows.</summary>

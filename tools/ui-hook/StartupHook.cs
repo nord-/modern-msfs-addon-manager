@@ -1,10 +1,13 @@
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 // The runtime requires this name, outside any namespace (DOTNET_STARTUP_HOOKS).
 internal class StartupHook
@@ -100,6 +103,28 @@ internal class StartupHook
                     return "error: not a flight";
                 window.DataContext.GetType().GetMethod("ShowFlight")!.Invoke(window.DataContext, [flight]);
                 break;
+            // How many elements of a type are loaded, hidden ones too: "count CardView".
+            case "count":
+                return $"{All(window, parts[1]).Count()}";
+            // Scrolls the first ScrollViewer inside a control, or only says where it is: "scroll CardWall 5000".
+            case "scroll":
+                var scroll = parts[1].Split(' ', 2);
+                if (Find(window, scroll[0]) is not { } within || All(within, nameof(ScrollViewer)).FirstOrDefault() is not ScrollViewer viewer)
+                    return $"error: no ScrollViewer in {scroll[0]}";
+                if (scroll.Length > 1)
+                {
+                    viewer.ScrollToVerticalOffset(double.Parse(scroll[1], CultureInfo.InvariantCulture));
+                    viewer.UpdateLayout();
+                }
+                return $"offset={viewer.VerticalOffset.ToString(CultureInfo.InvariantCulture)} of {viewer.ScrollableHeight.ToString(CultureInfo.InvariantCulture)}";
+            // The window as WPF draws it, also when the screen is locked and PrintWindow gives white. No WebView2.
+            case "render":
+                var image = new RenderTargetBitmap((int)window.ActualWidth, (int)window.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+                image.Render(window);
+                var png = new PngBitmapEncoder { Frames = { BitmapFrame.Create(image) } };
+                using (var file = File.Create(parts[1]))
+                    png.Save(file);
+                break;
             default:
                 return $"error: unknown command '{command}'";
         }
@@ -131,6 +156,18 @@ internal class StartupHook
         return $"focused={focused?.GetType().Name ?? "null"} name='{focused?.Name}' dialog='{dialog}' " +
                $"logical={FocusManager.GetFocusedElement(window)?.GetType().Name ?? "null"} " +
                $"win32OnWindow={GetFocus() == new WindowInteropHelper(window).Handle}";
+    }
+
+    private static IEnumerable<FrameworkElement> All(DependencyObject root, string type)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is FrameworkElement element && element.GetType().Name == type)
+                yield return element;
+            foreach (var found in All(child, type))
+                yield return found;
+        }
     }
 
     private static FrameworkElement? Find(DependencyObject root, string type)

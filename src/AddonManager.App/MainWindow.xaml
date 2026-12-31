@@ -158,7 +158,40 @@
                         </Grid>
                         <ui:Button DockPanel.Dock="Right" Content="Get SimBrief flight" VerticalAlignment="Center" Margin="12,0,0,0" Command="{Binding GetFlightCommand}"
                                    Visibility="{Binding ShowMap, Converter={StaticResource BoolToVisibility}}" />
-                        <TextBlock Text="{Binding PageTitle}" Style="{StaticResource PageHeadingStyle}" />
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding PageTitle}" Style="{StaticResource PageHeadingStyle}" />
+                            <!-- A spinner that cannot be pressed while a scan runs: the command is off, and the ring has no name of its own. -->
+                            <ui:Button Width="32" Height="32" Padding="0" Margin="12,0,0,0" VerticalAlignment="Center" Appearance="Transparent"
+                                       BorderThickness="0" Command="{Binding RescanCommand}">
+                                <ui:Button.Style>
+                                    <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+                                        <Setter Property="ToolTip" Value="Refresh (F5)" />
+                                        <Setter Property="AutomationProperties.Name" Value="Refresh (F5)" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsScanning}" Value="True">
+                                                <Setter Property="ToolTip" Value="Scanning" />
+                                                <Setter Property="AutomationProperties.Name" Value="Scanning" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ui:Button.Style>
+                                <Grid>
+                                    <ui:SymbolIcon Symbol="ArrowClockwise24">
+                                        <ui:SymbolIcon.Style>
+                                            <Style TargetType="ui:SymbolIcon">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsScanning}" Value="True">
+                                                        <Setter Property="Visibility" Value="Hidden" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ui:SymbolIcon.Style>
+                                    </ui:SymbolIcon>
+                                    <ui:ProgressRing Width="20" Height="20" IsIndeterminate="True"
+                                                     Visibility="{Binding IsScanning, Converter={StaticResource BoolToVisibility}}" />
+                                </Grid>
+                            </ui:Button>
+                        </StackPanel>
                     </DockPanel>
                     <ItemsControl ItemsSource="{Binding BannerLines}" Margin="0,8,0,0">
                         <ItemsControl.ItemTemplate>

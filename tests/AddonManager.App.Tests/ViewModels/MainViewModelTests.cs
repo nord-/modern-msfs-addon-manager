@@ -433,7 +433,46 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
-    public async Task Scanning_closes_the_card_dialog()
+    public void F5_and_the_button_are_off_while_a_scan_runs()
+    {
+        var vm = Create();
+        var board = Board(Card(1, "A"));
+        Show(Ready(board) with { IsScanning = true });
+
+        Assert.True(vm.IsScanning);
+        Assert.False(vm.RescanCommand.CanExecute(null));
+        Assert.True(vm.ShowWall);
+        Assert.Empty(vm.BannerLines);
+
+        Show(Ready(board));
+
+        Assert.False(vm.IsScanning);
+        Assert.True(vm.RescanCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void A_scan_keeps_the_card_dialog_the_search_and_the_tab()
+    {
+        var vm = Create();
+        var board = Board(Card(1, "Jet", tab: CardTab.Landscapes), Card(2, "Field"));
+        Show(Ready(board));
+        vm.SelectedTab = vm.Tabs[1];
+        vm.SearchText = "Je";
+        var dialog = Open(vm);
+        dialog.NameFocused = true;
+        dialog.NameText = "typed";
+
+        Show(Ready(board) with { IsScanning = true });
+        Show(Ready(Board(Card(1, "Jet", tab: CardTab.Landscapes), Card(2, "Field"))));
+
+        Assert.Same(dialog, vm.CardDialog);
+        Assert.Equal("typed", dialog.NameText);
+        Assert.Equal("Je", vm.SearchText);
+        Assert.Equal(CardTab.Landscapes, vm.SelectedTab?.Tab);
+    }
+
+    [Fact]
+    public async Task A_screen_without_the_wall_closes_the_card_dialog()
     {
         var vm = Create();
         var board = Board(Card(1, "A", codes: ["ESSA"]));

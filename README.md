@@ -12,7 +12,8 @@ On first start, pick the folders that hold your add-ons (your Libraries). Folder
 
 ## Features
 
-- **Cards** under Scenery, Aircraft and Other, grouped per airport and per aircraft, each with a switch. Turning an add-on on creates a directory junction in Community; turning it off removes the link, never your files.
+- **Cards** under Scenery, Aircraft and Other, grouped per airport and per aircraft, each with a switch. Turning an add-on on creates a directory junction in Community; turning it off removes the link, never your files. Scenery and Aircraft have tabs: airports or landscapes and the rest, aircraft or instruments and the rest.
+- **Built-in** aircraft and airports, Marketplace purchases included, have cards too: give them your own name, image and tags. The airports are hidden until you turn on "Show built-in".
 - **Organise** them: rename, set an image or ICAO codes, merge, split and drag to another section. Where you have several copies of a Package, you choose which one is used.
 - **Find** them: search by code, name, creator or tag, and press Enter to keep a search term as a filter. Turn everything shown on or off at once. Tags come from your folder names and can be edited.
 - **World Map** of the airports with scenery or a GSX profile: built in or add-on, on or off, with search by code and name.

@@ -357,7 +357,8 @@ public sealed class CardEditorTests
         Assert.Empty(away.Codes);
         Assert.Empty(away.GsxAirports);
         Assert.Empty(away.BuiltIns);
-        Assert.Empty(Wall(w).CardsAt(Code("EHAM")));
+        // The built-in airport has its own card meanwhile.
+        Assert.False(Assert.Single(Wall(w).CardsAt(Code("EHAM"))).IsStored);
 
         editor.MoveToSection(w.State, w.Input(), card.Id, Category.Scenery);
 

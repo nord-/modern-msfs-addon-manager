@@ -41,7 +41,12 @@ public sealed partial class MainViewModel : ObservableObject
     private MenuSection selectedMenu = MenuSection.Scenery;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBuiltInFilter))]
     private TabViewModel? selectedTab;
+
+    /// <summary>Whether the Airports tab also shows the built-in airports without an add-on or GSX profile (#76); saved, off at first.</summary>
+    [ObservableProperty]
+    private bool showBuiltIn;
 
     [ObservableProperty]
     private IReadOnlyList<string> bannerLines = [];
@@ -75,10 +80,6 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private CardDialogViewModel? cardDialog;
 
-    /// <summary>The open read-only dialog of a Marketplace airport without a card, or <c>null</c>.</summary>
-    [ObservableProperty]
-    private AirportDialogViewModel? airportDialog;
-
     public MainViewModel(IAppSession session, Action<Action> post, DialogServices services, Func<string, Task<SimBriefResult>> getFlight)
     {
         this.getFlight = getFlight;
@@ -101,6 +102,8 @@ public sealed partial class MainViewModel : ObservableObject
     public string PageTitle => SelectedMenu == MenuSection.WorldMap ? "World Map" : SelectedMenu.ToString();
 
     public bool ShowWall => Phase == SessionPhase.Ready && CategoryOf(SelectedMenu) is not null;
+
+    public bool HasBuiltInFilter => SelectedTab?.Tab == CardTab.Airports;
 
     public bool ShowMap => Phase == SessionPhase.Ready && SelectedMenu == MenuSection.WorldMap;
 
@@ -158,24 +161,21 @@ public sealed partial class MainViewModel : ObservableObject
         _ = CardDialog.RefreshOpenedAsync();
     }
 
-    /// <summary>A click on the World Map: the ring's card, or the read-only dialog for an airport without one.</summary>
+    /// <summary>A click on the World Map: the ring's card, also one the wall does not show.</summary>
     private void OpenRing(AirportRing ring)
     {
         // One dialog at a time: the clicked ring keeps the keyboard focus behind the scrim.
-        if (CardDialog is not null || AirportDialog is not null)
+        if (CardDialog is not null)
             return;
 
         if (ring.CardId is { } id && lastBoard?.Find(id) is { } card)
             Open(CardRef.Of(card), lastBoard);
-        else
-            AirportDialog = new AirportDialogViewModel(ring, services, lastBoard?.ShowsGsx ?? true);
     }
 
     /// <summary>✕ and a click outside: saves the name first, then closes. A refused save still closes and goes to the banner.</summary>
     [RelayCommand]
     private async Task CloseCard()
     {
-        AirportDialog = null;
         if (CardDialog is not { } dialog)
             return;
         var refused = await dialog.CommitNameAsync();
@@ -191,7 +191,6 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void DiscardCard()
     {
-        AirportDialog = null;
         if (CardDialog is not { } dialog)
             return;
         dialog.DiscardName();
@@ -362,16 +361,30 @@ public sealed partial class MainViewModel : ObservableObject
         ClearNotice();
         filters[section] = next;
         RebuildCards();
-        return savingFilters = SaveAfterAsync(savingFilters);
-
-        // One save at a time, in the order they were asked for.
-        async Task SaveAfterAsync(Task previous)
-        {
-            await previous;
-            if (await session.SetFiltersAsync(section, next) is { } refused)
-                ShowNotice(refused);
-        }
+        return savingFilters = SaveAfterAsync(savingFilters, () => session.SetFiltersAsync(section, next));
     }
+
+    /// <summary>One save at a time, in the order they were asked for.</summary>
+    private async Task SaveAfterAsync(Task previous, Func<Task<string?>> save)
+    {
+        await previous;
+        if (await save() is { } refused)
+            ShowNotice(refused);
+    }
+
+    /// <summary>The "Show built-in" switch. As with the filters, the wall follows at once, also when the choice could not be saved.</summary>
+    [RelayCommand]
+    private Task ToggleBuiltIn()
+    {
+        ClearNotice();
+        var show = ShowBuiltIn = !ShowBuiltIn;
+        ApplySelection();
+        return savingFilters = SaveAfterAsync(savingFilters, () => session.ShowBuiltInAirportsAsync(show));
+    }
+
+    /// <summary>The cards of a tab, without the built-in airports while they are hidden. Built-in aircraft always show.</summary>
+    private IEnumerable<Card> CardsOn(Category section, CardTab tab)
+        => lastBoard?.On(section, tab).Where(c => ShowBuiltIn || c.IsStored || section != Category.Scenery) ?? [];
 
     partial void OnSearchTextChanged(string value) => RebuildCards();
 
@@ -412,7 +425,12 @@ public sealed partial class MainViewModel : ObservableObject
         if (boardChanged)
         {
             lastBoard = board;
-            filters ??= new(session.State.Filters);
+            if (filters is null)
+            {
+                filters = new(session.State.Filters);
+                ShowBuiltIn = session.State.ShowBuiltInAirports;
+            }
+
             notice = null;
             Map.Update(board!.Rings);
             FlightPanel?.Update(board);
@@ -425,8 +443,6 @@ public sealed partial class MainViewModel : ObservableObject
         sessionLines = BannerText.Lines(view.Progress, view.Error);
         UpdateBanner();
         Phase = view.Phase;
-        if (view.Phase != SessionPhase.Ready)
-            AirportDialog = null;
         if (CardDialog is { } dialog && (view.Phase != SessionPhase.Ready || (boardChanged && !dialog.Update(lastBoard!))))
         {
             // A scan hides the wall, or the card is gone: the unsaved name is dropped, so the unloading name box must not send it.
@@ -464,7 +480,7 @@ public sealed partial class MainViewModel : ObservableObject
             }
 
             foreach (var tab in Tabs)
-                tab.Header = $"{(tab.Tab == CardTab.Landscapes ? "Landscapes / Other" : "Airports")} ({lastBoard?.On(section!.Value, tab.Tab).Count() ?? 0})";
+                tab.Header = $"{(tab.Tab == CardTab.Landscapes ? "Landscapes / Other" : "Airports")} ({CardsOn(section!.Value, tab.Tab).Count()})";
 
             TabViewModel? selected = null;
             if (tabs.Count > 0)
@@ -500,7 +516,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         // Aircraft and Other have one tab, which they never show.
         var tab = SelectedTab?.Tab ?? CardTabs.Of(section.Value)[0];
-        var all = lastBoard.On(section.Value, tab).ToList();
+        var all = CardsOn(section.Value, tab).ToList();
         // Subtitles come from the whole tab, so a search never changes them.
         string[] terms = [.. ShownFilters, SearchText.Trim()];
         var shown = all.Zip(CardTitles.Subtitles(all)).Where(c => terms.All(t => Matches(c.First, t))).ToList();

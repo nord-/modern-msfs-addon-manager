@@ -23,6 +23,6 @@ public sealed class AirportRingScenarioTests
         Assert.Equal(112, Wall.Rings.Count(r => r.Color == RingColor.Blue));
         Assert.Equal(176, Wall.Rings.Count(r => r.Color == RingColor.Grey));
         Assert.All(Wall.Rings, r => Assert.NotNull(r.Name));
-        Assert.All(Wall.Rings.Where(r => r.CardId is null), r => Assert.NotEmpty(r.Marketplace));
+        Assert.All(Wall.Rings, r => Assert.NotNull(Wall.Find(r.CardId!.Value)));
     }
 }

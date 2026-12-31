@@ -842,19 +842,6 @@ public sealed class MainViewModelTests
         vm.Map.Click("ESSA");
 
         Assert.NotNull(vm.CardDialog);
-        Assert.Null(vm.AirportDialog);
-    }
-
-    [Fact]
-    public void A_ring_without_a_card_opens_the_read_only_dialog()
-    {
-        var vm = Create();
-        Show(Ready(Board() with { Rings = [Ring("LFCS")] }));
-
-        vm.Map.Click("LFCS");
-
-        Assert.Null(vm.CardDialog);
-        Assert.Equal("LFCS", vm.AirportDialog?.Code);
     }
 
     private static Card BuiltInAircraft(long id, string name)
@@ -880,11 +867,49 @@ public sealed class MainViewModelTests
 
         vm.OpenCardCommand.Execute(cessna);
 
-        Assert.Null(vm.AirportDialog);
         var dialog = Assert.IsType<CardDialogViewModel>(vm.CardDialog);
         Assert.Equal("Cessna", dialog.NameText);
         Assert.Single(dialog.BuiltIns);
         Assert.False(dialog.HasSwitch || dialog.CanUnlink || dialog.ShowCodes || dialog.Gsx.IsVisible);
+    }
+
+    private static Card BuiltInAirport(long id, string code)
+        => Card(id, code, codes: [code], packages: [], state: CardState.Locked, builtIns: [new BuiltInPart(new PackageName(code), code, Code(code))]);
+
+    [Fact]
+    public async Task Built_in_airports_show_only_with_the_switch_and_open_from_the_map_without_it()
+    {
+        var vm = Create();
+        Show(Ready(Board(Card(1, "A", codes: ["ESSA"]), BuiltInAirport(-1, "EGLL")) with { Rings = [Ring("EGLL", cardId: -1)] }));
+
+        Assert.Equal((false, true, "Airports (1)"), (vm.ShowBuiltIn, vm.HasBuiltInFilter, vm.Tabs[0].Header));
+        Assert.Equal([1L], vm.Cards.Select(c => c.Key));
+        vm.Map.Click("EGLL");
+        Assert.False(vm.CardDialog!.ShowCodes);
+        vm.DiscardCardCommand.Execute(null);
+
+        await vm.ToggleBuiltInCommand.ExecuteAsync(null);
+        Assert.Equal((true, "Airports (2)", 2), (vm.ShowBuiltIn, vm.Tabs[0].Header, vm.Cards.Count));
+
+        await vm.ToggleBuiltInCommand.ExecuteAsync(null);
+        Assert.Equal([1L], vm.Cards.Select(c => c.Key));
+        Assert.Equal([true, false], session.BuiltInShown);
+
+        vm.SelectedMenu = MenuSection.Aircraft;
+        Assert.False(vm.HasBuiltInFilter);
+    }
+
+    [Fact]
+    public void The_built_in_switch_starts_as_it_was_saved()
+    {
+        session.State.ShowBuiltInAirports = true;
+        var vm = Create();
+
+        Show(Ready(Board(BuiltInAirport(-1, "EGLL"))));
+
+        Assert.True(vm.ShowBuiltIn);
+        Assert.Single(vm.Cards);
+        Assert.Empty(session.BuiltInShown);
     }
 
     [Fact]
@@ -915,34 +940,6 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
-    public async Task Close_and_esc_close_the_read_only_dialog()
-    {
-        var vm = Create();
-        Show(Ready(Board() with { Rings = [Ring("LFCS")] }));
-
-        vm.Map.Click("LFCS");
-        await vm.CloseCardCommand.ExecuteAsync(null);
-        Assert.Null(vm.AirportDialog);
-
-        vm.Map.Click("LFCS");
-        vm.DiscardCardCommand.Execute(null);
-        Assert.Null(vm.AirportDialog);
-    }
-
-    [Fact]
-    public void A_scan_closes_the_read_only_dialog()
-    {
-        var vm = Create();
-        var board = Board() with { Rings = [Ring("LFCS")] };
-        Show(Ready(board));
-        vm.Map.Click("LFCS");
-
-        Show(Ready(board) with { Phase = SessionPhase.Scanning });
-
-        Assert.Null(vm.AirportDialog);
-    }
-
-    [Fact]
     public void A_new_board_reaches_the_map()
     {
         var vm = Create();
@@ -958,20 +955,14 @@ public sealed class MainViewModelTests
     {
         // The clicked ring keeps the keyboard focus behind the scrim, so Enter and Tab still reach the map.
         var vm = Create();
-        Show(Ready(Board(Card(1, "A", codes: ["ESSA"])) with { Rings = [Ring("ESSA", cardId: 1), Ring("LFCS")] }));
+        Show(Ready(Board(Card(1, "A", codes: ["ESSA"]), Card(2, "B", codes: ["LFCS"])) with { Rings = [Ring("ESSA", cardId: 1), Ring("LFCS", cardId: 2)] }));
 
-        vm.Map.Click("LFCS");
-        vm.Map.Click("ESSA");
-        Assert.Null(vm.CardDialog);
-
-        vm.DiscardCardCommand.Execute(null);
         vm.Map.Click("ESSA");
         var open = vm.CardDialog;
         vm.Map.Click("ESSA");
         vm.Map.Click("LFCS");
 
         Assert.Same(open, vm.CardDialog);
-        Assert.Null(vm.AirportDialog);
     }
 
     [Fact]

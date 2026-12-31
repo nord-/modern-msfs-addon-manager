@@ -52,8 +52,8 @@ public sealed partial class CardDialogViewModel
     [ObservableProperty]
     private bool suggestionsOpen;
 
-    /// <summary>The code field belongs to Scenery cards only.</summary>
-    public bool ShowCodes => card.Section == Category.Scenery;
+    /// <summary>The code field belongs to Scenery cards only; a built-in airport's code is not the user's to change.</summary>
+    public bool ShowCodes => card.IsStored && card.Section == Category.Scenery;
 
     /// <summary>The ICAO codes of the card, shown as chips.</summary>
     public IReadOnlyList<AirportCode> CodeChips => card.Codes;

@@ -66,6 +66,9 @@ public interface IAppSession
     /// </summary>
     Task<string?> SetFiltersAsync(Category section, IReadOnlyList<string> filters);
 
+    /// <summary>Saves whether the wall shows the built-in airports without an add-on or profile (#76), as <see cref="SetFiltersAsync"/> does.</summary>
+    Task<string?> ShowBuiltInAirportsAsync(bool show);
+
     /// <summary>
     /// Turns every switchable Package of the cards on or off in one change (#45, #67); a card that is gone is skipped. Returns the message to
     /// show, or <c>null</c>.

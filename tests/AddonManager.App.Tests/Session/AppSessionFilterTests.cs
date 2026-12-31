@@ -22,6 +22,19 @@ public sealed class AppSessionFilterTests : SessionHarness
     }
 
     [Fact]
+    public async Task Showing_built_in_airports_is_saved_without_a_new_board()
+    {
+        var session = await StartedAsync(NewSession(), machine.AddLibrary());
+        var before = Views().Count;
+        Assert.False(Reload().ShowBuiltInAirports);
+
+        Assert.Null(await Bounded(session.ShowBuiltInAirportsAsync(true)));
+
+        Assert.True(Reload().ShowBuiltInAirports);
+        Assert.Equal(before, Views().Count);
+    }
+
+    [Fact]
     public async Task A_failed_save_keeps_the_old_filters()
     {
         var session = await StartedAsync(NewSession(flakyStore: true), machine.AddLibrary());

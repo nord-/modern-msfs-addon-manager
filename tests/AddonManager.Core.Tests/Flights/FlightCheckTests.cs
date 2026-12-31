@@ -279,7 +279,7 @@ public sealed class FlightCheckTests
         var generic = FlightCheck.Of(board with { Cards = [], Airports = airports }, Plan("ESGG", "EKCH", null));
 
         Assert.Equal(board.Find(withCard.Airports[0].CardId!.Value)!.Name, withCard.Airports[0].Name);
-        Assert.Equal("Arlanda", withCard.Airports[1].Name);      // no card: the app's name
+        Assert.Equal("EKCH Arlanda", withCard.Airports[1].Name);      // no card: the app's name
         Assert.Equal("FROM", generic.Airports[0].Name);          // the sim's generic data names an airport by its code
     }
 

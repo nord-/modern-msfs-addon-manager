@@ -63,7 +63,7 @@ First run is a start with no Libraries [rule 99, simpler].
 
 ### 2.5 Card dialog
 
-Opened by a click on a card. A built-in aircraft (4.2) opens the same dialog, without a switch: its name, image and tags can be changed [R #76]. A Marketplace airport without a card, on the World Map, opens a read-only dialog.
+Opened by a click on a card. A built-in aircraft (4.2) opens the same dialog, without a switch: its name, image and tags can be changed [R #76]. So does a built-in airport (4.1), whose ICAO code cannot be changed.
 
 - Header: the image with the menu "Image ▾" (the Packages' thumbnails, "Choose file…", "Automatic"), the Refresh button ⟳ and the close button, the name (editable, saved at once), the ICAO codes as chips with × and an "add code…" field with suggestions, and the card's switch [R 2026-10-28, R rule 58, R rule 118].
 - ⟳ reads everything on the card again, changed or not. Opening a card reads its changed Packages again in the background, and the dialog follows if anything was new (3.2) [R #47, R 2026-12-28].
@@ -143,7 +143,7 @@ A Package replaces an airport when an airport record in its BGL files has both a
 - A code another card already has is refused in the code field [derived, rule 45].
 - A removed code is just removed; nothing remembers it [rule 24, simpler].
 - A card moved out of Scenery keeps its codes; they are used only in Scenery [rule 30, simpler]. A card moved to Scenery gets codes as a new card would [R rule 55].
-- Built-in parts: built-in airports are attached to Scenery cards with the same code, and shown as their own card only when the user has an add-on or a GSX profile for that airport [R rule 52, K ok rule 37]. A built-in part is never switched.
+- Built-in parts: built-in airports are attached to Scenery cards with the same code, which exist when the user has an add-on or a GSX profile for that airport [R rule 52, K ok rule 37]. Every other built-in airport has a computed card, as a built-in aircraft does (4.2), with the same choice of name, image and tags; the wall shows these only while the switch "Show built-in" on the Airports tab is on. It is off at first and saved [R #76, R 2026-12-31]. A click on the World Map opens such a card also while the wall hides it. A card dropped on one takes its ICAO code. A built-in part is never switched.
 
 ### 4.2 Aircraft
 

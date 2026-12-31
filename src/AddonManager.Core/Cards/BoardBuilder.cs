@@ -1,3 +1,6 @@
+using System.Buffers.Binary;
+using System.Security.Cryptography;
+using System.Text;
 using AddonManager.Core.Community;
 using AddonManager.Core.Content;
 using AddonManager.Core.Gsx;
@@ -28,9 +31,9 @@ public static class BoardBuilder
             }
         }
 
-        var board = new Board(Ordered(WithBuiltInAircraft(WithConflicts(WithBuiltIns(cards, facts)), state, input)));
+        var board = new Board(Ordered(WithBuiltInCards(WithConflicts(WithBuiltIns(cards, facts)), state, facts)));
         var airports = AirportFacts.Build(board, input);
-        var shown = board.Cards.Select(c => c.IsStored ? c.Id : state.BuiltInCard(c.BuiltIns[0].Name.Value)?.Id).ToHashSet();
+        var shown = board.Cards.Select(c => c.IsStored ? c.Id : state.StoredFor(c)?.Id).ToHashSet();
         return board with
         {
             Airports = airports,
@@ -114,7 +117,7 @@ public static class BoardBuilder
 
     /// <summary>
     /// Attaches Sim-managed content to the cards: an official Airport to every Scenery card with its ICAO code; a built-in aircraft
-    /// to every Aircraft card holding one of its liveries. No card is created here; <see cref="WithBuiltInAircraft"/> adds those of the other aircraft.
+    /// to every Aircraft card holding one of its liveries. No card is created here; <see cref="WithBuiltInCards"/> adds those of the other aircraft and airports.
     /// </summary>
     private static List<Card> WithBuiltIns(List<Card> cards, Facts facts)
     {
@@ -178,17 +181,15 @@ public static class BoardBuilder
         })];
     }
 
-    /// <summary>Adds a card for every built-in aircraft that is on no card yet (#71), with the name, image and tags the user gave it (#76).</summary>
-    private static List<Card> WithBuiltInAircraft(List<Card> cards, UserState state, BoardInput input)
+    /// <summary>Adds a card for every built-in aircraft (#71) and airport (#76) that is on no card yet, with the name, image and tags the user gave it (#76).</summary>
+    private static List<Card> WithBuiltInCards(List<Card> cards, UserState state, Facts facts)
     {
         var shown = cards.Where(c => c.Section == Category.Aircraft).SelectMany(c => c.BuiltIns).Select(p => p.Name).ToHashSet();
-        // Numbered before the shown ones are left out, so a card keeps its id when a livery is added or removed.
-        var added = input.Analysis.Aircraft.OwnAircraft
-            .OrderBy(c => c.Name.Value, Names)
-            .Select((c, i) => (Content: c, Id: -1L - i, Own: state.BuiltInCard(c.Name.Value)))
-            .Where(a => !shown.Contains(a.Content.Name))
+        var aircraft = facts.Input.Analysis.Aircraft.OwnAircraft
+            .Where(c => !shown.Contains(c.Name))
+            .Select(c => (Content: c, Own: state.BuiltInCard(c.Name.Value)))
             .Select(a => new Card(
-                a.Id,
+                BuiltInId($"aircraft/{a.Content.Name.Value}"),
                 Category.Aircraft,
                 CardTab.Aircraft,
                 a.Own?.Name ?? CardLayout.TitleOrName(a.Content),
@@ -203,8 +204,43 @@ public static class BoardBuilder
                 AutomaticImagePath = a.Content.ThumbnailPath,
                 Tags = a.Own is null ? [] : CardTags.Of(a.Own, []),
             });
-        return [.. cards, .. added];
+
+        var covered = cards.Where(c => c.Section == Category.Scenery).SelectMany(c => c.Codes).ToHashSet();
+        var airports = SimManagedAirportLinks(facts.Input)
+            .Where(l => !covered.Contains(l.Code))
+            .GroupBy(l => l.Code, l => l.Package)
+            .Select(g =>
+            {
+                var contents = g.OrderBy(c => c.Name.Value, Names).ToList();
+                var own = state.AirportCard(g.Key);
+                var airportName = facts.Input.Analysis.Airports.GetValueOrDefault(g.Key)?.Name;
+                var image = contents.FirstOrDefault(c => c.ThumbnailPath is not null)?.ThumbnailPath;
+                var gsx = facts.GsxAirportsOf([g.Key]);
+                return new Card(
+                    BuiltInId($"airport/{g.Key.Value}"),
+                    Category.Scenery,
+                    CardTabs.For(Category.Scenery, 1),
+                    own?.Name ?? CardLayout.SceneryName(Category.Scenery, [g.Key], airportName) ?? CardLayout.TitleOrName(contents[0]),
+                    own?.ImagePath ?? image,
+                    [g.Key],
+                    airportName,
+                    [],
+                    [],
+                    CardState.Locked,
+                    [.. contents.Select(c => PartOf(c, g.Key))])
+                {
+                    AutomaticImagePath = image,
+                    Tags = own is null ? [] : CardTags.Of(own, []),
+                    Gsx = gsx.Count > 0 ? gsx[0].Status : GsxMark.None,
+                    GsxAirports = gsx,
+                };
+            });
+        return [.. cards, .. aircraft, .. airports];
     }
+
+    /// <summary>A negative id made from what the card stands for, so that after a rescan it never names another built-in aircraft or airport.</summary>
+    private static long BuiltInId(string key)
+        => BinaryPrimitives.ReadInt64LittleEndian(SHA256.HashData(Encoding.UTF8.GetBytes(key.ToUpperInvariant()))) | long.MinValue;
 
     /// <summary>The real links of Sim-managed packages (official content and Marketplace), one per package and ICAO code.</summary>
     internal static IEnumerable<AirportLink> SimManagedAirportLinks(BoardInput input)

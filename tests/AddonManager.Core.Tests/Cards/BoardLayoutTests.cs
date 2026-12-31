@@ -583,7 +583,8 @@ public sealed class BoardLayoutTests
 
         card.RemoveCode(Code("EHAM"));
 
-        Assert.Empty(Assert.Single(Wall(w).Cards).BuiltIns);
+        Assert.Empty(Assert.Single(Wall(w).Cards, c => c.IsStored).BuiltIns);
+        Assert.Single(Assert.Single(Wall(w).Cards, c => !c.IsStored).BuiltIns);
     }
 
     private static World LiveryWorld()
@@ -720,6 +721,80 @@ public sealed class BoardLayoutTests
         w.State.Forget(PackageKey.Folder(new PackageName("a-red")));
 
         Assert.Equal(("Trainer", "school"), (Assert.Single(w.State.Cards).Name, Assert.Single(own.AddedTags)));
+    }
+
+    private static (World World, CardEditor Editor, long Own) CustomizedHeathrow()
+    {
+        var w = NewWorld();
+        w.SimManaged(Scenery("asobo-airport-egll", ["EGLL"]));
+        var editor = new CardEditor(new InMemoryUserStateStore(), TimeProvider.System);
+        var own = editor.CustomizeBuiltIn(w.State, Assert.Single(Wall(w).Cards));
+        editor.Rename(w.State, own, "Home");
+        editor.AddTag(w.State, own, "uk");
+        return (w, editor, own);
+    }
+
+    [Fact]
+    public void The_name_and_tags_of_a_built_in_airport_stay_when_an_add_on_comes_and_goes()
+    {
+        var (w, _, own) = CustomizedHeathrow();
+        var board = Wall(w);
+        Assert.Equal(("Home", "uk", false), (board.Cards[0].Name, Assert.Single(board.Cards[0].Tags), board.Cards[0].IsStored));
+        Assert.Empty(board.HiddenTags);
+
+        w.Add(Scenery("egll-x", ["EGLL"]));
+        w.Place();
+        var shared = Assert.Single(Wall(w).Cards);
+        Assert.Equal((own, "Home", 1), (shared.Id, shared.Name, shared.Packages.Count));
+
+        w.State.Forget(PackageKey.Folder(new PackageName("egll-x")));
+        Assert.Equal("Home", Assert.Single(w.State.Cards).Name);
+    }
+
+    [Fact]
+    public void A_customized_built_in_airport_does_not_take_its_code()
+    {
+        var (w, editor, _) = CustomizedHeathrow();
+        w.Add(Scenery("ehrd-x", ["EHRD"]));
+        w.Place();
+        var card = w.State.CardOf(PackageKey.Folder(new PackageName("ehrd-x")))!;
+
+        Assert.Equal(CodeResult.Added, editor.AddCode(w.State, Wall(w), card.Id, "EGLL").Result);
+
+        Assert.Same(card, Assert.Single(w.State.Cards));
+        Assert.Equal(["uk"], card.AddedTags);
+        Assert.Equal(2, card.Codes.Count);
+    }
+
+    [Theory]
+    [InlineData(true, "Home")]
+    [InlineData(false, "Mine")]
+    public void A_card_put_on_a_built_in_airport_gets_its_code(bool customized, string name)
+    {
+        var (w, editor, own) = CustomizedHeathrow();
+        if (!customized)
+            w.State.Cards.Remove(w.State.FindCard(own)!);
+        w.Add(Build("mesh", "SCENERY"));
+        w.Place();
+        var card = w.State.CardOf(PackageKey.Folder(new PackageName("mesh")))!;
+        card.Name = "Mine";
+
+        editor.LinkBuiltIn(w.State, card.Id, Wall(w).Cards.Single(c => !c.IsStored));
+
+        var shown = Assert.Single(Wall(w).Cards);
+        Assert.Equal((name, "EGLL", 1, 1), (shown.Name, Assert.Single(shown.Codes).Value, shown.Packages.Count, shown.BuiltIns.Count));
+    }
+
+    [Fact]
+    public void A_built_in_card_keeps_its_id_when_another_one_is_installed()
+    {
+        var w = NewWorld();
+        w.SimManaged(BuiltIn("asobo-aircraft-c152", "Asobo_C152"));
+        var before = Assert.Single(Wall(w).Cards).Id;
+
+        w.SimManaged(BuiltIn("asobo-aircraft-a5", "Asobo_A5"));
+
+        Assert.Equal("asobo-aircraft-c152", Wall(w).Find(before)!.BuiltIns[0].Name.Value);
     }
 
     [Fact]

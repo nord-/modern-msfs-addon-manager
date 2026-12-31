@@ -21,6 +21,6 @@ finally { Stop-HookedApp }
 
 `Start-HookedApp` returns when the start-up scan is over (`-TimeoutSeconds`, 180 by default).
 
-`Send-Hook` takes `ready`, `state`, `focus <TypeName>`, `tab`, `shifttab`, `key <Key>`, `open-card [text]` (the first card on the page, or the first whose title holds the text), `drop <TypeName> <file>` (a file dropped on that control) and `flight <file>` (shows the SimBrief answer in the file, such as `flight.json`, without calling SimBrief).
+`Send-Hook` takes `ready`, `state`, `focus <TypeName>`, `tab`, `shifttab`, `key <Key>`, `open-card [text]` (the first card on the page, or the first whose title holds the text), `count <TypeName>` (loaded elements of that type), `scroll <TypeName> [offset]` (scrolls the first ScrollViewer inside that control, or says where it is), `render <file>` (a PNG drawn by WPF itself, for a locked screen where `Save-Shot` gives white; the map page is not in it), `drop <TypeName> <file>` (a file dropped on that control) and `flight <file>` (shows the SimBrief answer in the file, such as `flight.json`, without calling SimBrief).
 
 The data folder has its own `userdata.db`, but Community is the real one: do not turn a switch on or off, or press "Turn on" in the flight panel, "Enable all" or "Disable all". So is the GSX folder: do not drop a GSX profile.

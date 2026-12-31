@@ -331,6 +331,7 @@ public class ContentScannerTests
     [Fact]
     public void A_failed_upsert_is_not_retried_and_its_exception_propagates()
     {
+        CacheOne();
         var failure = new InvalidOperationException("disk full");
         cache.UpsertFailure = failure;
 
@@ -340,16 +341,42 @@ public class ContentScannerTests
         Assert.Equal([50], cache.UpsertSizes);
     }
 
+    // p0 is cached and unchanged, so the cache is not empty and the 119 other targets are fresh reads.
+    private void CacheOne()
+    {
+        Scan(Many(1), [], false);
+        cache.UpsertSizes.Clear();
+    }
+
     [Fact]
     public void Fresh_reads_are_upserted_in_batches_of_50_and_at_the_end()
     {
+        CacheOne();
+
         Scan(Many(120), [], false);
 
-        Assert.Equal([50, 50, 20], cache.UpsertSizes);
+        Assert.Equal([50, 50, 19], cache.UpsertSizes);
     }
 
     [Fact]
     public void Cancellation_keeps_work_done_so_far()
+    {
+        CacheOne();
+        using var cts = new CancellationTokenSource();
+        reader.OnRead = n =>
+        {
+            if (n == 61)
+                cts.Cancel();
+        };
+
+        Assert.Throws<OperationCanceledException>(() => Scan(Many(120), [], false, token: cts.Token));
+
+        // The one from before, 50 from the full batch and the 10 read since, which only the cancellation flush can have written.
+        Assert.Equal(61, cache.LoadAll().Count);
+    }
+
+    [Fact]
+    public void An_empty_cache_is_filled_whole_or_not_at_all()
     {
         using var cts = new CancellationTokenSource();
         reader.OnRead = n =>
@@ -360,8 +387,19 @@ public class ContentScannerTests
 
         Assert.Throws<OperationCanceledException>(() => Scan(Many(120), [], false, token: cts.Token));
 
-        // 50 from the full batch plus the 10 read since, which only the cancellation flush can have written.
-        Assert.Equal(60, cache.LoadAll().Count);
+        Assert.Empty(cache.LoadAll());
+    }
+
+    [Fact]
+    public void Changed_is_true_only_when_the_contents_differ_from_the_cache()
+    {
+        reader.Stamps = false;
+        Assert.True(Scan(Named("a", "b"), [], false).Changed);          // new
+        Assert.False(Scan(Named("a", "b"), [], false).Changed);         // reused
+        Assert.False(Scan(Named("a", "b"), [], full: true).Changed);    // read again, same result
+        reader.Touch("b");
+        Assert.True(Scan(Named("a", "b"), [], false).Changed);          // read again, new marker
+        Assert.True(Scan(Named("a"), [], false).Changed);               // gone
     }
 
     [Fact]

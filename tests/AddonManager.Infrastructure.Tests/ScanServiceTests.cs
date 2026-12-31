@@ -337,6 +337,39 @@ public sealed class ScanServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task The_cache_gives_the_input_of_the_last_scan()
+    {
+        Assert.Null(service.FromCache(state));
+        Directory.CreateDirectory(Path.Combine(community, "fixed-pkg"));
+        File.WriteAllText(Path.Combine(community, "fixed-pkg", "manifest.json"), "{\"content_type\":\"SCENERY\"}");
+        new JunctionFileSystem().CreateJunction(Path.Combine(community, "a-link"), Path.Combine(LibPath("lib"), "p2"));
+        var scanned = (await Bounded(service.RunAsync(state, false))).ToBoardInput();
+
+        var cached = service.FromCache(state)!;
+
+        Assert.True(cached.ScanComplete);
+        Assert.Equal(scanned.Contents.Select(c => c.Path), cached.Contents.Select(c => c.Path));
+        Assert.Equal(scanned.Index.AllCopies.Select(c => (c.Name, c.Path, c.Library)), cached.Index.AllCopies.Select(c => (c.Name, c.Path, c.Library)));
+        Assert.Equal(scanned.Community.Select(e => (e.Entry.Name, e.Case)), cached.Community.Select(e => (e.Entry.Name, e.Case)));
+    }
+
+    [Fact]
+    public async Task The_cache_leaves_out_what_no_library_holds_and_keeps_an_unreachable_ones_content()
+    {
+        await Bounded(service.RunAsync(state, false));
+
+        var removed = service.FromCache(StateWith())!;
+        Assert.Equal(["asobo-sim"], removed.Contents.Select(c => c.Name.Value));
+        Assert.Empty(removed.Index.AllCopies);
+
+        Directory.Move(LibPath("lib"), LibPath("unplugged"));
+        var unreachable = service.FromCache(state)!;
+        Assert.Equal(TargetCount, unreachable.Contents.Count);
+        Assert.Empty(unreachable.Index.AllCopies);
+        Assert.Single(unreachable.Index.Unreachable);
+    }
+
+    [Fact]
     public async Task Elapsed_covers_the_whole_run()
     {
         var outcome = await Bounded(service.RunAsync(state, false));

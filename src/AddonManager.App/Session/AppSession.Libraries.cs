@@ -65,14 +65,14 @@ public sealed partial class AppSession
     }
 
     /// <summary>
-    /// Saves the new Library and requests a run, which does the rest at its discovery and completion and shows Scanning until then. Only the
-    /// list edit and the save run under the lock; a failed save restores the list as it was and starts no run.
+    /// Saves the new Library and requests a run, which does the rest at its discovery and completion. Only the list edit and the save run
+    /// under the lock; a failed save restores the list as it was and starts no run. Refused while a run scans with the list as it was.
     /// </summary>
     private string? AddAndScan(string path)
     {
         lock (gate)
         {
-            if (disposed || !IsReady)
+            if (disposed || !IsReady || run is not null)
                 return null;
 
             var state = State;
@@ -92,7 +92,7 @@ public sealed partial class AppSession
             librariesView = [.. state.Libraries];
         }
 
-        // The run's Scanning view carries the new list.
+        // The run's first view carries the new list.
         _ = RunAsync(false);
         return null;
     }
@@ -108,6 +108,9 @@ public sealed partial class AppSession
 
         return Resettle((state, input) =>
         {
+            if (run is not null)
+                return null;
+
             var before = state.Libraries.ToList();
             services!.Links!.Libraries.Remove(state, path);
             return LibraryRoots.SameList(before, state.Libraries) ? null : input.WithLibraries([.. state.Libraries]);
@@ -172,9 +175,6 @@ public sealed partial class AppSession
         return null;
     }
 
-    /// <summary>
-    /// Settings is only shown in Ready, but a click can still arrive after a change started a scan and before the window hides Settings: such
-    /// a change does nothing. Caller holds the lock, or reads the phase once.
-    /// </summary>
+    /// <summary>There is a wall and its pages, also while a scan runs. Caller holds the lock, or reads the phase once.</summary>
     private bool IsReady => Current.Phase == SessionPhase.Ready;
 }

@@ -45,7 +45,7 @@ First run is a start with no Libraries [rule 99, simpler].
 - Search box at the top right: filters the cards of the current tab by code, name, creator [R 2026-12-08] and tags [R #50].
 - Enter in the search box makes the text a filter: a pill under the tabs, with × to remove it. Each menu section has its own filters; they are saved and apply at the next start. A card shows when it answers every filter and the text in the box [R #66, R 2026-12-29].
 - "Enable all" and "Disable all", to the right of the tabs, turn the cards shown now on or off (the section and tab, after the filters and the text) in one change. They ask first and say how many cards change; a button with nothing to change is disabled [R #67, R 2026-12-29].
-- Tabs only in Scenery: "Airports" (cards with an ICAO code) and "Landscapes / Other" (all other cards). Aircraft and Other have no tabs [R 2026-12-08, rule 33]. Holding a dragged card over a tab for half a second switches to it, so the card can be dropped on a card there [R 2026-12-26].
+- Tabs in Scenery: "Airports" (cards with an ICAO code) and "Landscapes / Other" (all other cards) [R 2026-12-08, rule 33]. Tabs in Aircraft: "Aircraft" (cards with an aircraft: a built-in one, or a Package that is, repaints, adds to or modifies one) and "Instruments / Other" (all other cards, such as instruments, air traffic, a livery whose aircraft is not installed, and what the user moved there) [R #78, R 2026-12-31]. The menu section Other has no tabs. Holding a dragged card over a tab for half a second switches to it, so the card can be dropped on a card there [R 2026-12-26].
 - Order: cards with a code by their (first) code, then cards without a code by name [K ok, rule 117].
 - Every card has the same size. The image fills the upper part; the text and the foot lie in a panel at the bottom, over a blurred, darkened copy of the image with a short fade at its top, and the panel grows upwards when the pills wrap [R 2026-12-30].
 - A card shows, top to bottom:
@@ -133,7 +133,7 @@ A Package replaces an airport when an airport record in its BGL files has both a
 - A card is a stored entity; a Package has a reference to its card [R rule 46]. Scenery, Aircraft and Other cards are different kinds; only Scenery cards have ICAO codes [R rule 47].
 - The automatic grouping never changes a card that exists; it only places new Packages [rules 25, 26, simpler].
 - A card's name is computed until the user types one [rules 27, 28, simpler]. Its image is automatic until the user picks one. The picked image is copied to `images` beside `userdata.db`, so the original may be moved or deleted (a picked image that still lies elsewhere is copied at start-up); a picked image that cannot be loaded gives way to the automatic one [R 2026-12-30].
-- A card's tab is computed from its codes, not stored (2.4) [rule 29, simpler].
+- A card's tab is computed from its codes, or in Aircraft from whether it has an aircraft, not stored (2.4) [rule 29, simpler].
 - A card with no Packages left is deleted [K ok, audit 2026-12-08].
 
 ### 4.1 Scenery
@@ -278,7 +278,7 @@ Outcome: **keep** (decided by Rickard before, still holds), **yes** (approved 20
 | 30 | Move out of Scenery removes codes | simpler | R 2026-12-08 |
 | 31 | "(several)" cards | yes | R 2026-12-08 |
 | 32 | Same-scan grouping first | simpler | R 2026-12-08 |
-| 33 | Three tabs per section | replaced: Airports, Landscapes / Other in Scenery only | R 2026-12-08 |
+| 33 | Three tabs per section | replaced: Airports, Landscapes / Other in Scenery; Aircraft, Instruments / Other in Aircraft (#78) | R 2026-12-08, R 2026-12-31 |
 | 34 | Asset pack test | no | R 2026-12-08 |
 | 35 | Tags from folder names | no in the rework; built after it (4.5, #50) | R 2026-12-08, R 2026-12-28 |
 | 36 | Aircraft model | simpler: one card per Container; liveries follow `base_container` only to a built-in aircraft (52) | R 2026-12-08 |

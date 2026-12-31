@@ -561,14 +561,52 @@ public sealed class BoardLayoutTests
     }
 
     [Fact]
-    public void Every_aircraft_card_is_on_the_aircraft_tab()
+    public void An_aircraft_card_without_an_aircraft_is_on_the_other_tab()
     {
         var w = NewWorld();
         w.Add(Build("instr", "INSTRUMENTS"));
         w.Add(Aircraft("ac-nothing"));
         w.Add(Aircraft("livery-only", [("L_Red", "Elsewhere")]));
+        w.Add(Build("moved-tool", "MISC"));
+        w.Group(Category.Aircraft, "moved-tool");
 
-        Assert.All(Wall(w).Cards, c => Assert.Equal((Category.Aircraft, CardTab.Aircraft), (c.Section, c.Tab)));
+        var cards = Wall(w).Cards;
+
+        Assert.Equal(4, cards.Count);
+        Assert.All(cards, c => Assert.Equal((Category.Aircraft, CardTab.Other), (c.Section, c.Tab)));
+    }
+
+    [Fact]
+    public void An_aircraft_card_with_an_aircraft_is_on_the_aircraft_tab()
+    {
+        var w = NewWorld();
+        w.SimManaged(BuiltIn("asobo-aircraft-c152", "Asobo_C152"));
+        w.SimManaged(BuiltIn("asobo-aircraft-c172", "Asobo_C172"));
+        w.Add(Aircraft("own", [("Own", null)]));
+        w.Add(Aircraft("red", [("C152_Red", "Asobo_C152")]));
+        // Put on the same card by the user: one Package with an aircraft is enough.
+        w.Add(Aircraft("jet", [("Jet", null)]));
+        w.Add(Build("gps", "INSTRUMENTS"));
+        w.Group(Category.Aircraft, "jet", "gps");
+
+        var cards = Wall(w).Cards;
+
+        Assert.Equal(4, cards.Count);
+        Assert.All(cards, c => Assert.Equal((Category.Aircraft, CardTab.Aircraft), (c.Section, c.Tab)));
+    }
+
+    [Fact]
+    public void A_card_the_user_put_on_a_built_in_aircraft_is_on_the_aircraft_tab_while_it_is_installed()
+    {
+        var w = NewWorld();
+        w.Add(Build("gps", "INSTRUMENTS"));
+        w.Place();
+        Assert.Single(w.State.Cards).BuiltIn = "asobo-aircraft-c152";
+        Assert.Equal(CardTab.Other, Assert.Single(Wall(w).Cards).Tab);
+
+        w.SimManaged(BuiltIn("asobo-aircraft-c152", "Asobo_C152"));
+
+        Assert.Equal(CardTab.Aircraft, Assert.Single(Wall(w).Cards).Tab);
     }
 
     [Fact]

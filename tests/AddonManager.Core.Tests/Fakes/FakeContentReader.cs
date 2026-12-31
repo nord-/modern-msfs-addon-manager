@@ -19,6 +19,9 @@ internal sealed class FakeContentReader : IPackageContentReader
     /// <summary>The <c>UnreadableBglCount</c> of every package that is read from now on.</summary>
     public int UnreadableBgl { get; set; }
 
+    /// <summary>Off, a Package read again gives the same content, as the real reader does.</summary>
+    public bool Stamps { get; set; } = true;
+
     /// <summary>Package names in the order <see cref="Read"/> was called.</summary>
     public List<string> ReadOrder { get; } = [];
 
@@ -57,7 +60,7 @@ internal sealed class FakeContentReader : IPackageContentReader
             return null;
         return new PackageContent(
             target.Name, target.Path, target.Source, marker, target.Manifest,
-            false, UnreadableBgl, [], false, [], [], [], $"read-{reads}");
+            false, UnreadableBgl, [], false, [], [], [], Stamps ? $"read-{reads}" : null);
     }
 
     private static string NameOf(string path) => Path.GetFileName(PathNormalizer.Normalize(path));

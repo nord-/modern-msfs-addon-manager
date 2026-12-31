@@ -50,6 +50,60 @@ public sealed class ScanService(IPackageContentReader reader, IScanCache cache, 
         return cancellationToken.CanBeCanceled ? task.WaitAsync(cancellationToken) : task;
     }
 
+    /// <summary>
+    /// The input for a board from what the last scan stored, without searching the Libraries; <c>null</c> when nothing is stored. Community
+    /// and the GSX folder are read now. Writes nothing.
+    /// </summary>
+    public BoardInput? FromCache(UserState state)
+    {
+        var cached = cache.LoadAll();
+        if (cached.Count == 0)
+            return null;
+
+        // The Libraries as discovery counts them.
+        List<LibraryRoot> counted = [.. state.Libraries.Where(l => !LibraryRoots.OverlapsSim(l.Path, SimFolders))];
+        List<LibraryRoot> unreachable = [.. counted.Where(l => !Directory.Exists(l.Path))];
+
+        // A row from a Library that has been removed since is left out, as a scan would.
+        var rows = cached
+            .Select(row => (Row: row, Library: row.Source == PackageSource.Library ? LibraryRoots.Innermost(counted, row.Path) : null))
+            .Where(r => r.Row.Source != PackageSource.Library || r.Library is not null)
+            .ToList();
+        var index = new PackageIndex(
+            rows.Where(r => r.Library is not null && !unreachable.Contains(r.Library))
+                .Select(r => new PackageCopy(r.Row.Name, r.Row.Path, r.Library!, r.Row.Manifest)),
+            counted, unreachable, []);
+        var community = CommunityClassifier.Classify(new CommunityReader(communityPath).Read(), index);
+
+        return new BoardInput(index, community, InLoadOrder([.. rows.Select(r => r.Row)], community), ContentAnalyzer.Analyze([]), ScanComplete: true)
+            .WithGsx(ReadGsx(state.ShowGsx));
+    }
+
+    /// <summary>The order <see cref="ScanTargetCollector"/> gives the same Packages, which is the order the sim loads them.</summary>
+    private static List<PackageContent> InLoadOrder(IReadOnlyList<PackageContent> rows, IReadOnlyList<ClassifiedEntry> community)
+    {
+        var linked = community.Where(e => e.Case == EntryCase.Linked && e.Package is not null)
+            .OrderBy(e => e.Entry.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(e => PathNormalizer.Normalize(e.Package!.Path))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select((path, i) => (path, i))
+            .ToDictionary(x => x.path, x => x.i, StringComparer.OrdinalIgnoreCase);
+
+        int Group(PackageContent row) => row.Source switch
+        {
+            PackageSource.Community => 0,
+            PackageSource.SimManaged => 3,
+            _ => linked.ContainsKey(row.Path) ? 1 : 2,
+        };
+
+        return [.. rows
+            .OrderBy(Group)
+            .ThenBy(row => linked.GetValueOrDefault(row.Path))
+            .ThenBy(row => row.Source == PackageSource.SimManaged ? Path.GetFileName(row.Path) : row.Path, StringComparer.OrdinalIgnoreCase)];
+    }
+
+    private string[] SimFolders => officialPath is null ? [communityPath] : [communityPath, officialPath];
+
     /// <summary>Cancels the run in progress; its task ends cancelled.</summary>
     public void Dispose()
     {
@@ -117,7 +171,7 @@ public sealed class ScanService(IPackageContentReader reader, IScanCache cache, 
         var cached = cache.LoadAll();
         cancellationToken.ThrowIfCancellationRequested();
 
-        var discovered = LibraryScanner.Discover(libraries, officialPath is null ? [communityPath] : [communityPath, officialPath]);
+        var discovered = LibraryScanner.Discover(libraries, SimFolders);
         var index = new PackageIndex(discovered.Packages, discovered.Libraries, discovered.Unreachable, discovered.Inaccessible);
         var community = CommunityClassifier.Classify(new CommunityReader(communityPath).Read(), index);
         var targets = ScanTargetCollector.Collect(community, communityPath, index, simManaged);
@@ -128,10 +182,9 @@ public sealed class ScanService(IPackageContentReader reader, IScanCache cache, 
         // A Package is read only when it is new or changed (spec 3.2); the scanner also re-reads one with unreadable BGL files.
         var scanner = new ContentScanner(reader, cache);
         var content = scanner.Scan(targets, cached, [.. discovered.Unreachable.Select(l => l.Path)], request.Full, callbacks.Progress, cancellationToken);
-        var analysis = ContentAnalyzer.Analyze(content.Contents);
 
         // Read last, so a profile copied while the run was scanning is seen by the next run's board and not lost between two reads (plan 4, D2).
-        return new ScanOutcome(discovery, content, analysis, watch.Elapsed) { Gsx = ReadGsx(request.ShowGsx) };
+        return new ScanOutcome(discovery, content, watch.Elapsed) { Gsx = ReadGsx(request.ShowGsx) };
     }
 
     /// <summary>

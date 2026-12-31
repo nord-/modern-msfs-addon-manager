@@ -142,6 +142,19 @@ public sealed class BoardLayoutTests
     }
 
     [Fact]
+    public void A_not_found_aircraft_stays_on_the_aircraft_tab()
+    {
+        var w = NewWorld();
+        w.Add(Aircraft("own", [("Own", null)]));
+        Assert.Equal(CardTab.Aircraft, Assert.Single(Wall(w).Cards).Tab);
+
+        w.Without("own");
+        var after = Assert.Single(Wall(w).Cards);
+
+        Assert.Equal((Presence.NotFound, CardTab.Aircraft), (Assert.Single(after.Packages).Presence, after.Tab));
+    }
+
+    [Fact]
     public void A_card_package_carries_its_thumbnail_and_airport_records_also_when_not_found()
     {
         var w = NewWorld();

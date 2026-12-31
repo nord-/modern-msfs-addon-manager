@@ -219,7 +219,7 @@ public static class BoardBuilder
                 return new Card(
                     BuiltInId($"airport/{g.Key.Value}"),
                     Category.Scenery,
-                    CardTabs.For(Category.Scenery, 1),
+                    CardTab.Airports,
                     own?.Name ?? CardLayout.SceneryName(Category.Scenery, [g.Key], airportName) ?? CardLayout.TitleOrName(contents[0]),
                     own?.ImagePath ?? image,
                     [g.Key],

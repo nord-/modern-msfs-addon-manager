@@ -462,12 +462,20 @@ public sealed partial class MainViewModel : ObservableObject
         _ => null,
     };
 
+    private static string TabName(CardTab tab) => tab switch
+    {
+        CardTab.Landscapes => "Landscapes / Other",
+        // Only Aircraft shows this tab; the name keeps it apart from the menu section Other (#78).
+        CardTab.Other => "Instruments / Other",
+        _ => tab.ToString(),
+    };
+
     /// <summary>Rebuilds the tabs for the selected section (the remembered tab, else the first) and then the wall.</summary>
     private void ApplySelection()
     {
         var section = CategoryOf(SelectedMenu);
-        // Only Scenery has tabs (rework spec section 4).
-        var tabs = SelectedMenu == MenuSection.Scenery ? CardTabs.Of(Category.Scenery) : [];
+        // A section with one tab, Other, does not show it (rework spec 2.4).
+        IReadOnlyList<CardTab> tabs = section is { } s && CardTabs.Of(s) is { Count: > 1 } several ? several : [];
 
         applying = true;
         try
@@ -480,7 +488,7 @@ public sealed partial class MainViewModel : ObservableObject
             }
 
             foreach (var tab in Tabs)
-                tab.Header = $"{(tab.Tab == CardTab.Landscapes ? "Landscapes / Other" : "Airports")} ({CardsOn(section!.Value, tab.Tab).Count()})";
+                tab.Header = $"{TabName(tab.Tab)} ({CardsOn(section!.Value, tab.Tab).Count()})";
 
             TabViewModel? selected = null;
             if (tabs.Count > 0)
@@ -514,7 +522,7 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
 
-        // Aircraft and Other have one tab, which they never show.
+        // The menu section Other has one tab, which it never shows.
         var tab = SelectedTab?.Tab ?? CardTabs.Of(section.Value)[0];
         var all = CardsOn(section.Value, tab).ToList();
         // Subtitles come from the whole tab, so a search never changes them.

@@ -2,6 +2,7 @@ using AddonManager.Core.Cards;
 using AddonManager.Core.Content;
 using AddonManager.Core.Linking;
 using AddonManager.Core.Packages;
+using AddonManager.Core.State;
 using AddonManager.Infrastructure;
 
 namespace AddonManager.App.Session;
@@ -41,24 +42,31 @@ public sealed partial class AppSession
         return choices.Count == 0 ? null : links.Applier.SetChoices(latestInput!.Index, choices);
     }));
 
-    public Task<string?> SetFiltersAsync(Category section, IReadOnlyList<string> filters) => Task.Run(() =>
+    public Task<string?> SetFiltersAsync(Category section, IReadOnlyList<string> filters)
+        => SaveSettingAsync(s => s.Filters, (s, all) => s.Filters = all, before => new Dictionary<Category, IReadOnlyList<string>>(before) { [section] = filters });
+
+    public Task<string?> ShowBuiltInAirportsAsync(bool show)
+        => SaveSettingAsync(s => s.ShowBuiltInAirports, (s, value) => s.ShowBuiltInAirports = value, _ => show);
+
+    /// <summary>Saves a setting that changes only what the wall shows, so no board is published; a failed save puts the old value back.</summary>
+    private Task<string?> SaveSettingAsync<T>(Func<UserState, T> get, Action<UserState, T> set, Func<T, T> next) => Task.Run(() =>
     {
         lock (gate)
         {
             if (disposed || services is null)
                 return null;
 
-            var before = State.Filters;
+            var before = get(State);
             try
             {
                 using var scope = services.Store.BeginChange();
-                State.Filters = new Dictionary<Category, IReadOnlyList<string>>(before) { [section] = filters };
+                set(State, next(before));
                 services.Store.Save(State);
                 return null;
             }
             catch (UserDataException e)
             {
-                State.Filters = before;
+                set(State, before);
                 return e.Message;
             }
         }
@@ -104,15 +112,15 @@ public sealed partial class AppSession
     public Task<string?> MergeAsync(CardRef dragged, CardRef target)
         => Task.Run(() => Edit([dragged], (links, board, ids) =>
         {
-            // The card of a built-in aircraft is not stored: the dragged card is put on that aircraft instead.
+            // The card of a built-in aircraft or airport is not stored: the dragged card is put on that one instead.
             if (target.In(board) is { IsStored: false } builtIn)
-                links.Editor.LinkBuiltIn(State, ids[0], builtIn.BuiltIns[0].Name.Value);
+                links.Editor.LinkBuiltIn(State, ids[0], builtIn);
             else
                 links.Editor.Merge(State, ids[0], StoredId(target, board));
         }));
 
     public Task<string?> UnlinkBuiltInAsync(CardRef card)
-        => Task.Run(() => Edit([card], (links, _, ids) => links.Editor.UnlinkBuiltIn(State, ids[0])));
+        => Task.Run(() => Edit([card], (links, board, ids) => links.Editor.UnlinkBuiltIn(State, board, ids[0])));
 
     public Task<string?> MoveToSectionAsync(CardRef card, Category section)
         => Task.Run(() => Edit([card], (links, _, ids) => links.Editor.MoveToSection(State, Reanalyzed(latestInput!), ids[0], section)));
@@ -193,12 +201,12 @@ public sealed partial class AppSession
             return true;
         }).Message;
 
-    /// <summary>An edit of a card's name, image or tags, which the card of a built-in aircraft takes too (#76).</summary>
+    /// <summary>An edit of a card's name, image or tags, which the card of a built-in aircraft or airport takes too (#76).</summary>
     private string? EditLook(CardRef card, Action<AppLinks, Board, long> edit)
         => Edit([], (links, board, _) =>
         {
             var id = card.In(board) is { IsStored: false } builtIn
-                ? links.Editor.CustomizeBuiltIn(State, builtIn.BuiltIns[0].Name.Value)
+                ? links.Editor.CustomizeBuiltIn(State, builtIn)
                 : StoredId(card, board);
             try
             {
@@ -206,7 +214,7 @@ public sealed partial class AppSession
             }
             finally
             {
-                // A refused edit, or one that took the last choice away, leaves nothing to keep for the built-in aircraft.
+                // A refused edit, or one that took the last choice away, leaves nothing to keep for the built-in one.
                 State.RemoveEmptyCards();
             }
         });

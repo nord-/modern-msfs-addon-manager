@@ -19,7 +19,7 @@ public sealed class FlightRouteTests
     public void The_route_ends_at_the_ring_when_there_is_one()
     {
         var ringAt = new GeoPoint(59.6540, 17.9200);
-        var ring = new AirportRing(Code("ESSA"), null, ringAt, RingColor.Green, false, null, []);
+        var ring = new AirportRing(Code("ESSA"), null, ringAt, RingColor.Green, false, null);
         var ekch = new GeoPoint(55.617917, 12.655972);
 
         var route = FlightRoute.Of(Plan("ESSA", new(59.651944, 17.918611), "EKCH", ekch), [ring]);

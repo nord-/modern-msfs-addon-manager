@@ -20,6 +20,7 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
     private const string NextCardIdKey = "next_card_id";
     private const string PackagesRootKey = "packages_root";
     private const string HideGsxKey = "hide_gsx";
+    private const string ShowBuiltInAirportsKey = "show_builtin_airports";
     private const string SimBriefNameKey = "simbrief_name";
     private const string FiltersKey = "filters";
     // A setting, not a column: the file keeps its version, so an older build still opens it (and drops these links when it saves).
@@ -89,6 +90,7 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
 
         state.PackagesRoot = settings.GetValueOrDefault(PackagesRootKey);
         state.ShowGsx = !settings.ContainsKey(HideGsxKey);
+        state.ShowBuiltInAirports = settings.ContainsKey(ShowBuiltInAirportsKey);
         state.SimBriefName = settings.GetValueOrDefault(SimBriefNameKey);
         if (settings.TryGetValue(FiltersKey, out var filters))
             state.Filters = JsonSerializer.Deserialize<Dictionary<Category, IReadOnlyList<string>>>(filters, Json) ?? throw Damaged("The filters are empty.");
@@ -223,6 +225,7 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
         Put(NextCardIdKey, state.NextCardId.ToString(CultureInfo.InvariantCulture));
         Put(PackagesRootKey, state.PackagesRoot);
         Put(HideGsxKey, state.ShowGsx ? null : "1");
+        Put(ShowBuiltInAirportsKey, state.ShowBuiltInAirports ? "1" : null);
         Put(SimBriefNameKey, state.SimBriefName);
         Put(FiltersKey, state.Filters.Values.Any(f => f.Count > 0) ? JsonSerializer.Serialize(state.Filters, Json) : null);
         var links = state.Cards.Where(card => card.BuiltIn is not null).ToDictionary(card => card.Id, card => card.BuiltIn!);

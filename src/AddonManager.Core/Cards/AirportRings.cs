@@ -4,10 +4,10 @@ namespace AddonManager.Core.Cards;
 
 public enum RingColor { Blue, Green, Grey, Yellow }
 
-/// <summary>One airport on the World Map. <c>CardId</c> is the card a click opens; null for a Marketplace airport without one.</summary>
+/// <summary>One airport on the World Map. <c>CardId</c> is the card a click opens.</summary>
 public sealed record AirportRing(
     AirportCode Code, string? Name, GeoPoint Position, RingColor Color, bool Dashed,
-    long? CardId, IReadOnlyList<BuiltInPart> Marketplace);
+    long? CardId);
 
 /// <summary>The rings of the World Map (World Map design sections 3 and 4).</summary>
 public static class AirportRings
@@ -33,8 +33,7 @@ public static class AirportRings
                 position,
                 color,
                 gsxFolderFound && airport.Profiles.All(p => p.Off),
-                airport.CardId,
-                airport.Marketplace));
+                airport.CardId));
         }
 
         return rings;

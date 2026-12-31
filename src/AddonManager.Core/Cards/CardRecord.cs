@@ -24,7 +24,7 @@ public sealed class CardRecord
     /// <summary>The user's image; <c>null</c> lets the board take the first thumbnail (rule R6).</summary>
     public string? ImagePath { get; set; }
 
-    /// <summary>The built-in aircraft the user put this card on by hand (#74), by package name; <c>null</c> for none.</summary>
+    /// <summary>The built-in aircraft or airport the user put this card on (#74) or customized (#76), by package name; <c>null</c> for none.</summary>
     public string? BuiltIn { get; set; }
 
     /// <summary>Tags the user added (#50). The ones that come from the folders are never stored.</summary>

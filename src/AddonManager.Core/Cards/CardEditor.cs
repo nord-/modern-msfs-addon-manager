@@ -34,49 +34,73 @@ public sealed class CardEditor(IUserStateStore store, TimeProvider clock)
         store.Save(state);
     }
 
-    /// <summary>The card that stores the user's name, image and tags of a built-in aircraft (#76), made when there is none; the edit that follows saves it.</summary>
-    public long CustomizeBuiltIn(UserState state, string aircraft)
+    /// <summary>The card that stores the user's name, image and tags of a built-in aircraft or airport (#76), made when there is none; the edit that follows saves it.</summary>
+    public long CustomizeBuiltIn(UserState state, Card builtIn)
     {
         using var change = store.BeginChange();
-        if (state.BuiltInCard(aircraft) is { } own)
+        if (state.StoredFor(builtIn) is { } own)
         {
             return own.Id;
         }
 
-        var created = state.NewCard(Category.Aircraft, [], clock.GetUtcNow());
-        created.BuiltIn = aircraft;
+        var created = state.NewCard(builtIn.Section, builtIn.Codes, clock.GetUtcNow());
+        created.BuiltIn = builtIn.BuiltIns[0].Name.Value;
         return created.Id;
     }
 
     /// <summary>
-    /// Puts a card on a built-in aircraft's card (#74): it is shown as that aircraft from then on. When the user has given that aircraft a name,
-    /// image or tag (#76), the card is merged into the one that holds them.
+    /// Puts a card on the card of a built-in aircraft (#74) or airport (#76): it is shown as that aircraft from then on, or takes the airport's
+    /// ICAO code. When the user has given the built-in one a name, image or tag, the card is merged into the one that holds them.
     /// </summary>
-    public void LinkBuiltIn(UserState state, long card, string aircraft)
+    public void LinkBuiltIn(UserState state, long card, Card builtIn)
     {
         using var change = store.BeginChange();
         var record = Require(state, card);
-        if (record.Section != Category.Aircraft)
+        if (record.Section != builtIn.Section)
         {
-            throw new InvalidOperationException("Only an Aircraft card can be put on a built-in aircraft.");
+            throw new InvalidOperationException("A card can only be put on a built-in card of its own section.");
         }
 
-        if (state.BuiltInCard(aircraft) is { } own && own != record)
+        if (state.StoredFor(builtIn) is { } own && own != record)
         {
             MoveOnto(state, record, own);
         }
         else
         {
-            record.BuiltIn = aircraft;
+            record.BuiltIn = builtIn.BuiltIns[0].Name.Value;
+            foreach (var code in builtIn.Codes)
+            {
+                record.AddCode(code);
+            }
         }
 
         store.Save(state);
     }
 
-    public void UnlinkBuiltIn(UserState state, long card)
+    /// <summary>
+    /// Takes a card off its built-in aircraft. A name, image or tag of the user's stays with the aircraft, so what is not the aircraft's
+    /// own moves to a card of its own (#76).
+    /// </summary>
+    public void UnlinkBuiltIn(UserState state, Board board, long card)
     {
         using var change = store.BeginChange();
-        Require(state, card).BuiltIn = null;
+        var record = Require(state, card);
+        var place = record.BuiltIn is { } aircraft ? new AircraftPlace(AircraftPlaceKind.BuiltIn, aircraft) : null;
+        var others = board.Find(card)?.Packages.Where(p => place?.SameAs(p.Aircraft) != true).ToList() ?? [];
+        if (others.Count > 0 && (record.Name is not null || record.ImagePath is not null || record.AddedTags.Count > 0))
+        {
+            var split = state.NewCard(record.Section, [], clock.GetUtcNow());
+            split.RemovedTags.UnionWith(record.RemovedTags);
+            foreach (var package in others)
+            {
+                state.SetCard(new PackageKey(package.Kind, package.Name), split.Id);
+            }
+        }
+        else
+        {
+            record.BuiltIn = null;
+        }
+
         store.Save(state);
     }
 
@@ -116,6 +140,12 @@ public sealed class CardEditor(IUserStateStore store, TimeProvider clock)
 
             // Looked up while the card is still outside Scenery, so it never finds itself.
             holder = record.Codes.Count > 0 ? CardPlacer.JoinableCard(state, record.Codes) : null;
+        }
+
+        // The airport is found by its code; on a card of another section the link would read as an aircraft.
+        if (record.Section == Category.Scenery)
+        {
+            record.BuiltIn = null;
         }
 
         record.Section = section;
@@ -224,10 +254,17 @@ public sealed class CardEditor(IUserStateStore store, TimeProvider clock)
             return new CodeOutcome(CodeResult.Added);
         }
 
-        var holder = state.Cards.Where(c => c.Id != card && c.Section == Category.Scenery && c.Codes.Contains(code)).MinBy(c => c.Id);
+        var holders = state.Cards.Where(c => c.Id != card && c.Section == Category.Scenery && c.Codes.Contains(code)).ToLookup(c => state.PackagesOn(c.Id).Count > 0);
+        var holder = holders[true].MinBy(c => c.Id);
         if (holder is not null)
         {
             return new CodeOutcome(CodeResult.Taken, holder.Id, board.Find(holder.Id)?.Name);
+        }
+
+        // What the user chose for the built-in airport gives way to this card, which keeps its tags.
+        foreach (var own in holders[false])
+        {
+            MoveOnto(state, own, record);
         }
 
         record.AddCode(code);

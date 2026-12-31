@@ -5,7 +5,7 @@ using AddonManager.Core.Packages;
 namespace AddonManager.Core.Cards;
 
 /// <summary>
-/// The derived card wall (spec 6.4, 10). <c>Cards</c> are every stored card with a Package that can be seen, and one per built-in aircraft that is on none of them.
+/// The derived card wall (spec 6.4, 10). <c>Cards</c> are every stored card with a Package that can be seen, and one per built-in aircraft and airport that is on none of them.
 /// </summary>
 public sealed record Board(IReadOnlyList<Card> Cards)
 {
@@ -54,7 +54,7 @@ public sealed record Board(IReadOnlyList<Card> Cards)
 /// <summary>A built-in aircraft with the type designators its own aircraft have.</summary>
 public sealed record BuiltInAircraft(BuiltInPart Part, IReadOnlyList<string> TypeDesignators);
 
-/// <summary>One card: a stored one, or one the board makes for a built-in aircraft (<see cref="IsStored"/>).</summary>
+/// <summary>One card: a stored one, or one the board makes for a built-in aircraft or airport (<see cref="IsStored"/>).</summary>
 public sealed record Card(
     long Id,
     Category Section,
@@ -68,7 +68,7 @@ public sealed record Card(
     CardState State,
     IReadOnlyList<BuiltInPart> BuiltIns)
 {
-    /// <summary>False for the card of a built-in aircraft (#71): it has a negative id and no Packages, and cannot be merged or moved. Its name, image and tags can be changed (#76).</summary>
+    /// <summary>False for the card of a built-in aircraft (#71) or airport (#76): it has a negative id and no Packages, and cannot be merged or moved. Its name, image and tags can be changed (#76).</summary>
     public bool IsStored => Id > 0;
 
     /// <summary>A Package of the card has two or more copies.</summary>

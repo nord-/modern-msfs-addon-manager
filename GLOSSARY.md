@@ -20,7 +20,7 @@ _Avoid_: Label, category
 A Package with a card whose folder is gone, whose Library folder is not there, or whose Library folder cannot be read. It keeps its card and all its user data, and shows Remove, until the user removes it.
 
 **Built-in part**:
-A part of a card that comes from the sim itself: a built-in Airport, or a built-in aircraft. A built-in aircraft that no Package's card shows has a card of its own; only the name, image and tags the user gives it are stored. The part itself is computed on every analysis, never stored, listed after the Packages in the dialog and not counted towards the card's state.
+A part of a card that comes from the sim itself: a built-in Airport, or a built-in aircraft. A built-in Airport or aircraft that no Package's card shows has a card of its own; only the name, image and tags the user gives it are stored. The part itself is computed on every analysis, never stored, listed after the Packages in the dialog and not counted towards the card's state.
 
 **Uses**:
 A relation from one card to another it needs but doesn't contain. Not in the MVP.

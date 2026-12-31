@@ -35,7 +35,7 @@ First run is a start with no Libraries [rule 99, simpler].
 
 - Left menu in BOB's style with icons: the app name on top, then Scenery, Aircraft, Other, and Settings at the bottom [R #25, R 2026-10-28].
 - Banner under the page heading: only errors and "MSFS is running. Close it to change add-ons." [K ok, rules 78, 112].
-- F5 rescans. There is no rescan button [R 2026-12-08]; one card has its own Refresh (2.5).
+- F5 rescans, and so does the button next to the page heading ("Refresh (F5)"), which is a spinner while a scan runs [R #80, R 2026-12-31]; one card has its own Refresh (2.5).
 - The window opens where it was closed, in the same size and maximized or not; when its title bar would be on no screen it opens centered in its default size [R #65, R 2026-12-29].
 - GSX profile files, or a .zip that holds them, can be dropped anywhere in the window, also on the map and on an open dialog (6) [R #49, R 2026-12-28].
 
@@ -82,7 +82,7 @@ Opened by a click on a card. A built-in aircraft (4.2) opens the same dialog, wi
 
 ### 2.6 Settings
 
-- Section "Libraries": the list with Remove per folder and "＋ Add Library…" [R #32]. Add saves at once and scans the new Library; Remove saves at once and runs no scan (3.1) [R 2026-12-08].
+- Section "Libraries": the list with Remove per folder and "＋ Add Library…" [R #32]. Add saves at once and scans the new Library; Remove saves at once and runs no scan (3.1) [R 2026-12-08]. The Library list and "Show GSX profiles" are disabled while a scan runs [#80, K ok].
 - Section "Linked from other folders", the same as on first run, shown only when it has rows [K ok].
 - Section "GSX": the switch "Show GSX profiles", on by default. Off: no GSX pills, no GSX sections in the dialogs, no dashed rings on the map, and the GSX folder is not read. The change needs no scan [R #36, R 2026-12-28].
 - Section "About": the version number and the path of the database file, read only [K ok, rule 105].
@@ -95,7 +95,7 @@ Opened by a click on a card. A built-in aircraft (4.2) opens the same dialog, wi
 ### 3.1 Libraries
 
 - One list of Libraries. A Package's menu section comes from its content, never from its Library [R #32]. Libraries may be nested [R rule 20].
-- Add saves the list and scans the new Library while "Scanning…" is shown [R #34, R 2026-12-08].
+- Add saves the list and scans the new Library; the page stays as it is meanwhile [R #80, R 2026-12-31].
 - Remove saves the list and drops the Library's Packages from the board at once, with no scan [R 2026-12-08]. Links in Community to those Packages are left untouched, so MSFS still loads them; they show under "Linked from other folders" [R 2026-12-08, R #26].
 - Add and Remove are refused while MSFS runs, like every other change (7) [rule 76, simpler].
 - A Library whose folder is not there (a drive that is not connected): its Packages show as Not found until the folder is back [rule 6, simpler].
@@ -103,14 +103,17 @@ Opened by a click on a card. A built-in aircraft (4.2) opens the same dialog, wi
 
 ### 3.2 Scanning
 
-- The app scans at startup, on F5 and after Add. Nothing else starts a scan, and nothing watches folders [R 2026-11-26, R #34, R 2026-12-08].
-- Refreshing one card (2.5) is not a scan: it reads the folders of the card's own Packages and the GSX folder, without "Scanning…", also while MSFS runs. A Package that is Not found is looked for where it last was. New Packages are found only by a scan [R #47, R 2026-12-28].
+- The app scans at startup, on F5 and after Add, and when something changes in a Library or the GSX folder. Community is not watched [R #80, R 2026-12-31].
+- At start the wall is built from the cache of the last finished scan and can be used at once; the scan runs behind it. Community and the GSX folder are read for it. "Scanning…" with its counter fills the page only when there is no wall to show [R #80, R 2026-12-31].
+- While a scan runs the wall stays, with its search, filters, tab, scroll position and open dialog, and cards can be switched and edited; a failed scan leaves the wall and says so in the banner [R #80, R 2026-12-31].
+- Watching: the app waits until nothing has changed for 2 seconds and then scans only the Package folders that changed; a folder that gives no Package, or changes that Windows lost, give a whole scan. The GSX folder is not watched while "Show GSX profiles" is off [R #80, R 2026-12-31].
+- Refreshing one card (2.5) is a scan of the card's own Package folders and the GSX folder alone, the same that the watch makes: it waits for a scan in progress and shows as one does (the spinner, the locked settings), also while MSFS runs. A Package that is Not found is looked for where it last was. New Packages are found only by a whole scan or the watch [R #47, R 2026-12-28].
 - A scan walks every Library recursively. A folder with `manifest.json` is a Package and is not walked further. A folder that is, holds or lies inside the sim's Community or Official folder is skipped [rule 16, simpler].
 - A per-Package cache makes a rescan read only Packages that are new or changed [R 2026-12-08, rule 15]. There is one pass; there are no provisional cards [rules 11, 15].
 - A Package that cannot be read is skipped until the next scan and keeps what the cache has from the last scan [R 2026-12-08, rules 7, 13, 18; K ok, audit 2026-12-08].
 - A Package's menu section is computed from its content whenever it is read: manifest `content_type` `SCENERY` gives Scenery, `AIRCRAFT`, `LIVERY` and `INSTRUMENTS` give Aircraft, everything else gives Other; a GSX profile is Scenery [R 2026-10-28, rule 12 simpler].
 - `TT:` names are resolved via `en-US.locPak` [R rule 22].
-- No card is made from anything less than a finished scan [R rule 17].
+- No card is made from anything less than a finished scan, the one that runs or the last one, kept in the cache; a first scan that is interrupted keeps nothing [R rule 17, #80].
 
 ### 3.3 Duplicate copies
 
@@ -253,8 +256,8 @@ Outcome: **keep** (decided by Rickard before, still holds), **yes** (approved 20
 | 5 | Duplicate copy handling | replaced by 3.3 (one card, ⚠ Duplicates, In use) | R 2026-12-08 |
 | 6 | Library not found state | simpler: Not found | R 2026-12-08 |
 | 7 | Unreadable status | simpler: skipped | R 2026-12-08 |
-| 8 | Watcher | no | R 2026-11-26 (#34) |
-| 9 | Switching during a scan | no | R 2026-11-26 (#34) |
+| 8 | Watcher | yes (3.2) | replaced by #80, R 2026-12-31 |
+| 9 | Switching during a scan | yes (3.2) | replaced by #80, R 2026-12-31 |
 | 10 | Library-change gate | no | R 2026-11-26 (#34) |
 | 11 | Provisional cards, "Grouping cards…" | no | R 2026-12-08 (card wall) |
 | 12 | Section locked after first scan | simpler | R 2026-12-08 |

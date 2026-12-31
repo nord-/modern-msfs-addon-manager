@@ -75,7 +75,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private CardDialogViewModel? cardDialog;
 
-    /// <summary>The open read-only dialog of a Marketplace airport without a card or of a built-in aircraft, or <c>null</c>.</summary>
+    /// <summary>The open read-only dialog of a Marketplace airport without a card, or <c>null</c>.</summary>
     [ObservableProperty]
     private AirportDialogViewModel? airportDialog;
 
@@ -152,15 +152,8 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    /// <summary>The card's dialog: read-only for a card that is not stored.</summary>
     private void Open(CardRef card, Board board)
     {
-        if (card.In(board) is { IsStored: false } builtIn)
-        {
-            AirportDialog = new AirportDialogViewModel(builtIn);
-            return;
-        }
-
         CardDialog = new CardDialogViewModel(session, board, card, services, ShowNotice, ClearNotice);
         _ = CardDialog.RefreshOpenedAsync();
     }

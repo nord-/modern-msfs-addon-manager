@@ -678,7 +678,7 @@ public sealed class BoardLayoutTests
         w.Place();
         var target = w.State.CardOf(PackageKey.Folder(new PackageName("plane")))!;
         var linked = w.State.CardOf(PackageKey.Folder(new PackageName("panel")))!;
-        linked.BuiltIn = "asobo-aircraft-c152";
+        (linked.BuiltIn, linked.Name) = ("asobo-aircraft-c152", "Mine");
 
         new CardEditor(new InMemoryUserStateStore(), TimeProvider.System).Merge(w.State, linked.Id, target.Id);
 
@@ -701,6 +701,25 @@ public sealed class BoardLayoutTests
         Assert.False(CardSwitch.HasSwitchable(card));
         Assert.False(CardSwitch.Changes(card, true) || CardSwitch.Changes(card, false));
         Assert.Empty(w.State.Cards);
+    }
+
+    [Fact]
+    public void The_name_and_tags_of_a_built_in_aircraft_stay_when_its_livery_comes_and_goes()
+    {
+        var w = NewWorld();
+        w.SimManaged(BuiltIn("asobo-aircraft-c152", "Asobo_C152"));
+        var own = w.State.NewCard(Category.Aircraft, [], DateTimeOffset.UnixEpoch);
+        (own.BuiltIn, own.Name) = ("asobo-aircraft-c152", "Trainer");
+        own.AddTag("school");
+        w.Add(Aircraft("a-red", [("C152_Red", "Asobo_C152")]));
+        w.Place();
+
+        var shared = Assert.Single(Wall(w).Cards);
+        Assert.Equal(("Trainer", true, 1), (shared.Name, shared.IsStored, shared.Packages.Count));
+
+        w.State.Forget(PackageKey.Folder(new PackageName("a-red")));
+
+        Assert.Equal(("Trainer", "school"), (Assert.Single(w.State.Cards).Name, Assert.Single(own.AddedTags)));
     }
 
     [Fact]

@@ -109,10 +109,11 @@ public interface IAppSession
     Task<string?> RemoveAsync(CardRef card, PackageKey package);
 
     /// <summary>
-    /// Reads the card's add-ons and the GSX folder again without a scan (#47), also while MSFS runs: with <paramref name="full"/> everything,
-    /// else what changed, and then a card with no change publishes nothing. New add-ons are only found by a scan. Returns the message to show, or <c>null</c>.
+    /// Scans the card's add-ons and the GSX folder alone (#47), also while MSFS runs: with <paramref name="full"/> everything on the card is
+    /// read, else what changed. A scan in progress is waited for. With nothing new the board stays as it is. New add-ons are only found by a
+    /// whole scan.
     /// </summary>
-    Task<string?> RefreshCardAsync(CardRef card, bool full);
+    Task RefreshCardAsync(CardRef card, bool full);
 
     /// <summary>Points the Package's link at another of its copies; a Package that is off stays off.</summary>
     Task<string?> UseCopyAsync(CardRef card, PackageName package, string copyPath);

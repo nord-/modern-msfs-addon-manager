@@ -33,6 +33,11 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private bool showGsx = true;
 
+    /// <summary>A scan runs with the Library list and the GSX setting as they were, so both are locked until it is done.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AddCommand), nameof(AddLinkedCommand), nameof(RemoveCommand), nameof(ToggleGsxCommand))]
+    private bool isScanning;
+
     /// <summary>Every tag a card has, by name (#69).</summary>
     [ObservableProperty]
     private IReadOnlyList<string> tags = [];
@@ -45,7 +50,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     private string? simBriefName;
 
     private string? storedSimBriefName;
-    private string? unsavedSimBriefName;
     private Task saving = Task.CompletedTask;
 
     /// <param name="confirm">As <c>DialogServices.Confirm</c>.</param>
@@ -63,18 +67,20 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string Version { get; } = typeof(SettingsViewModel).Assembly
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
 
-    [RelayCommand]
+    private bool CanChangeFolders => !IsScanning;
+
+    [RelayCommand(CanExecute = nameof(CanChangeFolders))]
     private async Task AddAsync()
     {
         if (pickFolder() is { } folder)
             Message = await session.AddLibraryAsync(folder);
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanChangeFolders))]
     private async Task AddLinkedAsync(string folder)
         => Message = await session.AddLibraryAsync(folder);
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanChangeFolders))]
     private async Task RemoveAsync(string folder)
         => Message = await session.RemoveLibraryAsync(folder);
 
@@ -88,7 +94,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     /// <summary>The GSX switch, bound OneWay like a card's switch: it always raises the property, so a refused click snaps back.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanChangeFolders))]
     private async Task ToggleGsxAsync()
     {
         Message = await session.ShowGsxAsync(!ShowGsx);
@@ -108,9 +114,6 @@ public sealed partial class SettingsViewModel : ObservableObject
             return;
 
         Message = await session.SetSimBriefNameAsync(name);
-        // A scan hides Settings before the field is left, and nothing is saved then: it is saved when the scan is done.
-        if (Message is null && session.Current.Phase != SessionPhase.Ready)
-            unsavedSimBriefName = name;
         Apply(session.Current);
     }
 
@@ -141,6 +144,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     private void Apply(SessionView view)
     {
+        IsScanning = view.IsScanning;
         ShowGsx = view.Board?.ShowsGsx ?? true;
         if (view.Board is { } board && !ReferenceEquals(board, lastBoard))
         {
@@ -152,12 +156,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
 
         ShowSimBriefName();
-        if (view.Phase == SessionPhase.Ready && unsavedSimBriefName is { } name)
-        {
-            unsavedSimBriefName = null;
-            SaveSimBriefNameCommand.Execute(name);
-        }
-
 
         // Community can only be read once the Packages root is known, which can be after the list was first published.
         if (ReferenceEquals(view.Libraries, lastLibraries) && session.Paths == lastPaths)

@@ -22,7 +22,7 @@ public sealed class AppSessionRefreshTests : SessionHarness
         return session;
     }
 
-    private Task<string?> RefreshAsync(AppSession session, string package, bool full)
+    private Task RefreshAsync(AppSession session, string package, bool full)
         => Bounded(session.RefreshCardAsync(CardRef.Of(CardOf(session.Current, package)), full));
 
     private void NewVersion(string package, string version)
@@ -40,25 +40,26 @@ public sealed class AppSessionRefreshTests : SessionHarness
         machine.AddPackage("brand-new");
         var before = Views().Count;
 
-        Assert.Null(await RefreshAsync(session, "eham-x", full: false));
+        await RefreshAsync(session, "eham-x", full: false);
 
         Assert.Equal(("2.0.0", "1.0.0"), (VersionOf(session, "eham-x"), VersionOf(session, "other")));
         Assert.Null(session.Current.Board!.CardOf(Pkg("brand-new")));
-        Assert.Equal([SessionPhase.Ready], Views().Skip(before).Select(v => v.Phase));
+        Assert.All(Views().Skip(before), v => Assert.Equal(SessionPhase.Ready, v.Phase));
         Assert.Equal("2.0.0", Reload().Packages[new PackageName("eham-x")].Memo!.Version);
     }
 
-    [Fact]
-    public async Task Opening_an_unchanged_card_publishes_nothing_and_the_button_always_does()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_card_read_again_without_changes_leaves_the_board(bool full)
     {
         var session = await StartedWithAsync("eham-x");
         var board = session.Current.Board;
 
-        Assert.Null(await RefreshAsync(session, "eham-x", full: false));
-        Assert.Same(board, session.Current.Board);
+        await RefreshAsync(session, "eham-x", full);
 
-        Assert.Null(await RefreshAsync(session, "eham-x", full: true));
-        Assert.NotSame(board, session.Current.Board);
+        Assert.Same(board, session.Current.Board);
+        Assert.False(session.Current.IsScanning);
     }
 
     [Fact]
@@ -73,6 +74,58 @@ public sealed class AppSessionRefreshTests : SessionHarness
         machine.AddPackage("eham-x");
         await RefreshAsync(session, "eham-x", full: false);
         Assert.Equal(Presence.Found, CardOf(session.Current, "eham-x").Packages[0].Presence);
+    }
+
+    [Fact]
+    public async Task A_library_that_is_back_is_found_again()
+    {
+        var session = await StartedWithAsync("eham-x");
+        var lib = Path.Combine(machine.Root, "Lib");
+        var gone = Path.Combine(machine.Root, "Gone");
+        sim.Running = false;
+        Directory.Move(lib, gone);
+        await Bounded(session.RescanAsync(false));
+        Assert.Equal(Presence.NotFound, CardOf(session.Current, "eham-x").Packages[0].Presence);
+        Directory.Move(gone, lib);
+
+        await RefreshAsync(session, "eham-x", full: false);
+
+        Assert.Equal(Presence.Found, CardOf(session.Current, "eham-x").Packages[0].Presence);
+    }
+
+    [Fact]
+    public async Task A_link_repaired_by_a_refresh_shows_on_the_card()
+    {
+        var (lib, lib2) = MovedAddOn("eham-x");
+        sim.Running = true;
+        var session = await StartedAsync(NewSession(sim: sim), lib, lib2);
+        Assert.False(CardOf(session.Current, "eham-x").Packages[0].On);
+        sim.Running = false;
+
+        await RefreshAsync(session, "eham-x", full: false);
+
+        AssertLinkedTo("eham-x", "Lib2");
+        Assert.True(CardOf(session.Current, "eham-x").Packages[0].On);
+    }
+
+    [Fact]
+    public async Task A_scan_asked_for_while_a_card_is_read_still_happens()
+    {
+        var lib = machine.AddLibrary();
+        machine.AddPackage("eham-x");
+        var reader = new GatedReader(machine.Paths.OfficialPath);
+        var session = await StartedAsync(NewSession(reader: reader), lib);
+        reader.Close();
+        var refresh = session.RefreshCardAsync(CardRef.Of(CardOf(session.Current, "eham-x")), full: false);
+        Assert.True(SpinWait.SpinUntil(() => reader.Waiting == 1, TimeSpan.FromSeconds(10)));
+        machine.AddPackage("fresh");
+
+        var scan = session.RescanAsync(false);
+        await Task.Delay(100);
+        reader.Open();
+        await Bounded(Task.WhenAll(scan, refresh));
+
+        Assert.NotNull(session.Current.Board!.CardOf(Pkg("fresh")));
     }
 
     [Fact]
@@ -93,7 +146,7 @@ public sealed class AppSessionRefreshTests : SessionHarness
         var session = await StartedWithAsync("eham-x");
         Directory.Move(Path.Combine(machine.Root, "Lib"), Path.Combine(machine.Root, "Gone"));
 
-        Assert.Null(await RefreshAsync(session, "eham-x", full: true));
+        await RefreshAsync(session, "eham-x", full: true);
 
         Assert.Equal(Presence.Found, CardOf(session.Current, "eham-x").Packages[0].Presence);
     }
@@ -110,11 +163,35 @@ public sealed class AppSessionRefreshTests : SessionHarness
 
         var refresh = session.RefreshCardAsync(CardRef.Of(CardOf(session.Current, "eham-x")), full: false);
         Assert.True(SpinWait.SpinUntil(() => reader.Waiting == 1, TimeSpan.FromSeconds(10)));
-        Assert.Null(await Bounded(session.ShowGsxAsync(false)));
+        Assert.Null(await Bounded(session.RenameAsync(CardRef.Of(CardOf(session.Current, "eham-x")), "Home")));
         reader.Open();
-        Assert.Null(await Bounded(refresh));
+        await Bounded(refresh);
 
-        Assert.False(session.Current.Board!.ShowsGsx);
+        Assert.Equal("Home", CardOf(session.Current, "eham-x").Name);
         Assert.Equal("2.0.0", VersionOf(session, "eham-x"));
+    }
+
+    [Fact]
+    public async Task A_card_opened_during_a_scan_is_read_after_it()
+    {
+        var lib = machine.AddLibrary();
+        machine.AddPackage("eham-x");
+        var reader = new GatedReader(machine.Paths.OfficialPath);
+        var session = await StartedAsync(NewSession(reader: reader), lib);
+        var before = reader.Entered;
+        await Bounded(session.RescanAsync(false));
+        var perScan = reader.Entered - before;
+        before = reader.Entered;
+        reader.Close();
+        var scan = session.RescanAsync(false);
+        Assert.True(SpinWait.SpinUntil(() => reader.Waiting == 1, TimeSpan.FromSeconds(10)));
+
+        var refresh = session.RefreshCardAsync(CardRef.Of(CardOf(session.Current, "eham-x")), full: false);
+        await Task.Delay(100);
+        Assert.False(refresh.IsCompleted);
+        reader.Open();
+        await Bounded(Task.WhenAll(scan, refresh));
+
+        Assert.Equal(perScan + 1, reader.Entered - before);
     }
 }

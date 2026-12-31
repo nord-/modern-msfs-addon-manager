@@ -14,7 +14,7 @@ namespace AddonManager.Infrastructure;
 /// </summary>
 public sealed class ScanService(IPackageContentReader reader, IScanCache cache, string communityPath, ISimManagedPackages simManaged, string? gsxFolder = null, string? officialPath = null) : IDisposable
 {
-    private sealed record Request(bool Full, IReadOnlyList<LibraryRoot> Libraries, bool ShowGsx, ScanCallbacks Callbacks)
+    private sealed record Request(bool Full, IReadOnlyList<LibraryRoot> Libraries, bool ShowGsx, ScanCallbacks Callbacks, KnownPackages? Only)
     {
         public TaskCompletionSource<ScanOutcome> Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
@@ -30,9 +30,10 @@ public sealed class ScanService(IPackageContentReader reader, IScanCache cache, 
     /// <summary>
     /// Starts a run, or joins the run in progress, whose input, mode and callbacks stay as they are. The input is snapshotted before this
     /// returns, so the caller can keep changing <paramref name="state"/>. <paramref name="cancellationToken"/> only ends this caller's wait; a run
-    /// is cancelled by <see cref="Dispose"/> alone.
+    /// is cancelled by <see cref="Dispose"/> alone. With <paramref name="only"/> the Libraries are not searched.
     /// </summary>
-    public Task<ScanOutcome> RunAsync(UserState state, bool full, ScanCallbacks? callbacks = null, CancellationToken cancellationToken = default)
+    public Task<ScanOutcome> RunAsync(UserState state, bool full, ScanCallbacks? callbacks = null, KnownPackages? only = null,
+        CancellationToken cancellationToken = default)
     {
         Task<ScanOutcome> task;
         lock (gate)
@@ -41,7 +42,7 @@ public sealed class ScanService(IPackageContentReader reader, IScanCache cache, 
 
             if (current is null)
             {
-                StartRun(new Request(full, [.. state.Libraries], state.ShowGsx, callbacks ?? NoCallbacks));
+                StartRun(new Request(full, [.. state.Libraries], state.ShowGsx, callbacks ?? NoCallbacks, only));
             }
 
             task = current!.Completion.Task;
@@ -164,6 +165,9 @@ public sealed class ScanService(IPackageContentReader reader, IScanCache cache, 
     private ScanOutcome Run(Request request, CancellationToken cancellationToken)
     {
         var watch = Stopwatch.StartNew();
+        if (request.Only is { } only)
+            return RunFolders(request, only, watch, cancellationToken);
+
         var libraries = request.Libraries;
         var callbacks = request.Callbacks;
 
@@ -188,22 +192,25 @@ public sealed class ScanService(IPackageContentReader reader, IScanCache cache, 
     }
 
     /// <summary>
-    /// Reads these copies again on the caller's thread, without a run (#47): with <paramref name="full"/> all of them, else the changed ones.
-    /// A copy whose Library does not answer is left out, so it stays as it was.
+    /// The scan of <see cref="KnownPackages.Folders"/> alone (#47, #80): a Package that is there is read, one that is gone is removed. A
+    /// folder outside every Library, or in one that does not answer, is left out, so it stays as it was.
     /// </summary>
-    /// <param name="known">The contents of the latest scan.</param>
-    public PackageReread Reread(IEnumerable<PackageCopy> copies, IReadOnlyList<PackageContent> known, bool full)
+    private ScanOutcome RunFolders(Request request, KnownPackages only, Stopwatch watch, CancellationToken cancellationToken)
     {
-        var looked = new List<PackageCopy>();
+        var input = only.Input;
+        var looked = new List<string>();
         var found = new List<PackageCopy>();
-        foreach (var copy in copies.Where(c => Directory.Exists(c.Library.Path)))
+        foreach (var folder in only.Folders.Select(f => PathNormalizer.Normalize(f)).Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            var manifest = Path.Combine(copy.Path, "manifest.json");
+            if (LibraryRoots.Innermost(input.Index.Libraries, folder) is not { } library || !Directory.Exists(library.Path))
+                continue;
+
+            var manifest = Path.Combine(folder, "manifest.json");
             try
             {
                 // Unlike File.Exists, it tells a file that is gone from one that may not be looked at.
                 File.GetAttributes(manifest);
-                found.Add(copy with { Manifest = ManifestReader.Read(manifest) });
+                found.Add(new PackageCopy(new PackageName(Path.GetFileName(folder)), folder, library, ManifestReader.Read(manifest)));
             }
             catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
             {
@@ -214,17 +221,25 @@ public sealed class ScanService(IPackageContentReader reader, IScanCache cache, 
                 continue;
             }
 
-            looked.Add(copy);
+            looked.Add(folder);
         }
 
-        var paths = looked.Select(c => PathNormalizer.Normalize(c.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var targets = found.Select(c => new ScanTarget(c.Name, c.Path, PackageSource.Library, c.Manifest)).ToList();
+        // Only the rows of these folders: the scanner removes every row it is given that has no target.
+        var paths = looked.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var content = new ContentScanner(reader, cache).Scan(targets,
+            [.. input.Contents.Where(c => paths.Contains(PathNormalizer.Normalize(c.Path)))],
+            [], request.Full, request.Callbacks.Progress, cancellationToken);
 
-        // Only the rows of these copies: the scanner removes every row it is given that has no target.
-        var content = new ContentScanner(reader, cache).Scan(
-            [.. found.Select(c => new ScanTarget(c.Name, PathNormalizer.Normalize(c.Path), PackageSource.Library, c.Manifest))],
-            [.. known.Where(c => paths.Contains(PathNormalizer.Normalize(c.Path)))],
-            [], full, null, disposal.Token);
-        return new PackageReread(looked, found, content);
+        var merged = input.WithReread(new PackageReread(looked, found, content));
+        var community = CommunityClassifier.Classify(new CommunityReader(communityPath).Read(), merged.Index);
+        var discovery = new DiscoveryOutcome(merged.Index, community, targets, merged.Index.Inaccessible);
+        request.Callbacks.OnDiscovered?.Invoke(discovery);
+
+        return new ScanOutcome(discovery, content with { Contents = merged.Contents, FailedPaths = merged.Failed }, watch.Elapsed)
+        {
+            Gsx = ReadGsx(request.ShowGsx),
+        };
     }
 
     /// <summary>Reads the GSX folder now; with GSX turned off it is not touched and counts as missing (#36).</summary>

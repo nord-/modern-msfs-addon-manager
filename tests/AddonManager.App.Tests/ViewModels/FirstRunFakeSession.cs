@@ -81,7 +81,7 @@ internal sealed class FirstRunFakeSession : IAppSession
 
     public Task<string?> SetCardsAsync(IReadOnlyList<CardRef> cards, bool on) => Task.FromResult<string?>(null);
 
-    public Task<string?> RefreshCardAsync(CardRef card, bool full) => Task.FromResult<string?>(null);
+    public Task RefreshCardAsync(CardRef card, bool full) => Task.CompletedTask;
 
     public Task<string?> SetGsxProfileAsync(string path, bool on) => Task.FromResult<string?>(null);
 

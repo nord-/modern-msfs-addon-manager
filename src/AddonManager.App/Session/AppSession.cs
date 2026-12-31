@@ -12,7 +12,8 @@ namespace AddonManager.App.Session;
 
 /// <summary>
 /// The WPF-free heart of the app: startup, first run, scans and repairing broken links at every discovery (plans 5a and 5b). A scan runs at
-/// startup, on F5 and after a change of the Library list, and nothing else starts one; a request while a run is in progress joins that run.
+/// startup, on F5, after a change of the Library list and when a Library or the GSX folder changes (#80); a request for everything while a run
+/// is in progress joins that run.
 /// A run keeps the wall that is shown, usable, and says so with <see cref="SessionView.IsScanning"/>; only without one is the phase Scanning.
 /// One lock guards the state, the phase and the current
 /// view. It is held while a run is requested and while its discovery and completion are handled, never while <see cref="Changed"/> is raised.
@@ -30,10 +31,13 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
     // A scan that failed may have stored rows the board never got, so the next one's "nothing changed" says nothing about the board.
     private bool scanFailed;
     private string? repairError;
+    private bool linksRepaired;
     private Task? run;
+    private bool runIsPartial;
     private IReadOnlyDictionary<AirportCode, Airport> airports = new Dictionary<AirportCode, Airport>();
     private IReadOnlyList<LibraryRoot> librariesView = [];
     private bool unsaved;
+    private FolderWatcher? watcher;
     private volatile bool disposed;
 
     public event Action<SessionView>? Changed;
@@ -111,10 +115,10 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
 
         Raise(raise);
         if (proceed)
-            await RunAsync(false).ConfigureAwait(false);
+            await ScanAsync(null, false).ConfigureAwait(false);
     });
 
-    public Task RescanAsync(bool full) => Task.Run(() => RunAsync(full));
+    public Task RescanAsync(bool full) => Task.Run(() => ScanAsync(null, full));
 
     public Task DeleteDamagedFileAsync() => Task.Run(async () =>
     {
@@ -162,6 +166,8 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
             oldServices = services;
         }
 
+        // First, so no change starts a scan while the services go.
+        watcher?.Dispose();
         oldServices?.Dispose();
     }
 
@@ -179,6 +185,8 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
                 else
                 {
                     services = opened;
+                    if (opened.WatchDelay is { } delay)
+                        watcher ??= new FolderWatcher(delay, OnFoldersChanged);
                     librariesView = [.. opened.State.Libraries];
                 }
             }
@@ -222,7 +230,7 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
                 return;
 
             ShowCached();
-            await RunAsync(false).ConfigureAwait(false);
+            await ScanAsync(null, false).ConfigureAwait(false);
         }
         catch (Exception e)
         {
@@ -293,46 +301,112 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
     }
 
     /// <summary>
-    /// Starts a run and settles it, or returns the run in progress, which the request joins. A wall stays as it is, error line and all, until
-    /// the run ends. Never throws.
+    /// Scans and settles the run. A wall stays as it is, error line and all, until the run ends. Never throws.
     /// </summary>
-    private Task RunAsync(bool full)
+    /// <param name="folders">
+    /// Null scans everything, and joins a run in progress. Else it gives the Package folders to look at in the latest input, or null for
+    /// everything after all; it is asked once no run is in progress, so it sees the newest one, and not under the lock.
+    /// </param>
+    /// <param name="evenEmpty">Also scan for an empty list, which reads the GSX folder alone.</param>
+    private async Task ScanAsync(Func<BoardInput, IReadOnlyList<string>?>? folders, bool full, bool evenEmpty = true)
     {
-        SessionView? raise;
-        Task started;
-        lock (gate)
+        while (true)
         {
-            if (run is { } inProgress)
-                return inProgress;
-            if (disposed || services?.Scans is not { } scans || !CanRun)
-                return Task.CompletedTask;
+            Task? inProgress;
+            BoardInput? known;
+            bool onlySome;
+            lock (gate)
+                (inProgress, known, onlySome) = (run, latestInput, runIsPartial);
 
-            raise = Publish(view.Board is null
-                ? new SessionView(SessionPhase.Scanning, null, null, null) { IsScanning = true }
-                : view with { IsScanning = true });
-            Task<ScanOutcome> scan;
-            try
+            if (inProgress is not null)
             {
-                scan = scans.RunAsync(State, full, new ScanCallbacks(OnDiscovered: OnDiscovered, Progress: new ProgressSink(this)));
-            }
-            catch (Exception e)
-            {
-                scan = Task.FromException<ScanOutcome>(e);
+                await inProgress.ConfigureAwait(false);
+                // A run that looked at some folders alone is no answer to a request for everything.
+                if (folders is null && !onlySome)
+                    return;
+                continue;
             }
 
-            started = run = SettleAsync(scan);
+            var list = known is null ? null : folders?.Invoke(known);
+            if (list is { Count: 0 } && !evenEmpty)
+                return;
+            // Before a scan of everything, so what changes while it runs is not missed, and a Library that is back is watched again.
+            if (list is null)
+                Rewatch();
+            SessionView? raise;
+            Task started;
+            lock (gate)
+            {
+                // A run or a change came in while the list was made: make it again.
+                if (run is not null || !ReferenceEquals(known, latestInput))
+                    continue;
+                if (disposed || services?.Scans is not { } scans || !CanRun)
+                    return;
+
+                raise = Publish(view.Board is null
+                    ? new SessionView(SessionPhase.Scanning, null, null, null) { IsScanning = true }
+                    : view with { IsScanning = true });
+                Task<ScanOutcome> scan;
+                try
+                {
+                    scan = scans.RunAsync(State, full, new ScanCallbacks(OnDiscovered: OnDiscovered, Progress: new ProgressSink(this)),
+                        list is null ? null : new KnownPackages(known!, list));
+                }
+                catch (Exception e)
+                {
+                    scan = Task.FromException<ScanOutcome>(e);
+                }
+
+                runIsPartial = list is not null;
+                started = run = SettleAsync(scan, partial: runIsPartial);
+            }
+
+            Raise(raise);
+            await started.ConfigureAwait(false);
+            return;
         }
-
-        Raise(raise);
-        return started;
     }
 
+    /// <summary>Points the watch at the Libraries and, with GSX shown, the GSX folder. Not under the lock.</summary>
+    private void Rewatch()
+    {
+        string[] libraries;
+        bool showGsx;
+        lock (gate)
+        {
+            if (disposed || watcher is null || services?.Paths is not { } paths)
+                return;
+            string[] sim = paths.OfficialPath is { } official ? [paths.CommunityPath, official] : [paths.CommunityPath];
+            libraries = [.. State.Libraries.Select(l => l.Path).Where(l => !LibraryRoots.OverlapsSim(l, sim))];
+            showGsx = State.ShowGsx;
+        }
+
+        watcher.Watch(libraries, showGsx ? gsxFolder : null);
+    }
+
+    // On the watcher's thread, which must not wait for a scan.
+    private void OnFoldersChanged(FolderChanges changes) => _ = Task.Run(async () =>
+    {
+        if (changes.Lost)
+        {
+            await ScanAsync(_ => null, full: true).ConfigureAwait(false);
+            return;
+        }
+
+        // A folder that gives no Package asks for a scan of everything, which reads only new and changed ones; what is known to have
+        // changed is then read whatever its marker says.
+        await ScanAsync(input => ChangedPackages.FoldersOf(changes.Paths, input.Index).Everything ? null : [], full: false, evenEmpty: false)
+            .ConfigureAwait(false);
+        await ScanAsync(input => ChangedPackages.FoldersOf(changes.Paths, input.Index).Folders, full: true, evenEmpty: changes.Gsx)
+            .ConfigureAwait(false);
+    });
+
     /// <summary>Settles a run once it ends; always yields first, so it never runs under the lock its request holds.</summary>
-    private async Task SettleAsync(Task<ScanOutcome> scan)
+    private async Task SettleAsync(Task<ScanOutcome> scan, bool partial)
     {
         try
         {
-            Complete(await scan.ConfigureAwait(ConfigureAwaitOptions.ForceYielding));
+            Complete(await scan.ConfigureAwait(ConfigureAwaitOptions.ForceYielding), partial);
         }
         catch (Exception e)
         {
@@ -358,15 +432,18 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
             {
                 var repaired = services!.Links!.Applier.RepairBrokenLinks(discovery.Index);
                 repairError = repaired.Failed.Count > 0 ? Describe(repaired.Failed) : null;
+                linksRepaired = repaired.Applied.Count > 0;
             }
             catch (SimRunningException)
             {
                 repairError = null;
+                linksRepaired = false;
             }
         }
     }
 
-    private void Complete(ScanOutcome outcome)
+    /// <param name="partial">The run looked at a list of folders alone.</param>
+    private void Complete(ScanOutcome outcome, bool partial)
     {
         SessionView? raise;
         // The GSX folder is read again, as Community is: a profile may have been changed while the run was scanning.
@@ -379,15 +456,30 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
             run = null;
             var state = State;
             outcome = outcome with { Gsx = services!.Scans!.ReadGsx(state.ShowGsx) };
-            var input = latestInput = Unchanged(outcome.ToBoardInput(), outcome.Content);
-            scanFailed = false;
-            SaveStep(() => KeepImages(state) | Settlement.Apply(state, Reanalyzed(input), DateTimeOffset.UtcNow));
-            // The repair error comes from the run's discovery.
-            raise = Publish(new SessionView(SessionPhase.Ready, BuildBoard(input), null, repairError));
+            if (partial && !linksRepaired && FoundNothingNew(outcome))
+            {
+                // The wall, and with it an open dialog, is left alone.
+                raise = Publish(view with { IsScanning = false, Error = repairError ?? view.Error });
+            }
+            else
+            {
+                var input = latestInput = partial ? outcome.ToBoardInput() : Unchanged(outcome.ToBoardInput(), outcome.Content);
+                if (!partial)
+                    scanFailed = false;
+                SaveStep(() => KeepImages(state) | Settlement.Apply(state, Reanalyzed(input), DateTimeOffset.UtcNow));
+                // The repair error comes from the run's discovery.
+                raise = Publish(new SessionView(SessionPhase.Ready, BuildBoard(input), null, repairError));
+            }
         }
 
         Raise(raise);
     }
+
+    private bool FoundNothingNew(ScanOutcome outcome)
+        => !outcome.Content.Changed && latestInput is { } last && last.Failed.SetEquals(outcome.Content.FailedPaths)
+            // A Library that is back brings copies the board lacks, although their rows are unchanged.
+            && last.Index.AllCopies.Select(c => c.Path).SequenceEqual(outcome.Discovery.Index.AllCopies.Select(c => c.Path), StringComparer.OrdinalIgnoreCase)
+            && last.GsxFolderFound == outcome.Gsx.Found && last.Profiles.SequenceEqual(outcome.Gsx.Profiles);
 
     /// <summary>
     /// Copies the chosen images that still lie elsewhere, from before the app kept copies. One that cannot be read keeps its path, and the next

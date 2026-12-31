@@ -148,19 +148,93 @@ public sealed class ScanServiceTests : IDisposable
         Assert.Equal(TargetCount, second.Content.Reused);
     }
 
+    private async Task<BoardInput> ScannedAsync() => (await Bounded(service.RunAsync(state, false))).ToBoardInput();
+
+    private Task<ScanOutcome> ScanOnlyAsync(BoardInput input, bool full, params string[] folders)
+        => Bounded(service.RunAsync(state, full, only: new KnownPackages(input, folders)));
+
+    private string InLib(string name) => Path.Combine(LibPath("lib"), name);
+
+    private void Retitle(string name, string title)
+        => File.WriteAllText(Path.Combine(InLib(name), "manifest.json"), $$"""{"title":"{{title}}","content_type":"SCENERY"}""");
+
+    private static IEnumerable<string> Titles(IEnumerable<PackageContent> contents) => contents.Select(c => c.Manifest.Title!);
+
     [Fact]
-    public async Task Rereading_one_package_touches_no_other_row_of_the_cache()
+    public async Task A_scan_with_a_list_reads_only_those_folders()
     {
-        var input = (await Bounded(service.RunAsync(state, false))).ToBoardInput();
+        var input = await ScannedAsync();
         var reads = reader.ReadCalls;
+        Retitle("p1", "p1 new");
+        Retitle("p2", "p2 new");
 
-        var unchanged = service.Reread(input.Index.CopiesOf(new PackageName("p1")), input.Contents, full: false);
-        var full = service.Reread(input.Index.CopiesOf(new PackageName("p1")), input.Contents, full: true);
+        var outcome = await ScanOnlyAsync(input, full: true, InLib("p1"));
 
-        Assert.Equal((0, 1), (unchanged.Content.Read, full.Content.Read));
         Assert.Equal(reads + 1, reader.ReadCalls);
+        Assert.Equal(input.Contents.Select(c => c.Path), outcome.Content.Contents.Select(c => c.Path));
+        Assert.Equal(["p1 new", "p2", "p3", "asobo-sim"], Titles(outcome.ToBoardInput().Contents));
         Assert.Equal(TargetCount, cache.LoadAll().Count);
-        Assert.Equal(input.Contents.Select(c => c.Path), input.WithReread(full).Contents.Select(c => c.Path));
+        Assert.True(outcome.Content.Changed);
+    }
+
+    [Fact]
+    public async Task A_scan_with_a_list_adds_a_new_package_and_removes_one_that_is_gone()
+    {
+        var input = await ScannedAsync();
+        Package("lib", "p4");
+        Directory.Delete(InLib("p2"), true);
+
+        var next = (await ScanOnlyAsync(input, full: false, InLib("p4"), InLib("p2"))).ToBoardInput();
+
+        string[] expected = ["p1", "p3", "p4"];
+        Assert.Equal(expected, next.Index.AllCopies.Select(c => c.Name.Value));
+        Assert.Equal(["p1", "p3", "asobo-sim", "p4"], next.Contents.Select(c => c.Name.Value));
+        Assert.Equal(["asobo-sim", .. expected], cache.LoadAll().Select(c => c.Name.Value).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_folder_outside_every_library_or_in_one_that_does_not_answer_is_left_as_it_was()
+    {
+        var input = await ScannedAsync();
+        var reads = reader.ReadCalls;
+        var outside = Package("elsewhere", "stray");
+        var p1 = InLib("p1");
+        Directory.Move(LibPath("lib"), LibPath("unplugged"));
+
+        var outcome = await ScanOnlyAsync(input, full: true, outside, p1);
+
+        Assert.Equal(reads, reader.ReadCalls);
+        Assert.False(outcome.Content.Changed);
+        Assert.Equal(input.Contents.Select(c => c.Path), outcome.Content.Contents.Select(c => c.Path));
+        Assert.Equal(input.Index.AllCopies, outcome.Discovery.Index.AllCopies);
+    }
+
+    [Fact]
+    public async Task A_scan_with_an_empty_list_reads_the_gsx_folder_and_no_package()
+    {
+        var gsx = Directory.CreateDirectory(Path.Combine(temp.Root, "gsx")).FullName;
+        using var withGsx = new ScanService(reader, cache, community, new FakeSimManaged(simFolders), gsx);
+        var input = (await Bounded(withGsx.RunAsync(state, false))).ToBoardInput();
+        var (markers, loads) = (reader.MarkerCalls, cache.LoadCount);
+        File.WriteAllText(Path.Combine(gsx, "EHAM-x.ini"), "[x]");
+
+        var outcome = await Bounded(withGsx.RunAsync(state, true, only: new KnownPackages(input, [])));
+
+        Assert.Equal((markers, loads), (reader.MarkerCalls, cache.LoadCount));
+        Assert.Single(outcome.Gsx.Profiles);
+        Assert.False(outcome.Content.Changed);
+    }
+
+    [Fact]
+    public async Task Discovery_is_reported_with_the_whole_index_also_with_a_list()
+    {
+        var input = await ScannedAsync();
+        DiscoveryOutcome? reported = null;
+
+        await Bounded(service.RunAsync(state, false, new ScanCallbacks(OnDiscovered: d => reported = d),
+            new KnownPackages(input, [InLib("p1")])));
+
+        Assert.Equal(["p1", "p2", "p3"], reported!.Index.AllCopies.Select(c => c.Name.Value));
     }
 
     private static PackageMemo MemoAt(string path)
@@ -185,7 +259,7 @@ public sealed class ScanServiceTests : IDisposable
         using var cancel = new CancellationTokenSource();
 
         var first = service.RunAsync(state, false);
-        var second = service.RunAsync(state, false, null, cancel.Token);
+        var second = service.RunAsync(state, false, cancellationToken: cancel.Token);
         cancel.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Bounded(second));
         reader.Gate.Release(int.MaxValue);
@@ -200,7 +274,7 @@ public sealed class ScanServiceTests : IDisposable
         reader.Gate = new SemaphoreSlim(0);
         using var cancel = new CancellationTokenSource();
 
-        var first = service.RunAsync(state, false, null, cancel.Token);
+        var first = service.RunAsync(state, false, cancellationToken: cancel.Token);
         var sharer = service.RunAsync(state, false);
         cancel.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Bounded(first));

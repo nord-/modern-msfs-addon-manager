@@ -59,6 +59,11 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private IReadOnlyList<string> shownFilters = [];
 
+    /// <summary>The app is looking for changes: the refresh button is a spinner.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RescanCommand))]
+    private bool isScanning;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowWall), nameof(ShowMap), nameof(ShowScanning), nameof(ShowFirstRun), nameof(ShowError), nameof(ShowMenu), nameof(ShowSettings), nameof(ShowRetryHint), nameof(ShowDeleteFile))]
     [NotifyCanExecuteChangedFor(nameof(RescanCommand))]
@@ -122,7 +127,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     public bool ShowDeleteFile => Phase == SessionPhase.Failed && DamagedFile is not null;
 
-    private bool CanRescan => Phase == SessionPhase.Ready || (Phase == SessionPhase.Failed && CanRetry);
+    private bool CanRescan => !IsScanning && (Phase == SessionPhase.Ready || (Phase == SessionPhase.Failed && CanRetry));
 
     [RelayCommand]
     private void OpenCard(CardViewModel? card)
@@ -437,6 +442,7 @@ public sealed partial class MainViewModel : ObservableObject
             LoadFlightImages();
         }
 
+        IsScanning = view.IsScanning;
         CanRetry = view.CanRetry;
         DamagedFile = view.DamagedFile;
         ErrorText = view.Phase == SessionPhase.Ready ? null : view.Error;
@@ -445,7 +451,7 @@ public sealed partial class MainViewModel : ObservableObject
         Phase = view.Phase;
         if (CardDialog is { } dialog && (view.Phase != SessionPhase.Ready || (boardChanged && !dialog.Update(lastBoard!))))
         {
-            // A scan hides the wall, or the card is gone: the unsaved name is dropped, so the unloading name box must not send it.
+            // The wall is gone, or the card is: the unsaved name is dropped, so the unloading name box must not send it.
             dialog.Detach();
             CardDialog = null;
         }

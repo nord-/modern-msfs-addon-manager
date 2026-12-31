@@ -177,13 +177,10 @@ internal sealed class FakeSession : IAppSession
     /// <summary>The card and mode of each <c>RefreshCardAsync</c> call.</summary>
     public List<(CardRef Card, bool Full)> Refreshed { get; } = [];
 
-    /// <summary>What <c>RefreshCardAsync</c> returns.</summary>
-    public string? RefreshMessage { get; set; }
-
-    public Task<string?> RefreshCardAsync(CardRef card, bool full)
+    public Task RefreshCardAsync(CardRef card, bool full)
     {
         Refreshed.Add((card, full));
-        return Task.FromResult(RefreshMessage);
+        return Task.CompletedTask;
     }
 
     /// <summary>The arguments of each <c>SetGsxProfileAsync</c> call.</summary>

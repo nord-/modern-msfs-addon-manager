@@ -21,7 +21,8 @@ internal sealed record CardLayout(
         var section = card.Section;
         // Codes are kept on a card moved out of Scenery but used only there, so nothing downstream checks the section.
         IReadOnlyList<AirportCode> codes = section != Category.Scenery ? [] : [.. card.Codes];
-        var tab = CardTabs.For(section, codes.Count);
+        var linked = Linked(card, analysis);
+        var tab = CardTabs.For(section, codes.Count > 0, linked is not null || packages.Any(p => p.Aircraft is not null));
 
         // The analysis knows only present content; a Package that is now Not found still carries the names it was last seen with.
         var airportName = codes.Count == 1
@@ -35,7 +36,6 @@ internal sealed record CardLayout(
         // A livery or an added part comes after the aircraft it belongs to.
         var sources = packages.Where(p => p.Kind != PackageKind.GsxProfile).OrderBy(p => p.Aircraft?.Extends == true).ToList();
 
-        var linked = Linked(card, analysis);
         var name = card.Name
             ?? (linked is null ? null : TitleOrName(linked))
             ?? SceneryName(section, codes, airportName)

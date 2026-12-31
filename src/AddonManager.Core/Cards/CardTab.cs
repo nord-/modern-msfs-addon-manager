@@ -13,7 +13,7 @@ public enum CardTab
 public static class CardTabs
 {
     private static readonly CardTab[] Scenery = [CardTab.Airports, CardTab.Landscapes];
-    private static readonly CardTab[] Aircraft = [CardTab.Aircraft];
+    private static readonly CardTab[] Aircraft = [CardTab.Aircraft, CardTab.Other];
     private static readonly CardTab[] Other = [CardTab.Other];
 
     /// <summary>The tabs of a section, in display order.</summary>
@@ -24,11 +24,13 @@ public static class CardTabs
         _ => Other,
     };
 
-    /// <summary>The tab of a card: computed from its section and number of ICAO codes, never stored (spec 4).</summary>
-    public static CardTab For(Category section, int codeCount) => section switch
+    /// <summary>
+    /// The tab of a card: computed from its section, whether it has an ICAO code and whether it has an aircraft, never stored (spec 4).
+    /// </summary>
+    public static CardTab For(Category section, bool hasCode, bool hasAircraft) => section switch
     {
-        Category.Scenery => codeCount > 0 ? CardTab.Airports : CardTab.Landscapes,
-        Category.Aircraft => CardTab.Aircraft,
+        Category.Scenery => hasCode ? CardTab.Airports : CardTab.Landscapes,
+        Category.Aircraft => hasAircraft ? CardTab.Aircraft : CardTab.Other,
         _ => CardTab.Other,
     };
 }

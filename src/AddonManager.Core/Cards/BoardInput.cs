@@ -94,12 +94,36 @@ public sealed record BoardInput(
     public static BoardInput WithoutContent(PackageIndex index, IReadOnlyList<ClassifiedEntry> community)
         => new(index, community, [], ContentAnalyzer.Analyze([]), false);
 
-    /// <summary>The same contents analysed with the current cards, so the board always reflects them (<see cref="CardLinks"/>).</summary>
-    public BoardInput Reanalyze(UserState state)
-        => this with
+    /// <summary>
+    /// The same contents analysed with the current cards, so the board always reflects them (<see cref="CardLinks"/>). The analysis of
+    /// <paramref name="last"/> is taken over when it was made from the same list of contents and the cards give the same links.
+    /// </summary>
+    public BoardInput Reanalyze(UserState state, BoardInput? last = null)
+    {
+        var overrides = CardLinks.Overrides(state);
+        var remembered = CardLinks.Remembered(state, Contents);
+        var made = last?.made is { } known && ReferenceEquals(known.Contents, Contents) ? known : null;
+        var reusable = made is not null && SameOverrides(made.Overrides, overrides) && made.Remembered.SequenceEqual(remembered);
+        var analysis = reusable ? made!.Analysis : ContentAnalyzer.Analyze(Contents, overrides, remembered);
+        var ownLinks = made?.OwnLinks
+            ?? [.. AirportCatalog.RealLinks(AirportLinker.Link(Contents, AirportLinkOverrides.None)).SelectMany(g => g)];
+
+        return this with
         {
-            Analysis = ContentAnalyzer.Analyze(Contents, CardLinks.Overrides(state), CardLinks.Remembered(state, Contents)),
-            OwnLinks = [.. AirportCatalog.RealLinks(AirportLinker.Link(Contents, AirportLinkOverrides.None)).SelectMany(g => g)],
+            Analysis = analysis,
+            OwnLinks = ownLinks,
             Reanalyzed = true,
+            made = new Made(Contents, overrides, remembered, analysis, ownLinks),
         };
+    }
+
+    /// <summary>What the last <see cref="Reanalyze"/> was made from, and its result.</summary>
+    private sealed record Made(IReadOnlyList<PackageContent> Contents, AirportLinkOverrides Overrides,
+        IReadOnlyList<AirportRecord> Remembered, ContentAnalysis Analysis, IReadOnlyList<AirportLink> OwnLinks);
+
+    private Made? made { get; init; }
+
+    private static bool SameOverrides(AirportLinkOverrides a, AirportLinkOverrides b)
+        => a.Manual.Count == b.Manual.Count
+            && a.Manual.All(p => b.Manual.TryGetValue(p.Key, out var codes) && codes.SetEquals(p.Value));
 }

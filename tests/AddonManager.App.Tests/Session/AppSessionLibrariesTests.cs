@@ -29,20 +29,20 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         return session;
     }
 
-    /// <summary>Waits for the run the change requests: the change returns with Scanning published, and Ready comes only at the run's end.</summary>
+    /// <summary>Waits for the run the change requests: the change returns with the scan under way.</summary>
     private static async Task<string?> RunAfterAsync(AppSession session, Func<Task<string?>> change)
     {
         var message = await Bounded(change());
-        await Until(() => session.Current.Phase == SessionPhase.Ready);
+        await Until(() => !session.Current.IsScanning);
         return message;
     }
 
-    /// <summary>How many runs started after the first <paramref name="start"/> views: every run publishes Scanning first.</summary>
+    /// <summary>How many runs started after the first <paramref name="start"/> views: every run says it is scanning first.</summary>
     private int RunsSince(int start)
     {
         var views = Views();
         return Enumerable.Range(start, views.Count - start)
-            .Count(i => views[i].Phase == SessionPhase.Scanning && (i == 0 || views[i - 1].Phase != SessionPhase.Scanning));
+            .Count(i => views[i].IsScanning && (i == 0 || !views[i - 1].IsScanning));
     }
 
     private static string Fingerprint(UserState state)
@@ -87,9 +87,9 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         var saved = Reload();
         Assert.True(Holds(saved.Libraries, lib, lib2));
         Assert.Equal(before, Fingerprint(saved));
-        Assert.Equal(SessionPhase.Scanning, session.Current.Phase);
+        Assert.True(session.Current.IsScanning);
         gatedCache.Open();
-        await Until(() => session.Current.Phase == SessionPhase.Ready);
+        await Until(() => !session.Current.IsScanning);
 
         Assert.True(Pack(session.Current, "b").On);
         var c = Pack(session.Current, "c");
@@ -98,7 +98,7 @@ public sealed class AppSessionLibrariesTests : SessionHarness
     }
 
     [Fact]
-    public async Task Adding_a_library_shows_scanning_until_its_run_completes()
+    public async Task Adding_a_library_keeps_the_wall_until_its_run_completes()
     {
         var lib = machine.AddLibrary();
         var lib2 = machine.AddLibrary("Lib2");
@@ -108,9 +108,11 @@ public sealed class AppSessionLibrariesTests : SessionHarness
 
         Assert.Null(await Bounded(session.AddLibraryAsync(lib2)));
 
-        Assert.Equal(SessionPhase.Scanning, session.Current.Phase);
+        Assert.Equal(SessionPhase.Ready, session.Current.Phase);
+        Assert.True(session.Current.IsScanning);
+        Assert.Null(session.Current.Board!.CardOf(Pkg("b")));
         gatedCache.Open();
-        await Until(() => session.Current.Phase == SessionPhase.Ready);
+        await Until(() => !session.Current.IsScanning);
         Assert.NotNull(session.Current.Board!.CardOf(Pkg("b")));
     }
 
@@ -129,7 +131,7 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         Assert.Null(await Bounded(session.RemoveLibraryAsync(lib)));
 
         gatedCache.Open();
-        await Until(() => session.Current.Phase == SessionPhase.Ready);
+        await Until(() => !session.Current.IsScanning);
         Assert.True(Holds(Reload().Libraries, lib, lib2));
         Assert.Equal(1, RunsSince(start));
     }

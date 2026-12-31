@@ -13,12 +13,44 @@ public sealed class AppSessionGsxTests : SessionHarness
     private readonly ToggleSim sim = new();
 
     /// <summary>A started session with one Airport, EHAM, on the card of <c>eham-x</c>.</summary>
-    private async Task<AppSession> EhamAsync(bool flakyStore = false)
+    private async Task<AppSession> EhamAsync(bool flakyStore = false, bool gateCache = false)
     {
         var lib = machine.AddLibrary();
         machine.AddPackage("eham-x");
         var reader = new AppSessionTests.AirportReader(machine.Paths.OfficialPath, ("eham-x", "EHAM", "Schiphol"));
-        return await StartedAsync(NewSession(reader: reader, sim: sim, flakyStore: flakyStore), lib);
+        return await StartedAsync(NewSession(reader: reader, sim: sim, flakyStore: flakyStore, gateCache: gateCache), lib);
+    }
+
+    [Fact]
+    public async Task Showing_gsx_cannot_be_changed_during_a_scan()
+    {
+        var session = await EhamAsync(gateCache: true);
+        gatedCache!.Close();
+        var scan = session.RescanAsync(true);
+        await Until(() => gatedCache.Waiting > 0);
+
+        Assert.Null(await Bounded(session.ShowGsxAsync(false)));
+
+        Assert.True(session.State.ShowGsx);
+        gatedCache.Open();
+        await Bounded(scan);
+    }
+
+    [Fact]
+    public async Task A_gsx_profile_turned_off_during_a_scan_stays_off_on_the_wall()
+    {
+        machine.WriteGsx("EHAM-Test.ini");
+        var session = await EhamAsync(gateCache: true);
+        gatedCache!.Close();
+        var scan = session.RescanAsync(true);
+        await Until(() => gatedCache.Waiting > 0);
+
+        Assert.Null(await Bounded(session.SetGsxProfileAsync(Path.Combine(machine.Gsx, "EHAM-Test.ini"), false)));
+
+        gatedCache.Open();
+        await Bounded(scan);
+        var profile = Assert.Single(session.Current.Board!.Cards.SelectMany(c => c.Packages), p => p.Kind == PackageKind.GsxProfile);
+        Assert.False(profile.On);
     }
 
     [Fact]

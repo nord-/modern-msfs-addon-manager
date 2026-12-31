@@ -215,12 +215,46 @@ public sealed class AppSessionTests : SessionHarness
     }
 
     [Fact]
-    public async Task The_wall_is_shown_only_after_the_first_completed_scan()
+    public async Task The_next_start_shows_the_wall_before_its_scan()
+    {
+        var lib = machine.AddLibrary();
+        machine.AddPackage("pkg");
+        machine.AddPackage("gone");
+        (await StartedAsync(lib)).Dispose();
+        DeletePackage("gone");
+        machine.AddPackage("new");
+
+        var second = NewSession(useGate: true);
+        gated!.Close();
+        var start = second.StartAsync();
+
+        await Until(() => gated.Waiting > 0);
+        Assert.Equal(SessionPhase.Ready, second.Current.Phase);
+        Assert.True(second.Current.IsScanning);
+        Assert.NotNull(CardOf(second.Current, "pkg"));
+        Assert.Equal(Presence.Found, CardOf(second.Current, "gone").Packages.Single().Presence);
+        Assert.Null(second.Current.Board!.CardOf(Pkg("new")));
+
+        gated.Open();
+        await Bounded(start);
+        Assert.False(second.Current.IsScanning);
+        Assert.NotNull(CardOf(second.Current, "new"));
+        Assert.Equal(Presence.NotFound, CardOf(second.Current, "gone").Packages.Single().Presence);
+    }
+
+    [Fact]
+    public async Task A_start_with_an_empty_cache_shows_scanning()
     {
         var lib = machine.AddLibrary();
         machine.AddPackage("pkg");
         (await StartedAsync(lib)).Dispose();
-        var seen = Views().Count;
+        using (var db = new SqliteConnection($"Data Source={machine.DatabaseFile};Pooling=False"))
+        {
+            db.Open();
+            using var delete = db.CreateCommand();
+            delete.CommandText = "DELETE FROM scan_package";
+            delete.ExecuteNonQuery();
+        }
 
         var second = NewSession(useGate: true);
         gated!.Close();
@@ -228,16 +262,43 @@ public sealed class AppSessionTests : SessionHarness
 
         await Until(() => gated.Waiting > 0);
         Assert.Equal(SessionPhase.Scanning, second.Current.Phase);
-        Assert.DoesNotContain(Views().Skip(seen), v => v.Phase == SessionPhase.Ready);
-
+        Assert.Null(second.Current.Board);
         gated.Open();
         await Bounded(start);
         Assert.Equal(SessionPhase.Ready, second.Current.Phase);
-        Assert.NotNull(CardOf(second.Current, "pkg"));
+    }
+
+    /// <summary>The cache, locked by another program for its first <paramref name="times"/> loads.</summary>
+    private sealed class LockedCache(IScanCache inner, int times) : IScanCache
+    {
+        private int left = times;
+
+        public IReadOnlyList<PackageContent> LoadAll()
+            => left-- > 0 ? throw new UserDataException("'userdata.db' is locked by another program.", "userdata.db") : inner.LoadAll();
+
+        public void Upsert(IReadOnlyList<PackageContent> contents) => inner.Upsert(contents);
+
+        public void Remove(IReadOnlyCollection<string> paths) => inner.Remove(paths);
     }
 
     [Fact]
-    public async Task F5_shows_scanning_until_the_run_completes()
+    public async Task A_locked_file_when_the_cache_is_read_can_be_retried()
+    {
+        var lib = machine.AddLibrary();
+        machine.AddPackage("pkg");
+        (await StartedAsync(lib)).Dispose();
+        var session = NewSession(wrapCache: c => new LockedCache(c, 2));
+
+        await Bounded(session.StartAsync());
+
+        Assert.Equal(SessionPhase.Failed, session.Current.Phase);
+        Assert.True(session.Current.CanRetry);
+        await Bounded(session.RescanAsync(false));
+        Assert.Equal(SessionPhase.Ready, session.Current.Phase);
+    }
+
+    [Fact]
+    public async Task F5_keeps_the_wall_and_says_it_is_scanning()
     {
         var lib = machine.AddLibrary();
         machine.AddPackage("pkg");
@@ -248,11 +309,12 @@ public sealed class AppSessionTests : SessionHarness
         var run = session.RescanAsync(true);
         await Until(() => gated.Waiting > 0);
 
-        Assert.Equal(SessionPhase.Scanning, session.Current.Phase);
+        Assert.Equal(SessionPhase.Ready, session.Current.Phase);
+        Assert.True(session.Current.IsScanning);
+        Assert.Same(board, session.Current.Board);
         gated.Open();
         await Bounded(run);
-        Assert.Equal(SessionPhase.Ready, session.Current.Phase);
-        Assert.NotNull(session.Current.Board);
+        Assert.False(session.Current.IsScanning);
         Assert.NotSame(board, session.Current.Board);
     }
 
@@ -277,7 +339,7 @@ public sealed class AppSessionTests : SessionHarness
         await Bounded(Task.WhenAll(first, second));
 
         Assert.Equal(perRun, gated.Entered - entered);
-        Assert.Single(Views().Skip(start), v => v.Phase == SessionPhase.Ready);
+        Assert.Single(Views().Skip(start), v => !v.IsScanning);
         Assert.Equal(SessionPhase.Ready, session.Current.Phase);
     }
 
@@ -295,6 +357,7 @@ public sealed class AppSessionTests : SessionHarness
 
         Assert.Equal(SessionPhase.Ready, session.Current.Phase);
         Assert.Same(board, session.Current.Board);
+        Assert.False(session.Current.IsScanning);
         Assert.Equal($"The scan failed: {BreakableReader.Message}", session.Current.Error);
     }
 
@@ -318,7 +381,7 @@ public sealed class AppSessionTests : SessionHarness
     }
 
     [Fact]
-    public async Task A_card_change_during_a_scan_does_nothing()
+    public async Task A_card_change_during_a_scan_is_kept()
     {
         var lib = machine.AddLibrary();
         machine.AddPackage("a");
@@ -328,15 +391,98 @@ public sealed class AppSessionTests : SessionHarness
         gated!.Close();
         var rescan = session.RescanAsync(false);
         await Until(() => gated.Waiting > 0);
-        Assert.Equal(SessionPhase.Scanning, session.Current.Phase);
+        Assert.True(session.Current.IsScanning);
 
-        var message = await Bounded(session.SwitchCardAsync(card));
+        Assert.Null(await Bounded(session.SwitchCardAsync(card)));
+        Assert.Null(await Bounded(session.RenameAsync(card, "New name")));
 
-        Assert.Null(message);
-        Assert.Empty(machine.ListCommunity());
+        Assert.True(session.Current.IsScanning);
         gated.Open();
         await Bounded(rescan);
-        Assert.Equal(CardState.Off, CardOf(session.Current, "a").State);
+        Assert.Equal(CardState.On, CardOf(session.Current, "a").State);
+        Assert.Equal("New name", CardOf(session.Current, "a").Name);
+        Assert.Equal("New name", Assert.Single(Reload().Cards).Name);
+    }
+
+    [Fact]
+    public async Task Progress_is_only_published_without_a_wall()
+    {
+        var lib = machine.AddLibrary();
+        machine.AddPackage("pkg");
+        var session = await StartedAsync(lib);
+        Assert.Contains(Views(), v => v.Progress is not null);
+        var seen = Views().Count;
+
+        await Bounded(session.RescanAsync(true));
+
+        Assert.DoesNotContain(Views().Skip(seen), v => v.Progress is not null || v.Phase != SessionPhase.Ready);
+    }
+
+    [Fact]
+    public async Task Switching_a_card_analyses_nothing()
+    {
+        var session = await AirportsStartedAsync();
+        var airports = session.Airports;
+
+        Assert.Null(await Bounded(session.SwitchCardAsync(CardRef.Of(CardOf(session.Current, "eham-x")))));
+
+        Assert.Same(airports, session.Airports);
+    }
+
+    [Fact]
+    public async Task A_scan_that_finds_nothing_new_analyses_nothing()
+    {
+        var session = await AirportsStartedAsync();
+        var airports = session.Airports;
+
+        await Bounded(session.RescanAsync(true));
+
+        Assert.Same(airports, session.Airports);
+    }
+
+    [Fact]
+    public async Task A_deleted_package_keeps_its_airport_until_it_is_removed()
+    {
+        var session = await AirportsStartedAsync();
+        DeletePackage("ehrd-x");
+
+        await Bounded(session.RescanAsync(false));
+
+        Assert.Contains(Code("EHRD"), session.Airports.Keys);
+        Assert.Null(await Bounded(session.RemoveAsync(CardRef.Of(CardOf(session.Current, "ehrd-x")), Pkg("ehrd-x"))));
+        Assert.DoesNotContain(Code("EHRD"), session.Airports.Keys);
+    }
+
+    /// <summary>The real reader, except that the Package named by <see cref="BrokenPackage"/> throws.</summary>
+    private sealed class OneBrokenReader(string? officialPath) : IPackageContentReader
+    {
+        private readonly PackageContentReader inner = new(new AirportNames(officialPath));
+
+        public string? BrokenPackage { get; set; }
+
+        public ChangeMarker? ReadMarker(string packagePath)
+            => Path.GetFileName(packagePath) == BrokenPackage ? throw new InvalidOperationException("broke") : inner.ReadMarker(packagePath);
+
+        public PackageContent? Read(ScanTarget target, ChangeMarker marker) => inner.Read(target, marker);
+    }
+
+    [Fact]
+    public async Task What_a_failed_scan_read_is_shown_by_the_next_one()
+    {
+        var lib = machine.AddLibrary();
+        machine.AddPackage("a");
+        machine.AddPackage("b");
+        var reader = new OneBrokenReader(machine.Paths.OfficialPath);
+        var session = await StartedAsync(NewSession(reader: reader), lib);
+        File.WriteAllText(Path.Combine(lib, "a", "manifest.json"), """{"title":"a","content_type":"SCENERY","package_version":"2.0.0"}""");
+        reader.BrokenPackage = "b";
+        await Bounded(session.RescanAsync(false));
+        Assert.Contains("broke", session.Current.Error);
+        reader.BrokenPackage = null;
+
+        await Bounded(session.RescanAsync(false));
+
+        Assert.Equal("2.0.0", CardOf(session.Current, "a").Packages.Single().Version);
     }
 
     /// <summary>The real reader, except that every marker read throws while <see cref="Broken"/> is set.</summary>
@@ -578,7 +724,7 @@ public sealed class AppSessionTests : SessionHarness
         await Until(() => gated.Waiting > 0);
 
         AssertLinkedTo("a", "Lib2");
-        Assert.Equal(SessionPhase.Scanning, second.Current.Phase);
+        Assert.True(second.Current.IsScanning);
         gated.Open();
         await Bounded(start);
         Assert.Equal(CardState.On, CardOf(second.Current, "a").State);

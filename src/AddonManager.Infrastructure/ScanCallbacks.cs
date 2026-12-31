@@ -14,15 +14,20 @@ public sealed record DiscoveryOutcome(
     IReadOnlyList<ScanTarget> Targets,
     IReadOnlyList<string> Inaccessible);
 
-/// <param name="Elapsed">The wall time of the whole run, from its start (cache load included) until the analysis is done.</param>
-public sealed record ScanOutcome(DiscoveryOutcome Discovery, ContentScanResult Content, ContentAnalysis Analysis, TimeSpan Elapsed)
+/// <param name="Elapsed">The wall time of the whole run, from its start (cache load included) until the contents are read.</param>
+public sealed record ScanOutcome(DiscoveryOutcome Discovery, ContentScanResult Content, TimeSpan Elapsed)
 {
+    private ContentAnalysis? analysis;
+
+    /// <summary>The contents analysed without any cards, made when first asked for; the CLI prints it. A board analyses with its cards.</summary>
+    public ContentAnalysis Analysis => analysis ??= ContentAnalyzer.Analyze(Content.Contents);
+
     /// <summary>The GSX folder as read at the end of the run; never cached. <see cref="GsxFolderContent.Missing"/> when the service has no GSX folder.</summary>
     public GsxFolderContent Gsx { get; init; } = GsxFolderContent.Missing;
 
     /// <summary>The input for a board drawn from this completed run. Callers still re-analyse it against the current cards.</summary>
     public BoardInput ToBoardInput()
-        => new BoardInput(Discovery.Index, Discovery.Community, Content.Contents, Analysis, ScanComplete: true)
+        => new BoardInput(Discovery.Index, Discovery.Community, Content.Contents, ContentAnalyzer.Analyze([]), ScanComplete: true)
         {
             Failed = Content.FailedPaths,
         }.WithGsx(Gsx);

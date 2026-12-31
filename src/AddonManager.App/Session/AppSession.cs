@@ -13,7 +13,8 @@ namespace AddonManager.App.Session;
 /// <summary>
 /// The WPF-free heart of the app: startup, first run, scans and repairing broken links at every discovery (plans 5a and 5b). A scan runs at
 /// startup, on F5 and after a change of the Library list, and nothing else starts one; a request while a run is in progress joins that run.
-/// A run publishes Scanning when it starts and the wall (Ready) only when it completes. One lock guards the state, the phase and the current
+/// A run keeps the wall that is shown, usable, and says so with <see cref="SessionView.IsScanning"/>; only without one is the phase Scanning.
+/// One lock guards the state, the phase and the current
 /// view. It is held while a run is requested and while its discovery and completion are handled, never while <see cref="Changed"/> is raised.
 /// The UI thread never takes it while a run can hold it: <see cref="RescanAsync"/> and <see cref="CompleteFirstRunAsync"/> move to the thread pool first.
 /// </summary>
@@ -25,6 +26,9 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
     private SessionView view = new(SessionPhase.Starting, null, null, null);
     private string? pickedRoot;
     private BoardInput? latestInput;
+    private BoardInput? analyzed;
+    // A scan that failed may have stored rows the board never got, so the next one's "nothing changed" says nothing about the board.
+    private bool scanFailed;
     private string? repairError;
     private Task? run;
     private IReadOnlyDictionary<AirportCode, Airport> airports = new Dictionary<AirportCode, Airport>();
@@ -191,7 +195,7 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
             var paths = storedRoot is not null ? InstallLocator.FromPackagesRoot(storedRoot) : locate();
             var missingCommunity = paths is not null && !Directory.Exists(paths.CommunityPath);
 
-            SessionView? raise;
+            SessionView? raise = null;
             var scan = false;
             lock (gate)
             {
@@ -208,18 +212,52 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
                 {
                     UseSim(paths);
                     scan = !firstRun;
-                    raise = Publish(new SessionView(firstRun ? SessionPhase.FirstRun : SessionPhase.Scanning, null, null, null));
+                    if (firstRun)
+                        raise = Publish(new SessionView(SessionPhase.FirstRun, null, null, null));
                 }
             }
 
             Raise(raise);
-            if (scan)
-                await RunAsync(false).ConfigureAwait(false);
+            if (!scan)
+                return;
+
+            ShowCached();
+            await RunAsync(false).ConfigureAwait(false);
         }
         catch (Exception e)
         {
             FailStart(e is UserDataException ? e.Message : $"Startup failed: {e.Message}", DamagedFileOf(e));
         }
+    }
+
+    /// <summary>
+    /// The wall of the last scan, from the cache, to use while the first scan of this start runs. Nothing is settled or saved. Without a
+    /// cache, or one that cannot be read, the phase is Scanning, and the scan meets and reports the problem.
+    /// </summary>
+    private void ShowCached()
+    {
+        BoardInput? cached = null;
+        try
+        {
+            // Outside the lock: a slow disk must not hold up the window.
+            cached = services!.Scans!.FromCache(State);
+        }
+        catch (Exception e) when (e is UserDataException or IOException or UnauthorizedAccessException)
+        {
+        }
+
+        SessionView? raise;
+        lock (gate)
+        {
+            if (disposed)
+                return;
+            latestInput = cached;
+            raise = Publish(cached is null
+                ? new SessionView(SessionPhase.Scanning, null, null, null)
+                : new SessionView(SessionPhase.Ready, BuildBoard(cached), null, null) { IsScanning = true });
+        }
+
+        Raise(raise);
     }
 
     private static string NotFoundMessage(string? storedRoot, SimPaths? paths)
@@ -255,8 +293,8 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
     }
 
     /// <summary>
-    /// Starts a run and settles it, or returns the run in progress, which the request joins. Publishes Scanning with the last board kept, so a
-    /// failed run goes back to it. Never throws.
+    /// Starts a run and settles it, or returns the run in progress, which the request joins. A wall stays as it is, error line and all, until
+    /// the run ends. Never throws.
     /// </summary>
     private Task RunAsync(bool full)
     {
@@ -269,7 +307,9 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
             if (disposed || services?.Scans is not { } scans || !CanRun)
                 return Task.CompletedTask;
 
-            raise = Publish(view with { Phase = SessionPhase.Scanning, Progress = null, Error = null, CanRetry = false, DamagedFile = null });
+            raise = Publish(view.Board is null
+                ? new SessionView(SessionPhase.Scanning, null, null, null) { IsScanning = true }
+                : view with { IsScanning = true });
             Task<ScanOutcome> scan;
             try
             {
@@ -329,6 +369,8 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
     private void Complete(ScanOutcome outcome)
     {
         SessionView? raise;
+        // The GSX folder is read again, as Community is: a profile may have been changed while the run was scanning.
+        lock (gsxGate)
         lock (gate)
         {
             if (disposed)
@@ -336,7 +378,9 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
 
             run = null;
             var state = State;
-            var input = latestInput = outcome.ToBoardInput();
+            outcome = outcome with { Gsx = services!.Scans!.ReadGsx(state.ShowGsx) };
+            var input = latestInput = Unchanged(outcome.ToBoardInput(), outcome.Content);
+            scanFailed = false;
             SaveStep(() => KeepImages(state) | Settlement.Apply(state, Reanalyzed(input), DateTimeOffset.UtcNow));
             // The repair error comes from the run's discovery.
             raise = Publish(new SessionView(SessionPhase.Ready, BuildBoard(input), null, repairError));
@@ -368,6 +412,14 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
         return changed;
     }
 
+    /// <summary>
+    /// The latest scan's list of contents when this one found the same, so the analysis made from it is reused. Caller holds the lock.
+    /// </summary>
+    private BoardInput Unchanged(BoardInput input, ContentScanResult content)
+        => !content.Changed && !scanFailed && latestInput is { } last && last.Contents.Select(c => c.Path).SequenceEqual(input.Contents.Select(c => c.Path))
+            ? input with { Contents = last.Contents }
+            : input;
+
     private void Fail(Exception e)
     {
         SessionView? raise;
@@ -378,6 +430,7 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
                 return;
 
             run = null;
+            scanFailed = true;
             var error = e is UserDataException ? e.Message : $"The scan failed: {e.Message}";
             raise = Publish(view.Board is null
                 ? new SessionView(SessionPhase.Failed, null, null, error, CanRetry: true, DamagedFile: DamagedFileOf(e))
@@ -435,7 +488,7 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
     }
 
     /// <summary>The input as every board and settlement takes it: Community as it is now, analysed with the current cards. Caller holds the lock.</summary>
-    private BoardInput Reanalyzed(BoardInput input) => WithCurrentCommunity(input).Reanalyze(State);
+    private BoardInput Reanalyzed(BoardInput input) => analyzed = WithCurrentCommunity(input).Reanalyze(State, analyzed);
 
     /// <summary>A board from the given input, never empty, also when the wall is not shown; publishes the Airports it was named from. Caller holds the lock.</summary>
     private Board BuildBoard(BoardInput input)
@@ -467,7 +520,8 @@ public sealed partial class AppSession(Func<AppServices> openServices, Func<SimP
         SessionView? raise;
         lock (gate)
         {
-            if (disposed)
+            // Only the full "Scanning…" screen has a counter.
+            if (disposed || view.Board is not null)
                 return;
             raise = Publish(view with { Progress = progress });
         }

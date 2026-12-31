@@ -100,7 +100,8 @@ public abstract class SessionHarness : IDisposable
     }
 
     protected AppSession NewSession(Func<SimPaths?>? locate = null, bool useGate = false, bool flakyStore = false,
-        ISimProcessMonitor? sim = null, ILinkFileSystem? linkFs = null, IPackageContentReader? reader = null, bool gateCache = false)
+        ISimProcessMonitor? sim = null, ILinkFileSystem? linkFs = null, IPackageContentReader? reader = null, bool gateCache = false,
+        Func<IScanCache, IScanCache>? wrapCache = null)
     {
         if (useGate)
             reader = gated = new GatedReader(machine.Paths.OfficialPath);
@@ -109,6 +110,8 @@ public abstract class SessionHarness : IDisposable
             var services = AppServices.Open(machine.DatabaseFile);
             if (gateCache)
                 services.WrapCache = c => gatedCache = new GatedCache(c);
+            if (wrapCache is not null)
+                services.WrapCache = wrapCache;
             services.Sim = sim ?? new StoppedSim();
             if (linkFs is not null)
                 services.LinkFileSystem = () => linkFs;

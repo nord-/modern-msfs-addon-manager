@@ -30,6 +30,10 @@ public sealed partial class AppSession
             var gsx = scans.ReadGsx(show);
             return Resettle((state, input) =>
             {
+                // The run in progress was started with the setting as it was.
+                if (run is not null)
+                    return null;
+
                 state.ShowGsx = show;
                 return input.WithGsx(gsx);
             });

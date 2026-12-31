@@ -24,11 +24,12 @@ public sealed partial class AppSession
         if (services?.Scans is not { } scans)
             return null;
 
+        string? message;
         lock (gsxGate)
         {
             // Read before the state lock, as every read of the disk that needs no state.
             var gsx = scans.ReadGsx(show);
-            return Resettle((state, input) =>
+            message = Resettle((state, input) =>
             {
                 // The run in progress was started with the setting as it was.
                 if (run is not null)
@@ -38,6 +39,9 @@ public sealed partial class AppSession
                 return input.WithGsx(gsx);
             });
         }
+
+        Rewatch();
+        return message;
     });
 
     public Task<string?> SetGsxProfileAsync(string path, bool on) => Task.Run(() =>

@@ -101,13 +101,15 @@ public abstract class SessionHarness : IDisposable
 
     protected AppSession NewSession(Func<SimPaths?>? locate = null, bool useGate = false, bool flakyStore = false,
         ISimProcessMonitor? sim = null, ILinkFileSystem? linkFs = null, IPackageContentReader? reader = null, bool gateCache = false,
-        Func<IScanCache, IScanCache>? wrapCache = null)
+        Func<IScanCache, IScanCache>? wrapCache = null, TimeSpan? watch = null)
     {
         if (useGate)
             reader = gated = new GatedReader(machine.Paths.OfficialPath);
         var session = new AppSession(() =>
         {
             var services = AppServices.Open(machine.DatabaseFile);
+            // Only the watch tests watch, so no other test is disturbed.
+            services.WatchDelay = watch;
             if (gateCache)
                 services.WrapCache = c => gatedCache = new GatedCache(c);
             if (wrapCache is not null)

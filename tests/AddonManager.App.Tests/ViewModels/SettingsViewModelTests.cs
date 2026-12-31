@@ -311,17 +311,24 @@ public sealed class SettingsViewModelTests
     }
 
     [Fact]
-    public async Task A_name_left_during_a_scan_is_saved_after_it()
+    public void Libraries_and_gsx_are_locked_while_a_scan_runs()
     {
-        session.Current = Ready([]);
+        session.Current = Ready([]) with { IsScanning = true };
         var vm = Create();
-        vm.SimBriefName = "some-pilot";
-        Show(new(SessionPhase.Scanning, Board(), null, null));
 
-        await vm.SaveSimBriefNameCommand.ExecuteAsync("some-pilot");
+        Assert.True(vm.IsScanning);
+        Assert.False(vm.AddCommand.CanExecute(null));
+        Assert.False(vm.AddLinkedCommand.CanExecute(@"D:\Linked"));
+        Assert.False(vm.RemoveCommand.CanExecute(@"D:\Scenery"));
+        Assert.False(vm.ToggleGsxCommand.CanExecute(null));
+        Assert.True(vm.RemoveTagCommand.CanExecute("sweden"));
+        Assert.True(vm.SaveSimBriefNameCommand.CanExecute("some-pilot"));
+
         Show(Ready([]));
 
-        Assert.Equal(["some-pilot", "some-pilot"], session.SimBriefNames);
-        Assert.Equal("some-pilot", vm.SimBriefName);
+        Assert.True(vm.AddCommand.CanExecute(null));
+        Assert.True(vm.AddLinkedCommand.CanExecute(@"D:\Linked"));
+        Assert.True(vm.RemoveCommand.CanExecute(@"D:\Scenery"));
+        Assert.True(vm.ToggleGsxCommand.CanExecute(null));
     }
 }

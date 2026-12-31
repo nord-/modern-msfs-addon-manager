@@ -33,6 +33,9 @@ public sealed record ScanOutcome(DiscoveryOutcome Discovery, ContentScanResult C
         }.WithGsx(Gsx);
 }
 
+/// <summary>A scan of these Package folders alone: everything else stays as <paramref name="Input"/> has it.</summary>
+public sealed record KnownPackages(BoardInput Input, IReadOnlyList<string> Folders);
+
 /// <summary>Called on the scan thread.</summary>
 public sealed record ScanCallbacks(
     Action<DiscoveryOutcome>? OnDiscovered = null,

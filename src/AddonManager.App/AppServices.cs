@@ -45,6 +45,9 @@ public sealed class AppServices : IDisposable
     /// <summary>Creates the link writer for <c>ChangeApplier</c>; tests set it before <c>UseSim</c> to make a link change fail.</summary>
     internal Func<ILinkFileSystem> LinkFileSystem { get; set; } = () => new JunctionFileSystem();
 
+    /// <summary>How long a watched folder must be quiet before it is scanned; null does not watch. Tests set it before the session starts.</summary>
+    internal TimeSpan? WatchDelay { get; set; } = TimeSpan.FromSeconds(2);
+
     /// <summary>Wraps the scan cache in <c>UseSim</c>; tests set it to hold a run before its discovery.</summary>
     internal Func<IScanCache, IScanCache> WrapCache { get; set; } = c => c;
 

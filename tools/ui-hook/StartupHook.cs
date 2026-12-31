@@ -64,7 +64,8 @@ internal class StartupHook
                 break;
             // "True" once the start-up scan is over, so a script need not guess how long it takes.
             case "ready":
-                return window.DataContext is { } model ? $"{!(bool)model.GetType().GetProperty("ShowScanning")!.GetValue(model)!}" : "False";
+                bool Is(object model, string name) => (bool)model.GetType().GetProperty(name)!.GetValue(model)!;
+                return window.DataContext is { } main ? $"{!Is(main, "ShowScanning") && !Is(main, "IsScanning")}" : "False";
             case "focus":
                 if (Find(window, parts[1]) is not { } target)
                     return $"error: no {parts[1]}";

@@ -218,6 +218,19 @@ public sealed class AirportRingsTests
     }
 
     [Fact]
+    public void A_marketplace_airport_opens_the_add_on_card_that_was_moved_out_of_scenery()
+    {
+        var w = NewWorld();
+        Marketplace(w, "ESSA");
+        w.Add(Scenery("essa-x", ["ESSA"]));
+        w.Place();
+        var card = Assert.Single(w.State.Cards);
+        card.Section = Category.Other;
+
+        Assert.Equal(card.Id, Ring(w, "ESSA")!.CardId);
+    }
+
+    [Fact]
     public void Rings_are_sorted_by_code()
     {
         var w = NewWorld();

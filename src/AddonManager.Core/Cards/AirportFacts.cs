@@ -59,6 +59,8 @@ public sealed record AirportFacts(
         return marketplace.Select(g => g.Key).Union(addOnOn.Keys).Union(profiles.Keys).ToDictionary(code => code, code =>
         {
             var airport = input.Analysis.Airports.GetValueOrDefault(code);
+            // A built-in airport's own card only when no card of the user's has an add-on or a profile there.
+            var marker = board.MarkerCard(code);
             return new AirportFacts(
                 code,
                 airport?.Name,
@@ -67,7 +69,7 @@ public sealed record AirportFacts(
                 addOnCards.GetValueOrDefault(code) ?? [],
                 addOnOn.GetValueOrDefault(code),
                 profiles.GetValueOrDefault(code) ?? [],
-                board.MarkerCard(code)?.Id ?? (cards.TryGetValue(code, out var id) ? id : null));
+                marker is { IsStored: true } ? marker.Id : cards.TryGetValue(code, out var id) ? id : marker?.Id);
         });
     }
 

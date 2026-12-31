@@ -77,10 +77,30 @@ public sealed class CardEditor(IUserStateStore store, TimeProvider clock)
         store.Save(state);
     }
 
-    public void UnlinkBuiltIn(UserState state, long card)
+    /// <summary>
+    /// Takes a card off its built-in aircraft. A name, image or tag of the user's stays with the aircraft, so what is not the aircraft's
+    /// own moves to a card of its own (#76).
+    /// </summary>
+    public void UnlinkBuiltIn(UserState state, Board board, long card)
     {
         using var change = store.BeginChange();
-        Require(state, card).BuiltIn = null;
+        var record = Require(state, card);
+        var place = record.BuiltIn is { } aircraft ? new AircraftPlace(AircraftPlaceKind.BuiltIn, aircraft) : null;
+        var others = board.Find(card)?.Packages.Where(p => place?.SameAs(p.Aircraft) != true).ToList() ?? [];
+        if (others.Count > 0 && (record.Name is not null || record.ImagePath is not null || record.AddedTags.Count > 0))
+        {
+            var split = state.NewCard(record.Section, [], clock.GetUtcNow());
+            split.RemovedTags.UnionWith(record.RemovedTags);
+            foreach (var package in others)
+            {
+                state.SetCard(new PackageKey(package.Kind, package.Name), split.Id);
+            }
+        }
+        else
+        {
+            record.BuiltIn = null;
+        }
+
         store.Save(state);
     }
 
@@ -120,6 +140,12 @@ public sealed class CardEditor(IUserStateStore store, TimeProvider clock)
 
             // Looked up while the card is still outside Scenery, so it never finds itself.
             holder = record.Codes.Count > 0 ? CardPlacer.JoinableCard(state, record.Codes) : null;
+        }
+
+        // The airport is found by its code; on a card of another section the link would read as an aircraft.
+        if (record.Section == Category.Scenery)
+        {
+            record.BuiltIn = null;
         }
 
         record.Section = section;

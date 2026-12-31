@@ -642,6 +642,8 @@ Rickard vill se på kortet om ett tillägg krockar med den inbyggda flygplatsen 
 
 Issue #76: kortet för ett inbyggt flygplan (även Marketplace-köp) öppnar den vanliga kortdialogen, där namn, bild och taggar kan ändras. Ändringarna sparas som ett kort utan Packages som är länkat till flygplanet, så databasens version är oförändrad, men en äldre version av appen tar bort dem. En livery eller mod som kommer senare hamnar på samma kort och behåller namn, bild och taggar.
 
+Namn, bild och taggar på ett kort som är länkat till ett flygplan tillhör flygplanet. Vid Unlink stannar de där, och tillägg som inte hör till flygplanet får ett eget kort. Det gäller även ett namn som satts före länkningen, eftersom det inte sparas vem som valde det.
+
 Rickard: även de inbyggda flygplatserna utan eget tillägg eller GSX-profil ska vara med, men bakom en filterswitch som är avstängd från början. De har därför beräknade kort på fliken Airports, som visas när "Show built-in" är på. Valet sparas. Inbyggda flygplan visas alltid. Den skrivskyddade dialogen från kartan är borttagen; ett klick på ringen öppnar flygplatsens kort även när väggen döljer det.
 
 ## Fliken "Instruments / Other" under Aircraft (2026-12-31)

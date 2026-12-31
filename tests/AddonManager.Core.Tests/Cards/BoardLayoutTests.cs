@@ -823,6 +823,65 @@ public sealed class BoardLayoutTests
         Assert.Equal((name, "EGLL", 1, 1), (shown.Name, Assert.Single(shown.Codes).Value, shown.Packages.Count, shown.BuiltIns.Count));
     }
 
+    private static (World W, CardEditor Editor, long Own) CustomizedCessnaWithPanel()
+    {
+        var w = NewWorld();
+        w.SimManaged(BuiltIn("asobo-aircraft-c152", "Asobo_C152"));
+        var editor = new CardEditor(new InMemoryUserStateStore(), TimeProvider.System);
+        var own = editor.CustomizeBuiltIn(w.State, Assert.Single(Wall(w).Cards));
+        editor.Rename(w.State, own, "Trainer");
+        editor.AddTag(w.State, own, "school");
+        w.Add(Build("gps", "INSTRUMENTS"));
+        w.Place();
+        var card = w.State.CardOf(PackageKey.Folder(new PackageName("gps")))!;
+        editor.LinkBuiltIn(w.State, card.Id, Wall(w).Cards.Single(c => !c.IsStored));
+        return (w, editor, own);
+    }
+
+    [Fact]
+    public void Unlinking_leaves_the_name_and_tags_with_the_aircraft()
+    {
+        var (w, editor, own) = CustomizedCessnaWithPanel();
+
+        editor.UnlinkBuiltIn(w.State, Wall(w), own);
+
+        var cards = Wall(w).Cards;
+        var panel = Assert.Single(cards, c => c.IsStored);
+        Assert.Equal(("gps", 0), (panel.Name, panel.Tags.Count));
+        var cessna = Assert.Single(cards, c => !c.IsStored);
+        Assert.Equal(("Trainer", "school"), (cessna.Name, Assert.Single(cessna.Tags)));
+    }
+
+    [Fact]
+    public void Unlinking_keeps_the_aircrafts_own_liveries_on_its_card()
+    {
+        var (w, editor, own) = CustomizedCessnaWithPanel();
+        w.Add(Aircraft("red", [("C152_Red", "Asobo_C152")]));
+        w.Place();
+
+        editor.UnlinkBuiltIn(w.State, Wall(w), own);
+
+        var cards = Wall(w).Cards;
+        Assert.Equal(2, cards.Count);
+        Assert.Equal("red", Assert.Single(cards.Single(c => c.Name == "Trainer").Packages).Name.Value);
+        Assert.Equal("gps", Assert.Single(cards.Single(c => c.Name != "Trainer").Packages).Name.Value);
+    }
+
+    [Fact]
+    public void A_card_moved_out_of_scenery_forgets_the_built_in_airport()
+    {
+        var (w, editor, own) = CustomizedHeathrow();
+        w.State.Cards.Remove(w.State.FindCard(own)!);
+        w.Add(Build("mesh", "SCENERY"));
+        w.Place();
+        var card = w.State.CardOf(PackageKey.Folder(new PackageName("mesh")))!;
+        editor.LinkBuiltIn(w.State, card.Id, Wall(w).Cards.Single(c => !c.IsStored));
+
+        editor.MoveToSection(w.State, w.Input(), card.Id, Category.Aircraft);
+
+        Assert.Null(card.BuiltIn);
+    }
+
     [Fact]
     public void A_built_in_card_keeps_its_id_when_another_one_is_installed()
     {

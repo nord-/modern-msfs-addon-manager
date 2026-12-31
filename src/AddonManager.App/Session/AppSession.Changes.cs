@@ -120,7 +120,7 @@ public sealed partial class AppSession
         }));
 
     public Task<string?> UnlinkBuiltInAsync(CardRef card)
-        => Task.Run(() => Edit([card], (links, _, ids) => links.Editor.UnlinkBuiltIn(State, ids[0])));
+        => Task.Run(() => Edit([card], (links, board, ids) => links.Editor.UnlinkBuiltIn(State, board, ids[0])));
 
     public Task<string?> MoveToSectionAsync(CardRef card, Category section)
         => Task.Run(() => Edit([card], (links, _, ids) => links.Editor.MoveToSection(State, Reanalyzed(latestInput!), ids[0], section)));

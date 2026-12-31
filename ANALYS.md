@@ -646,6 +646,12 @@ Namn, bild och taggar på ett kort som är länkat till ett flygplan tillhör fl
 
 Rickard: även de inbyggda flygplatserna utan eget tillägg eller GSX-profil ska vara med, men bakom en filterswitch som är avstängd från början. De har därför beräknade kort på fliken Airports, som visas när "Show built-in" är på. Valet sparas. Inbyggda flygplan visas alltid. Den skrivskyddade dialogen från kartan är borttagen; ett klick på ringen öppnar flygplatsens kort även när väggen döljer det.
 
+## Fliken "Instruments / Other" under Aircraft (2026-12-31)
+
+Issue #78, Rickard: tillägg i Aircraft som inte direkt hör till ett flygplan ska ligga på en egen flik. Fliken Aircraft visar kort som har ett flygplan (inbyggt, eller ett paket som är, målar om, kompletterar eller ändrar ett), den andra resten: instrument, AI-trafik, en livery vars flygplan inte är installerat och det användaren själv flyttat dit. Fliken räknas ut och sparas inte. Den heter "Instruments / Other" för att inte förväxlas med menysektionen Other. Ersätter beslutet från 2026-12-08 att bara Scenery har flikar.
+
+FSLTL har `content_type` `AIRCRAFT` och hamnar där av sig självt. AIG har `MISC` och hamnar i menysektionen Other tills användaren flyttar det. Ingen regel för AI-trafik, eftersom den även skulle flytta till exempel `apronlife-jetway-helper`.
+
 ## Komponenter och bedömd svårighet
 
 | Del | Svårighet | Anteckning |

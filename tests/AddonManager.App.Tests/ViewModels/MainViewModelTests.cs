@@ -43,12 +43,12 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
-    public void Only_scenery_has_tabs()
+    public void Scenery_and_aircraft_have_tabs()
     {
         var vm = Create();
         Show(Ready(Board(
             Card(1, "A", codes: ["ESSA"]), Card(2, "B", codes: ["ESSB"]), Card(3, "C", tab: CardTab.Landscapes),
-            Card(4, "Jet", Category.Aircraft, CardTab.Aircraft))));
+            Card(4, "Jet", Category.Aircraft, CardTab.Aircraft), Card(5, "GPS", Category.Aircraft, CardTab.Other))));
 
         Assert.Equal(["Airports (2)", "Landscapes / Other (1)"], vm.Tabs.Select(t => t.Header));
         Assert.Equal(["Airports (2)", "Landscapes / Other (1)"], vm.Tabs.Select(t => t.ToString()));
@@ -57,9 +57,18 @@ public sealed class MainViewModelTests
 
         vm.SelectedMenu = MenuSection.Aircraft;
 
-        Assert.Empty(vm.Tabs);
-        Assert.Null(vm.SelectedTab);
+        Assert.Equal(["Aircraft (1)", "Instruments / Other (1)"], vm.Tabs.Select(t => t.Header));
+        Assert.Equal(CardTab.Aircraft, vm.SelectedTab?.Tab);
         Assert.Equal(["Jet"], Names(vm));
+
+        vm.SelectedTab = vm.Tabs[1];
+        Assert.Equal(["GPS"], Names(vm));
+
+        // Each section remembers its tab.
+        vm.SelectedMenu = MenuSection.Scenery;
+        Assert.Equal(CardTab.Airports, vm.SelectedTab?.Tab);
+        vm.SelectedMenu = MenuSection.Aircraft;
+        Assert.Equal(["GPS"], Names(vm));
     }
 
     [Fact]

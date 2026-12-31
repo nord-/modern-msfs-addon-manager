@@ -62,7 +62,7 @@ public sealed record BoardInput(
     public BoardInput WithReread(PackageReread reread)
     {
         var paths = StringComparer.OrdinalIgnoreCase;
-        var looked = reread.Looked.Select(c => PathNormalizer.Normalize(c.Path)).ToHashSet(paths);
+        var looked = reread.Looked.Select(path => PathNormalizer.Normalize(path)).ToHashSet(paths);
         var read = reread.Content.Contents.ToDictionary(c => PathNormalizer.Normalize(c.Path), paths);
         bool Untouched(string path) => !looked.Contains(PathNormalizer.Normalize(path));
 

@@ -16,12 +16,16 @@ public sealed class GatedReader(string? officialPath) : IPackageContentReader
     private readonly ManualResetEventSlim gate = new(initialState: true);
     private int waiting;
     private int entered;
+    private int reads;
 
     /// <summary>How many <see cref="ReadMarker"/> calls are waiting on the closed gate right now.</summary>
     public int Waiting => Volatile.Read(ref waiting);
 
     /// <summary>How many <see cref="ReadMarker"/> calls were made in all.</summary>
     public int Entered => Volatile.Read(ref entered);
+
+    /// <summary>How many times a Package was read.</summary>
+    public int Reads => Volatile.Read(ref reads);
 
     public void Close() => gate.Reset();
 
@@ -44,5 +48,9 @@ public sealed class GatedReader(string? officialPath) : IPackageContentReader
         return inner.ReadMarker(packagePath);
     }
 
-    public PackageContent? Read(ScanTarget target, ChangeMarker marker) => inner.Read(target, marker);
+    public PackageContent? Read(ScanTarget target, ChangeMarker marker)
+    {
+        Interlocked.Increment(ref reads);
+        return inner.Read(target, marker);
+    }
 }

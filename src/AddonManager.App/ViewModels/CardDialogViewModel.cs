@@ -56,7 +56,7 @@ public sealed partial class CardDialogViewModel : ObservableObject
         AddTagCommand = new AsyncRelayCommand(() => AddTagAsync(SelectedTagSuggestion ?? TagText));
         PickTagCommand = new AsyncRelayCommand<string>(AddTagAsync);
         RemoveTagCommand = new AsyncRelayCommand<string>(tag => SendAsync(() => session.RemoveTagAsync(cardRef, tag!)));
-        RefreshCommand = new AsyncRelayCommand(() => SendAsync(() => session.RefreshCardAsync(cardRef, full: true)));
+        RefreshCommand = new AsyncRelayCommand(() => session.RefreshCardAsync(cardRef, full: true));
         if (!Update(board))
             throw new ArgumentException("The card is not on the board.", nameof(card));
     }
@@ -128,11 +128,7 @@ public sealed partial class CardDialogViewModel : ObservableObject
     }
 
     /// <summary>The card was just opened: what changed since the scan is read in the background, and a new board updates the dialog.</summary>
-    public async Task RefreshOpenedAsync()
-    {
-        if (await session.RefreshCardAsync(cardRef, full: false) is { } failed)
-            notice(failed);
-    }
+    public Task RefreshOpenedAsync() => session.RefreshCardAsync(cardRef, full: false);
 
     /// <summary>The user put this card on a built-in aircraft, so they can take it off again.</summary>
     public bool CanUnlink => card.LinkedBuiltIn is not null;

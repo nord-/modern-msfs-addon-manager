@@ -9,6 +9,8 @@ namespace AddonManager.App.Session;
 
 public sealed partial class AppSession
 {
+    public const string ScanRunningText = "A scan is running. Try again when it is done.";
+
     public string? LibraryRefusal(string folder)
     {
         if (Paths is null)
@@ -42,7 +44,12 @@ public sealed partial class AppSession
         return AddAndScan(path);
     });
 
-    public Task<string?> RemoveLibraryAsync(string path) => Task.Run(() => Remove(path));
+    public Task<string?> RemoveLibraryAsync(string path) => Task.Run(() =>
+    {
+        var message = Remove(path);
+        Rewatch();
+        return message;
+    });
 
     public IReadOnlyList<LinkedFolder> LinkedFolders(IReadOnlyList<string> libraries)
     {
@@ -72,8 +79,10 @@ public sealed partial class AppSession
     {
         lock (gate)
         {
-            if (disposed || !IsReady || run is not null)
+            if (disposed || !IsReady)
                 return null;
+            if (run is not null)
+                return ScanRunningText;
 
             var state = State;
             var before = state.Libraries.ToList();
@@ -93,7 +102,7 @@ public sealed partial class AppSession
         }
 
         // The run's first view carries the new list.
-        _ = RunAsync(false);
+        _ = ScanAsync(null, false);
         return null;
     }
 
@@ -106,15 +115,20 @@ public sealed partial class AppSession
         if (IsReady && IsSimRunning)
             return SimRunningException.Text;
 
-        return Resettle((state, input) =>
+        var scanning = false;
+        var message = Resettle((state, input) =>
         {
             if (run is not null)
+            {
+                scanning = true;
                 return null;
+            }
 
             var before = state.Libraries.ToList();
             services!.Links!.Libraries.Remove(state, path);
             return LibraryRoots.SameList(before, state.Libraries) ? null : input.WithLibraries([.. state.Libraries]);
         });
+        return scanning ? ScanRunningText : message;
     }
 
     public Task<string?> SetSimBriefNameAsync(string? name) => Task.Run(() => Resettle((state, input) =>
@@ -128,13 +142,12 @@ public sealed partial class AppSession
     /// to do. The change, the settled cards and the forgotten Packages are one transaction, and nothing changes when it fails.
     /// </summary>
     /// <param name="save">False when <paramref name="change"/> leaves the state alone, so only what the settle changes is saved.</param>
-    /// <param name="wanted">Asked before the file is locked; false does nothing.</param>
-    private string? Resettle(Func<UserState, BoardInput, BoardInput?> change, bool save = true, Func<BoardInput, bool>? wanted = null)
+    private string? Resettle(Func<UserState, BoardInput, BoardInput?> change, bool save = true)
     {
         SessionView? raise;
         lock (gate)
         {
-            if (disposed || !IsReady || latestInput is null || wanted?.Invoke(latestInput) == false)
+            if (disposed || !IsReady || latestInput is null)
                 return null;
 
             var state = State;

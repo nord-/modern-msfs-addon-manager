@@ -127,8 +127,8 @@ public sealed class AppSessionLibrariesTests : SessionHarness
         var start = Views().Count;
         Assert.Null(await Bounded(session.AddLibraryAsync(lib2)));
 
-        Assert.Null(await Bounded(session.AddLibraryAsync(lib3)));
-        Assert.Null(await Bounded(session.RemoveLibraryAsync(lib)));
+        Assert.Equal(AppSession.ScanRunningText, await Bounded(session.AddLibraryAsync(lib3)));
+        Assert.Equal(AppSession.ScanRunningText, await Bounded(session.RemoveLibraryAsync(lib)));
 
         gatedCache.Open();
         await Until(() => !session.Current.IsScanning);

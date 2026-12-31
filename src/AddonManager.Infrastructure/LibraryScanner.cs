@@ -17,6 +17,19 @@ public static class LibraryScanner
         IgnoreInaccessible = false,
     };
 
+    /// <summary>True for a folder a scan does not go into below a Library root.</summary>
+    internal static bool IsSkipped(string folder)
+    {
+        try
+        {
+            return (File.GetAttributes(folder) & Subfolders.AttributesToSkip) != 0;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     public static DiscoveryResult Discover(IReadOnlyList<LibraryRoot> libraries, IReadOnlyList<string> simFolders)
     {
         var packages = new List<PackageCopy>();

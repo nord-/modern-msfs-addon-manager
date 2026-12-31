@@ -8,7 +8,7 @@ Take `ModernMsfsAddonManager.exe` from the [latest release](https://github.com/n
 
 ## Getting started
 
-On first start, pick the folders that hold your add-ons (your Libraries). Folders that Community already links into, for example from another addon manager, are suggested. You can add and remove Libraries later under Settings. The app scans them at startup, on F5 and after you add or remove a Library; nothing watches your folders in the background. While MSFS runs, nothing in Community or the GSX folder is changed.
+On first start, pick the folders that hold your add-ons (your Libraries). Folders that Community already links into, for example from another addon manager, are suggested. You can add and remove Libraries later under Settings. It shows the cards from the last scan at once and looks for changes behind them; while it runs it follows changes in your Libraries and the GSX folder by itself, and F5 or the refresh button reads everything again. While MSFS runs, nothing in Community or the GSX folder is changed.
 
 ## Features
 

@@ -15,7 +15,7 @@ public sealed class UserState
     /// <summary>What is stored per GSX profile Package, by file name; a separate kind from <see cref="Packages"/>, so a folder and a profile of one name are two Packages (rule R1).</summary>
     public Dictionary<PackageName, PackageState> Profiles { get; set; } = [];
 
-    /// <summary>Stored cards; a Package is on at most one, and a card has at least one Package (rule R2).</summary>
+    /// <summary>Stored cards; a Package is on at most one, and a card has at least one Package (rule R2), or holds what the user chose for a built-in aircraft (#76).</summary>
     public List<CardRecord> Cards { get; set; } = [];
 
     /// <summary>The Packages root (the folder holding Community and Official) when the user picked it; null when it is found from <c>UserCfg.opt</c>.</summary>
@@ -57,6 +57,10 @@ public sealed class UserState
 
     public CardRecord? FindCard(long id) => Cards.FirstOrDefault(c => c.Id == id);
 
+    /// <summary>The oldest Aircraft card put on a built-in aircraft; one without Packages holds the name, image and tags of that aircraft's own card (#76).</summary>
+    public CardRecord? BuiltInCard(string aircraft)
+        => Cards.Where(c => c.Section == Category.Aircraft && string.Equals(c.BuiltIn, aircraft, StringComparison.OrdinalIgnoreCase)).MinBy(c => c.Id);
+
     /// <summary>The stored states of one kind of Package.</summary>
     private Dictionary<PackageName, PackageState> StatesOf(PackageKind kind) => kind == PackageKind.Folder ? Packages : Profiles;
 
@@ -81,11 +85,12 @@ public sealed class UserState
         states[package.Name] = current with { CardId = cardId };
     }
 
-    /// <summary>Drops every card that has no Package (rule R2).</summary>
+    /// <summary>Drops every card that has no Package (rule R2), except one with a name, image or tag for a built-in aircraft (#76).</summary>
     public void RemoveEmptyCards()
     {
         var used = Packages.Values.Concat(Profiles.Values).Select(p => p.CardId).OfType<long>().ToHashSet();
-        Cards.RemoveAll(c => !used.Contains(c.Id));
+        Cards.RemoveAll(c => !used.Contains(c.Id)
+            && !(c is { Section: Category.Aircraft, BuiltIn: not null } && (c.Name is not null || c.ImagePath is not null || c.AddedTags.Count > 0)));
     }
 
     /// <summary>Forgets everything stored for a Package, and the card it leaves empty.</summary>

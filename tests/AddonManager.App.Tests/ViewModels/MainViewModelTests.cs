@@ -862,7 +862,7 @@ public sealed class MainViewModelTests
             builtIns: [new BuiltInPart(new PackageName(name), name, null)]);
 
     [Fact]
-    public void A_built_in_aircraft_opens_the_read_only_dialog_and_takes_no_edit()
+    public void A_built_in_aircraft_opens_the_card_dialog_and_cannot_be_dragged()
     {
         var vm = Create();
         Show(Ready(Board(Card(1, "Jet", Category.Aircraft, CardTab.Aircraft), BuiltInAircraft(-1, "Cessna"), BuiltInAircraft(-2, "Cub"))));
@@ -880,8 +880,11 @@ public sealed class MainViewModelTests
 
         vm.OpenCardCommand.Execute(cessna);
 
-        Assert.Null(vm.CardDialog);
-        Assert.Equal("Cessna", vm.AirportDialog?.Name);
+        Assert.Null(vm.AirportDialog);
+        var dialog = Assert.IsType<CardDialogViewModel>(vm.CardDialog);
+        Assert.Equal("Cessna", dialog.NameText);
+        Assert.Single(dialog.BuiltIns);
+        Assert.False(dialog.HasSwitch || dialog.CanUnlink || dialog.ShowCodes || dialog.Gsx.IsVisible);
     }
 
     [Fact]

@@ -68,7 +68,7 @@ public sealed record Card(
     CardState State,
     IReadOnlyList<BuiltInPart> BuiltIns)
 {
-    /// <summary>False for the card of a built-in aircraft (#71): it has a negative id, no Packages, and cannot be edited, merged or moved.</summary>
+    /// <summary>False for the card of a built-in aircraft (#71): it has a negative id and no Packages, and cannot be merged or moved. Its name, image and tags can be changed (#76).</summary>
     public bool IsStored => Id > 0;
 
     /// <summary>A Package of the card has two or more copies.</summary>

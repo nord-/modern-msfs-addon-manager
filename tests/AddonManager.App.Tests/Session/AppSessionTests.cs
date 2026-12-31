@@ -1021,6 +1021,56 @@ public sealed class AppSessionTests : SessionHarness
     }
 
     [Fact]
+    public async Task A_built_in_aircraft_keeps_its_name_image_and_tags_and_gives_them_back()
+    {
+        var lib = machine.AddLibrary();
+        machine.AddPackage("a");
+        machine.AddBuiltInAircraft("asobo-aircraft-c152", "Asobo_C152");
+        var session = await StartedAsync(lib);
+        Card BuiltIn() => Assert.Single(session.Current.Board!.Cards, c => !c.IsStored);
+        var card = CardRef.Of(BuiltIn());
+        var automatic = BuiltIn().Name;
+        var image = Path.GetTempFileName();
+
+        Assert.Null(await Bounded(session.RenameAsync(card, "Trainer")));
+        Assert.Null(await Bounded(session.SetImageAsync(card, image)));
+        Assert.Null(await Bounded(session.AddTagAsync(card, "school")));
+        File.Delete(image);
+
+        Assert.Equal(("Trainer", "school", card.Id), (BuiltIn().Name, Assert.Single(BuiltIn().Tags), BuiltIn().Id));
+        Assert.Empty(session.Current.Board!.HiddenTags);
+        var stored = Assert.IsType<CardRecord>(Reload().BuiltInCard("asobo-aircraft-c152"));
+        Assert.Equal(("Trainer", BuiltIn().ImagePath), (stored.Name, stored.ImagePath));
+        Assert.True(File.Exists(stored.ImagePath));
+
+        Assert.NotNull(await Bounded(session.SetImageAsync(card, image)));
+        Assert.Null(await Bounded(session.RenameAsync(card, null)));
+        Assert.Null(await Bounded(session.SetImageAsync(card, null)));
+        Assert.Null(await Bounded(session.RemoveTagAsync(card, "school")));
+
+        Assert.Equal(automatic, BuiltIn().Name);
+        Assert.Empty(BuiltIn().Tags);
+        Assert.Null(Reload().BuiltInCard("asobo-aircraft-c152"));
+    }
+
+    [Fact]
+    public async Task A_card_dropped_on_a_renamed_built_in_aircraft_takes_its_name()
+    {
+        var lib = machine.AddLibrary();
+        machine.AddPackage("panel", contentType: "AIRCRAFT");
+        machine.AddBuiltInAircraft("asobo-aircraft-c152", "Asobo_C152");
+        var session = await StartedAsync(lib);
+        var builtIn = CardRef.Of(Assert.Single(session.Current.Board!.Cards, c => !c.IsStored));
+        await Bounded(session.RenameAsync(builtIn, "Trainer"));
+
+        Assert.Null(await Bounded(session.MergeAsync(CardRef.Of(CardOf(session.Current, "panel")), builtIn)));
+
+        var card = Assert.Single(session.Current.Board!.Cards);
+        Assert.Equal(("Trainer", true, 1), (card.Name, card.IsStored, card.Packages.Count));
+        Assert.Single(Reload().Cards);
+    }
+
+    [Fact]
     public async Task Merging_a_card_into_itself_returns_a_message_and_throws_nothing()
     {
         var lib = machine.AddLibrary();

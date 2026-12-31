@@ -261,7 +261,7 @@
                         <local:CardDialog DataContext="{Binding CardDialog}" />
                     </Grid>
 
-                    <!-- A Marketplace airport without a card, from the World Map, or a built-in aircraft. -->
+                    <!-- A Marketplace airport without a card, from the World Map. -->
                     <Grid Background="{StaticResource ScrimBrush}" Visibility="{Binding AirportDialog, Converter={StaticResource Present}}">
                         <Grid.InputBindings>
                             <MouseBinding MouseAction="LeftClick" Command="{Binding CloseCardCommand}" />

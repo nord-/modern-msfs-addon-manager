@@ -70,12 +70,16 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
         var cards = ReadCards(c);
         var maxId = cards.Count == 0 ? 0 : cards.Max(card => card.Id);
         ReadPackages(c, state);
-        foreach (var card in cards)
+        state.Cards = cards;
+        if (settings.TryGetValue(BuiltInLinksKey, out var json))
         {
-            // R2: a card with a Package; the dropped ones keep their ids reserved through NextCardId below.
-            if (state.PackagesOn(card.Id).Count > 0)
-                state.Cards.Add(card);
+            var links = JsonSerializer.Deserialize<Dictionary<long, string>>(json, Json) ?? throw Damaged("The built-in links are empty.");
+            foreach (var card in cards)
+                card.BuiltIn = links.GetValueOrDefault(card.Id);
         }
+
+        // R2, after the links are known; the dropped cards keep their ids reserved through NextCardId below.
+        state.RemoveEmptyCards();
 
         var onCards = state.Cards.Select(card => card.Id).ToHashSet();
         foreach (var package in state.Packages.Keys.ToList().Where(k => state.Packages[k].CardId is { } id && !onCards.Contains(id)))
@@ -88,13 +92,6 @@ public sealed class SqliteUserStateStore(UserDataDatabase db) : IUserStateStore
         state.SimBriefName = settings.GetValueOrDefault(SimBriefNameKey);
         if (settings.TryGetValue(FiltersKey, out var filters))
             state.Filters = JsonSerializer.Deserialize<Dictionary<Category, IReadOnlyList<string>>>(filters, Json) ?? throw Damaged("The filters are empty.");
-
-        if (settings.TryGetValue(BuiltInLinksKey, out var json))
-        {
-            var links = JsonSerializer.Deserialize<Dictionary<long, string>>(json, Json) ?? throw Damaged("The built-in links are empty.");
-            foreach (var card in state.Cards)
-                card.BuiltIn = links.GetValueOrDefault(card.Id);
-        }
 
         var stored = settings.TryGetValue(NextCardIdKey, out var next) ? long.Parse(next, NumberStyles.None, CultureInfo.InvariantCulture) : 0;
         state.NextCardId = Math.Max(Math.Max(stored, maxId + 1), 1);

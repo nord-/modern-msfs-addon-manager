@@ -28,9 +28,9 @@ public static class BoardBuilder
             }
         }
 
-        var board = new Board(Ordered(WithBuiltInAircraft(WithConflicts(WithBuiltIns(cards, facts)), input)));
+        var board = new Board(Ordered(WithBuiltInAircraft(WithConflicts(WithBuiltIns(cards, facts)), state, input)));
         var airports = AirportFacts.Build(board, input);
-        var shown = board.Cards.Select(c => c.Id).ToHashSet();
+        var shown = board.Cards.Select(c => c.IsStored ? c.Id : state.BuiltInCard(c.BuiltIns[0].Name.Value)?.Id).ToHashSet();
         return board with
         {
             Airports = airports,
@@ -178,27 +178,31 @@ public static class BoardBuilder
         })];
     }
 
-    /// <summary>Adds a card for every built-in aircraft that is on no card yet (#71). Nothing about it is stored.</summary>
-    private static List<Card> WithBuiltInAircraft(List<Card> cards, BoardInput input)
+    /// <summary>Adds a card for every built-in aircraft that is on no card yet (#71), with the name, image and tags the user gave it (#76).</summary>
+    private static List<Card> WithBuiltInAircraft(List<Card> cards, UserState state, BoardInput input)
     {
         var shown = cards.Where(c => c.Section == Category.Aircraft).SelectMany(c => c.BuiltIns).Select(p => p.Name).ToHashSet();
         // Numbered before the shown ones are left out, so a card keeps its id when a livery is added or removed.
         var added = input.Analysis.Aircraft.OwnAircraft
             .OrderBy(c => c.Name.Value, Names)
-            .Select((c, i) => (Content: c, Id: -1L - i))
+            .Select((c, i) => (Content: c, Id: -1L - i, Own: state.BuiltInCard(c.Name.Value)))
             .Where(a => !shown.Contains(a.Content.Name))
             .Select(a => new Card(
                 a.Id,
                 Category.Aircraft,
                 CardTab.Aircraft,
-                CardLayout.TitleOrName(a.Content),
-                a.Content.ThumbnailPath,
+                a.Own?.Name ?? CardLayout.TitleOrName(a.Content),
+                a.Own?.ImagePath ?? a.Content.ThumbnailPath,
                 [],
                 null,
                 [],
                 AircraftIndex.ProvidedDesignators(a.Content),
                 CardState.Locked,
-                [PartOf(a.Content, null)]));
+                [PartOf(a.Content, null)])
+            {
+                AutomaticImagePath = a.Content.ThumbnailPath,
+                Tags = a.Own is null ? [] : CardTags.Of(a.Own, []),
+            });
         return [.. cards, .. added];
     }
 

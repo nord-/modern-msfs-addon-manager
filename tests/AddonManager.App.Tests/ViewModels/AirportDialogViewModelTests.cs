@@ -27,19 +27,6 @@ public sealed class AirportDialogViewModelTests
         Assert.False(vm.OnlyOneCanBeOn);
     }
 
-    [Theory]
-    [InlineData("C152", "C152")]
-    [InlineData(null, null)]
-    public void A_built_in_aircraft_shows_its_package_and_no_gsx(string? type, string? code)
-    {
-        var part = new BuiltInPart(new PackageName("asobo-aircraft-c152"), "Cessna 152", null) { Creator = "Asobo", Version = "1.0.0", Path = @"C:\Official\c152" };
-        var vm = new AirportDialogViewModel(Card(-1, "Cessna 152", Core.Content.Category.Aircraft, CardTab.Aircraft, packages: [], designators: type is null ? [] : [type], builtIns: [part]));
-
-        Assert.Equal((code, "Cessna 152"), (vm.Code, vm.Name));
-        Assert.Equal(new BuiltInRow("Cessna 152", "Asobo · v1.0.0 · built in", @"C:\Official\c152"), Assert.Single(vm.BuiltIns));
-        Assert.False(vm.Gsx.IsVisible);
-    }
-
     [Fact]
     public void Without_a_gsx_folder_no_profile_is_called_missing()
     {

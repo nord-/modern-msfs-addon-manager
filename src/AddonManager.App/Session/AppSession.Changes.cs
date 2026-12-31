@@ -71,10 +71,10 @@ public sealed partial class AppSession
     }));
 
     public Task<string?> RenameAsync(CardRef card, string? name)
-        => Task.Run(() => Edit([card], (links, _, ids) => links.Editor.Rename(State, ids[0], name)));
+        => Task.Run(() => EditLook(card, (links, _, id) => links.Editor.Rename(State, id, name)));
 
     public Task<string?> SetImageAsync(CardRef card, string? path)
-        => Task.Run(() => Edit([card], (links, _, ids) => links.Editor.SetImage(State, ids[0], path is null ? null : CardImages.Keep(ImagesFolder, path))));
+        => Task.Run(() => EditLook(card, (links, _, id) => links.Editor.SetImage(State, id, path is null ? null : CardImages.Keep(ImagesFolder, path))));
 
     /// <summary>Beside the database file, so --data-dir covers it.</summary>
     private string ImagesFolder => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(DatabaseFile))!, "images");
@@ -86,10 +86,10 @@ public sealed partial class AppSession
         => Task.Run(() => Edit([card], (links, board, ids) => links.Editor.RemoveCode(State, ids[0], code)));
 
     public Task<string?> AddTagAsync(CardRef card, string tag)
-        => Task.Run(() => Edit([card], (links, _, ids) => links.Editor.AddTag(State, ids[0], tag)));
+        => Task.Run(() => EditLook(card, (links, _, id) => links.Editor.AddTag(State, id, tag)));
 
     public Task<string?> RemoveTagAsync(CardRef card, string tag)
-        => Task.Run(() => Edit([card], (links, board, ids) => links.Editor.RemoveTag(State, board, ids[0], tag)));
+        => Task.Run(() => EditLook(card, (links, board, id) => links.Editor.RemoveTag(State, board, id, tag)));
 
     public Task<string?> RemoveTagEverywhereAsync(string tag) => Task.Run(() => Change(links =>
     {
@@ -192,6 +192,24 @@ public sealed partial class AppSession
             edit(links, board, ids);
             return true;
         }).Message;
+
+    /// <summary>An edit of a card's name, image or tags, which the card of a built-in aircraft takes too (#76).</summary>
+    private string? EditLook(CardRef card, Action<AppLinks, Board, long> edit)
+        => Edit([], (links, board, _) =>
+        {
+            var id = card.In(board) is { IsStored: false } builtIn
+                ? links.Editor.CustomizeBuiltIn(State, builtIn.BuiltIns[0].Name.Value)
+                : StoredId(card, board);
+            try
+            {
+                edit(links, board, id);
+            }
+            finally
+            {
+                // A refused edit, or one that took the last choice away, leaves nothing to keep for the built-in aircraft.
+                State.RemoveEmptyCards();
+            }
+        });
 
     /// <summary>What a change left undone, counting the failures and the folders that are gone together; <c>null</c> when nothing.</summary>
     private static string? DescribeUnchanged(ApplyResult result)

@@ -34,7 +34,24 @@ public sealed class CardEditor(IUserStateStore store, TimeProvider clock)
         store.Save(state);
     }
 
-    /// <summary>Puts a card on a built-in aircraft's card (#74): it is shown as that aircraft from then on.</summary>
+    /// <summary>The card that stores the user's name, image and tags of a built-in aircraft (#76), made when there is none; the edit that follows saves it.</summary>
+    public long CustomizeBuiltIn(UserState state, string aircraft)
+    {
+        using var change = store.BeginChange();
+        if (state.BuiltInCard(aircraft) is { } own)
+        {
+            return own.Id;
+        }
+
+        var created = state.NewCard(Category.Aircraft, [], clock.GetUtcNow());
+        created.BuiltIn = aircraft;
+        return created.Id;
+    }
+
+    /// <summary>
+    /// Puts a card on a built-in aircraft's card (#74): it is shown as that aircraft from then on. When the user has given that aircraft a name,
+    /// image or tag (#76), the card is merged into the one that holds them.
+    /// </summary>
     public void LinkBuiltIn(UserState state, long card, string aircraft)
     {
         using var change = store.BeginChange();
@@ -44,7 +61,15 @@ public sealed class CardEditor(IUserStateStore store, TimeProvider clock)
             throw new InvalidOperationException("Only an Aircraft card can be put on a built-in aircraft.");
         }
 
-        record.BuiltIn = aircraft;
+        if (state.BuiltInCard(aircraft) is { } own && own != record)
+        {
+            MoveOnto(state, record, own);
+        }
+        else
+        {
+            record.BuiltIn = aircraft;
+        }
+
         store.Save(state);
     }
 
@@ -173,6 +198,8 @@ public sealed class CardEditor(IUserStateStore store, TimeProvider clock)
             record.RemoveTag(tag, FromFolder(board, record.Id, tag));
         }
 
+        state.RemoveEmptyCards();
+
         store.Save(state);
     }
 
@@ -239,7 +266,7 @@ public sealed class CardEditor(IUserStateStore store, TimeProvider clock)
             state.SetCard(package, into.Id);
         }
 
-        state.RemoveEmptyCards();
+        state.Cards.Remove(from);
     }
 
     private static CardRecord RequireScenery(UserState state, long id)

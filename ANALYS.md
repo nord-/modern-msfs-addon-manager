@@ -638,6 +638,10 @@ Rickard vill se på kortet om ett tillägg krockar med den inbyggda flygplatsen 
 - "⚠ Conflict" visas när två eller fler egna, påslagna tillägg ersätter samma flygplats, även på olika kort. På Rickards maskin gäller det EDDF.
 - Kartans ring är oförändrad: gul för varje påslaget tillägg till en inbyggd flygplats.
 
+## Eget namn, bild och taggar på inbyggda flygplan (2026-12-31)
+
+Issue #76: kortet för ett inbyggt flygplan (även Marketplace-köp) öppnar den vanliga kortdialogen, där namn, bild och taggar kan ändras. Ändringarna sparas som ett kort utan Packages som är länkat till flygplanet, så databasens version är oförändrad, men en äldre version av appen tar bort dem. En livery eller mod som kommer senare hamnar på samma kort och behåller namn, bild och taggar. Marketplace-flygplatser utan kort finns bara på kartan och kan fortfarande inte ändras.
+
 ## Komponenter och bedömd svårighet
 
 | Del | Svårighet | Anteckning |

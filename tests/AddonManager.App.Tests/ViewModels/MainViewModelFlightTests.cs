@@ -270,7 +270,7 @@ public sealed class MainViewModelFlightTests
     }
 
     [Fact]
-    public async Task The_aircraft_row_of_a_built_in_aircraft_opens_the_read_only_dialog()
+    public async Task The_aircraft_row_of_a_built_in_aircraft_opens_its_card()
     {
         var part = new BuiltInPart(new PackageName("asobo-a20n"), "Neo", null);
         var card = Card(-1, "Neo", Core.Content.Category.Aircraft, CardTab.Aircraft, packages: [], builtIns: [part]);
@@ -280,8 +280,7 @@ public sealed class MainViewModelFlightTests
 
         vm.OpenFlightRowCommand.Execute(vm.FlightPanel!.Rows[^1]);
 
-        Assert.Null(vm.CardDialog);
-        Assert.Equal("Neo", vm.AirportDialog?.Name);
+        Assert.Equal("Neo", vm.CardDialog?.NameText);
     }
 
     [Fact]
